@@ -124,7 +124,9 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
 - Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
   withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
 - Claim types (`KINDS` in `wxreport/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
-  form and stored as `report_type` `fr-<type>`; they only decide the order of page 1. Every report holds all the data.
+  form and stored as `report_type` `fr-<type>`; they decide page 1's tiles and the order of the findings (gel and route get short reports led by their chart).
+  Every report holds all the data. The report layout follows the US one; `scripts/fr_sample.py` rebuilds the
+  samples and the /fr landing visuals (`wxreport/fr/art.py`).
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
 - `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
   (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Without data they 404.

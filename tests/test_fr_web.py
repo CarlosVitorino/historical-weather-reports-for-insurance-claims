@@ -37,8 +37,12 @@ def test_home_is_french_with_hreflang(env):
     r = client.get("/fr")
     assert r.status_code == 200 and '<html lang="fr"' in r.text
     assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
-    for claim in ("Grêle, orage", "Gel, neige", "Accident de la route", "dégât des eaux"):
+    for claim in ("Grêle, orage", "Gel, canalisations", "Accident de la route", "Dégât des eaux"):
         assert claim in r.text, claim
+    for k in ("tempete", "grele", "eau", "gel", "route", "autre"):     # one card per claim type, to its order form
+        assert f'href="/fr/commande?type={k}"' in r.text, k
+    assert "Quelle était la force du vent" in r.text and "<svg" in r.text      # the sample's own mini-charts
+    assert '/static/fr/exemple-p1.webp?v=' in r.text and "Win Henderson" in r.text   # gallery; photos credited
     assert 'hreflang="en-US" href="https://reports.test/"' in r.text
     assert '"priceCurrency": "EUR"' in r.text or '"priceCurrency":"EUR"' in r.text
     assert 'id="hero-map" data-src="/static/fr/site-map.json?v=' in r.text and "Brest-Guipavas" in r.text

@@ -15,22 +15,28 @@ One A4 PDF in French for an address in metropolitan France and a date from 2000 
 type on the order form (tempête, grêle/orage, pluie/dégât des eaux/inondation, gel/neige, accident de la route,
 autre); it only decides what page 1 shows first. Every report holds all the data:
 
-- **Page 1, En bref**, one row per phenomenon, each with its station, distance and direction:
-  - Vent: strongest gust at the nearest station, strongest within 30 km, stations at 100 km/h (threshold verdict on
-    storm claims).
-  - Pluie: rain at the address itself (COMEPHORE, 1 km, hour by hour), nearest hourly gauge, wettest daily gauge
-    within 30 km.
-  - Orage, grêle: thunderstorm, lightning, hail and small hail observed by the main stations (with the caveat that
-    absence at a station is not absence at the address).
-  - Gel, neige, verglas: min/max temperature and hours at 0 °C or below, coldest thermometer within 30 km, road
-    surface temperature, snow depth, frost/ice/snow observed.
+Layout follows the US report (aligned on 2026-12-08):
+
+- **Page 1**: address, reference, claim type and date; the IGN map of stations with a legend; four key-fact tiles
+  chosen by claim type (`perils.tiles`, e.g. tempête: strongest gust, stations at 100 km/h, vigilance vent, rain at
+  the address; gel: lowest temperature, hours at 0 °C or below, hours at -5 °C over 8 days, longest frost spell).
+- **Page 2, Localisation and Constatations**: one row per phenomenon, in claim-type order, each with its station,
+  distance and direction:
+  - Vent: strongest gust at the nearest station, strongest within 30 km, stations at 100 km/h.
+  - Pluie: rain at the address itself (COMEPHORE, 1 km, hour by hour), nearest hourly gauge, wettest daily gauge.
+  - Orage, grêle: observed by the main stations (absence at a station is not absence at the address).
+  - Gel, neige, verglas: min/max temperature, hours at 0 °C or below, road surface temperature, snow depth.
   - Brouillard, visibilité: lowest visibility, hours under 1 km, fog observed.
   - Vigilance: colours in force in the département, hour spans in Paris time (archive from 2022-11-28).
   - Catastrophe naturelle: decrees for the commune around the date.
-- **Page 2**: the day hour by hour (gusts, rain at the address, temperature) and the IGN map of stations.
+  Then the day hour by hour (gusts, rain at the address, temperature).
 - Then: vigilance table, phenomena observed D-1/D/D+1, rain at the address hour by hour, daily rain and
-  temperatures of every station within 30 km, gusts by station, days around, hour-by-hour tables (two nearest gust
-  stations and the nearest thermometer, with visibility), CatNat, limits, sources with SHA-256.
+  temperatures of every station within 30 km, gusts by station, days around, hour-by-hour tables, CatNat, limits,
+  sources with SHA-256, and **Annexe**: the Météo-France rows as published (the report's columns, Courier tables).
+- **Short reports** for gel and route (like the US frozen-pipes and car-accident reports): page 1 leads with their
+  chart (gel: 8 days of temperature with frost hours shaded; route: visibility, rain, air and road temperature),
+  then their own section, Constatations and the annex. Samples: `exemple-gel.pdf` (Brest, 11 Feb 2021) and
+  `exemple-route.pdf` (Brest, 20 Nov 2026).
 - **Gaps are never hidden.** A station that stopped transmitting (Pointe du Raz during Ciarán) shows "au moins …
   (N h sans mesure)". Doubtful or raw values carry their Météo-France quality label. COMEPHORE is published one to
   two months after each month: for recent dates the report says so and uses the gauges.
@@ -40,6 +46,12 @@ Checked against live data on 2026-12-08: 10 Rue de Siam, Brest, 2 November 2023 
 COMEPHORE cell 49.9 mm on a cross-check), a thunderstorm observed at Lanvéoc, and red "vent violent" vigilance from
 00h to 06h. This report is the public sample
 (`wxreport/static/fr/exemple-releve.pdf`, `scripts/fr_sample.py`).
+
+The /fr landing page mirrors the US home's visuals, all drawn from this sample (`wxreport/fr/art.py`, written by
+`scripts/fr_sample.py` to `static/fr/art.json`, `carte-*.svg` and `exemple-p<N>.webp`): the gust curve at
+Brest-Guipavas, the rain bars at the address and the vigilance/observed rows in "Ce que vous obtenez"; one photo or
+data-drawn card per claim type linking to the order form with that type (photos shared with the US cards, credited);
+and a gallery of five sample pages.
 
 ## Sources (all public, Licence Ouverte / Etalab 2.0 or equivalent)
 

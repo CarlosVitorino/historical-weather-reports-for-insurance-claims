@@ -421,6 +421,9 @@ form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px
 .gallery a:hover .thumb{transform:translateY(-3px);box-shadow:0 2px 4px rgba(7,17,31,.08),0 16px 40px rgba(7,17,31,.16)}
 .gallery span{display:block;margin-top:10px;font-weight:550;color:var(--ink)}
 .actions-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:36px}
+.actions-row>a:not(.btn){color:var(--navy-700);font-weight:550;font-size:.93rem;margin-left:8px}
+.guides-line{margin:10px 0 0;font-size:.9rem;line-height:1.7;color:var(--muted)}.guides-line b{color:var(--ink);font-weight:600}
+.guides-line a{color:var(--navy-700)}
 @media (max-width:900px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:600px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 

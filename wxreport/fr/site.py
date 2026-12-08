@@ -110,28 +110,64 @@ def order_page(form: str, price: str) -> str:
 <ul class="includes">{items}</ul></div>"""
 
 
-PERILS = [  # (claim type, title, what the report shows, guide)
-    ("tempete", "Tempête, coup de vent",
-     f"La rafale maximale de chaque station à moins de 50 km, son heure, sa distance et sa direction, et si le seuil "
-     f"de {THRESHOLDS_KMH[0]} km/h (ou {THRESHOLDS_KMH[1]} km/h) de votre contrat est atteint.",
+# Claim cards on the landing page: (claim type, title, picture, what the report shows, situations, guide).
+# Pictures: open-licence photos shared with the US cards (credited under the grid), or a header drawn from the
+# sample's own data (static/fr/carte-<kind>.svg, scripts/fr_sample.py).
+PERILS = [
+    ("tempete", "Tempête, coup de vent", "fr/carte-tempete.svg",
+     f"La rafale maximale de chaque station proche, son heure, sa distance, et le seuil de {THRESHOLDS_KMH[0]} km/h "
+     f"(ou {THRESHOLDS_KMH[1]} km/h) de votre contrat.",
+     ["Toiture, tuiles, cheminée", "Arbre tombé, clôture, portail", "Véranda, volets, antenne"],
      "tempete-100-km-h-assurance"),
-    ("grele", "Grêle, orage",
-     "La grêle, les orages et les éclairs observés par les stations principales, la vigilance orages, les rafales et "
-     "la pluie intense heure par heure.", "grele-assurance-preuve"),
-    ("eau", "Fortes pluies, dégât des eaux, inondation",
-     "La pluie tombée à votre adresse même, heure par heure (radar et pluviomètres, maille de 1 km), les "
-     "pluviomètres proches, la vigilance pluie-inondation et crues, les arrêtés de catastrophe naturelle.",
+    ("grele", "Grêle, orage", "photo-car-hail-damage.webp",
+     "La grêle et les orages observés par les stations principales, la vigilance orages, les rafales et la pluie "
+     "intense heure par heure.",
+     ["Carrosserie, pare-brise", "Toiture, velux, panneaux solaires", "Dégâts après un orage"],
+     "grele-assurance-preuve"),
+    ("eau", "Fortes pluies, inondation", "fr/carte-eau.svg",
+     "La pluie tombée à votre adresse même, heure par heure (maille de 1 km), la vigilance pluie et crues, les "
+     "arrêtés de catastrophe naturelle.",
+     ["Dégât des eaux, infiltration", "Sous-sol, garage inondé", "Ruissellement, coulée de boue"],
      "pluie-degat-des-eaux-inondation"),
-    ("gel", "Gel, neige, canalisations gelées",
-     "Les températures heure par heure, le minimum de la nuit, les heures sous 0 °C, la neige au sol, le verglas et "
-     "la gelée observés, la vigilance neige-verglas ou grand froid.", "gel-canalisations-assurance"),
-    ("route", "Accident de la route",
-     "La visibilité et le brouillard, la température de l'air et de la chaussée, le verglas observé, la pluie et le "
-     "vent à l'heure de l'accident.", "accident-verglas-brouillard-meteo"),
-    ("autre", "Contester un refus, vérifier une date",
-     "Toutes les mesures de la veille, du jour et du lendemain, pour vérifier la station et la valeur retenues par "
-     "l'assureur ou dater un épisode.", "refus-assurance-tempete"),
+    ("gel", "Gel, canalisations gelées", "photo-frozen-pipes.webp",
+     "Les températures heure par heure sur la semaine, les heures sous 0 °C, la plus longue période de gel, la neige.",
+     ["Canalisation ou compteur gelé", "Chaudière, piscine", "Poids de la neige"],
+     "gel-canalisations-assurance"),
+    ("route", "Accident de la route", "photo-car-accident.webp",
+     "La visibilité et le brouillard, la température de l'air et de la chaussée, le verglas, la pluie et le vent "
+     "à l'heure de l'accident.",
+     ["Verglas, plaque de glace", "Brouillard, visibilité réduite", "Chaussée mouillée, aquaplaning"],
+     "accident-verglas-brouillard-meteo"),
+    ("autre", "Refus, autre sinistre", "fr/carte-autre.svg",
+     "Toutes les mesures de la veille, du jour et du lendemain, station par station, pour vérifier ce que retient "
+     "l'assureur.",
+     ["Contester un refus d'indemnisation", "Dater un épisode", "Je ne sais pas quel type choisir"],
+     "refus-assurance-tempete"),
 ]
+ART = Path(__file__).resolve().parent.parent / "static" / "fr" / "art.json"
+
+
+def _art() -> dict | None:
+    return json.loads(ART.read_text()) if ART.exists() else None
+
+
+def _peril_card(k, title, pic, text, when, guide) -> str:
+    items = "".join(f"<li>{escape(x)}</li>" for x in when)
+    return f"""<a class="rt-card" href="{PREFIX}/commande?type={k}"><span class="rt-ph"><img loading="lazy" width="800"
+height="500" src="{asset(pic)}" alt=""><b>{escape(title)}</b></span>
+<span class="rt-body"><span class="rt-text">{escape(text)}</span><ul class="rt-when">{items}</ul>
+<span class="rt-link">Commander ce relevé <i aria-hidden="true">→</i></span></span></a>"""
+
+
+def _credits() -> str:
+    from ..report_pages import PHOTOS
+    used = ("car-hail-damage", "frozen-pipes", "car-accident")
+
+    def one(p):
+        lic = f'<a href="{p[4]}" rel="noopener license" target="_blank">{p[2]}</a>' if p[4] else p[2]
+        return f'<a href="{p[3]}" rel="noopener" target="_blank">{p[1]}</a> ({lic})'
+    return (f'<p class="rt-credit">Photos recadrées et teintées : {", ".join(one(PHOTOS[u]) for u in used)}. '
+            "Les autres visuels sont tracés à partir des mesures de l'exemple ci-dessous.</p>")
 
 
 def landing(price: str, has_sample: bool) -> str:
@@ -158,19 +194,56 @@ et sourcé, pour votre déclaration de sinistre ou pour contester un refus.</p>
 <div class="hero-strip"><div class="wrap"><span>Construit à partir des données publiques de</span><b>Météo-France</b>
 <b>Base Adresse Nationale</b><b>Géorisques</b></div></div></section>"""
 
-    cards = "".join(f"""<article class="q"><h3>{escape(title)}</h3><p>{text}</p>
-<p><a href="{PREFIX}/commande?type={k}">Commander ce relevé</a> · <a href="{PREFIX}/guides/{guide}">Le guide</a></p></article>"""
-                    for k, title, text, guide in PERILS)
-    what = f"""<section id="contenu"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Ce que vous obtenez</p><h2>Un relevé pour chaque sinistre lié à la météo.</h2>
+    art = _art()
+    if art:
+        obs = "".join(f'<div class="rowi"><span>{t}</span><span class="chip">{escape(c)}</span></div>'
+                      for t, c in art["rows"])
+        what = f"""<section id="contenu"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Ce que vous obtenez</p><h2>Les réponses aux trois questions de tout sinistre météo.</h2></div>
+<div class="grid3">
+<article class="q"><div class="vis">{art["wind"]}<div class="vis-cap">{escape(art["wind_cap"])}</div></div>
+<h3>Quelle était la force du vent ?</h3><p>Rafales, vent moyen, pluie et température mesurés heure par heure aux
+stations Météo-France les plus proches. Chaque mesure nomme sa station, sa distance et sa direction.</p></article>
+<article class="q"><div class="vis">{art["rain"]}<div class="vis-cap">{escape(art["rain_cap"])}</div></div>
+<h3>Combien de pluie chez vous ?</h3><p>La pluie tombée sur votre adresse même, heure par heure, d'après la
+réanalyse radar et pluviomètres de Météo-France (maille de 1 km), avec les pluviomètres proches.</p></article>
+<article class="q"><div class="vis"><div class="rows">{obs}</div></div>
+<h3>Qu'a signalé Météo-France ?</h3><p>Les vigilances en vigueur dans le département, la grêle, les orages, le
+verglas et le brouillard observés par les stations principales, et les arrêtés de catastrophe naturelle.</p></article>
+</div>
+<div class="also"><span>Dans chaque relevé :</span><span class="t">Carte des stations</span>
+<span class="t">Veille et lendemain</span><span class="t">Températures de la chaussée</span>
+<span class="t">Lignes Météo-France telles que publiées</span><span class="t">Codes qualité</span>
+<span class="t">Empreintes des sources</span></div></div></section>"""
+    else:
+        what = ""
+
+    perils = "".join(_peril_card(*p) for p in PERILS)
+    guides = " · ".join(f'<a href="{PREFIX}/guides/{p[5]}">{escape(p[1])}</a>' for p in PERILS)
+    claims = f"""<section id="sinistres" class="alt"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Votre sinistre</p><h2>Un relevé pour chaque sinistre lié à la météo.</h2>
 <p class="lede">Vous choisissez le type de sinistre à la commande : la première page commence par lui. Chaque relevé
 contient pourtant toutes les mesures, parce qu'un dégât des eaux vient parfois d'un orage de grêle, et qu'un refus
 se conteste souvent avec une mesure qu'on n'attendait pas.</p></div>
-<div class="grid3">{cards}</div>
-<div class="also"><span>Dans chaque relevé :</span><span class="t">Carte des stations</span>
-<span class="t">Graphique heure par heure</span><span class="t">Veille et lendemain</span>
-<span class="t">Arrêtés de catastrophe naturelle</span><span class="t">Codes qualité Météo-France</span>
-<span class="t">Empreintes des sources</span></div></div></section>"""
+<div class="rt-grid rt-three">{perils}</div>{_credits()}
+<p class="guides-line"><b>Les guides :</b> {guides}</p></div></section>"""
+
+    sample = ""
+    if art and art.get("gallery"):
+        pdf = asset("fr/exemple-releve.pdf")
+        thumbs = "".join(f'<a href="{pdf}#page={p}" target="_blank" rel="noopener"><div class="thumb">'
+                         f'<img loading="lazy" src="{asset(f"fr/exemple-p{p}.webp")}" alt="Page {p} de l\'exemple : '
+                         f'{escape(t, quote=True)}" width="935" height="1210"></div><span>{escape(t)}</span>Page {p}</a>'
+                         for p, t in art["gallery"])
+        sample = f"""<section id="exemple"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Exemple de relevé</p><h2>Lisez un vrai relevé avant d'acheter.</h2>
+<p class="lede">Le relevé complet de {art["pages"]} pages pour le 10 rue de Siam à Brest, le 2 novembre 2023
+(tempête Ciarán), sans retouche.</p></div>
+<div class="gallery">{thumbs}</div>
+<div class="actions-row"><a class="btn btn-navy" href="{pdf}" target="_blank" rel="noopener">Ouvrir l'exemple PDF</a>
+<a href="{asset("fr/exemple-gel.pdf")}" target="_blank" rel="noopener">Exemple gel, canalisations</a>
+<a href="{asset("fr/exemple-route.pdf")}" target="_blank" rel="noopener">Exemple accident de la route</a></div>
+</div></section>"""
 
     rows = [
         ("Prix", "Gratuit", f"<b>{price}</b>", "Environ 60 à 75 €"),
@@ -253,7 +326,7 @@ et envoyé par e-mail.</span></div></li></ol></div></section>"""
     cta = f"""<section class="cta"><div class="wrap"><h2>Le temps qu'il faisait chez vous, le jour du sinistre.</h2>
 <p>{price} le relevé. Toute adresse en France métropolitaine, toute date depuis {MIN_DATE.year}.</p>
 <a class="btn btn-amber" href="{PREFIX}/commande">Commencer</a></div></section>"""
-    return hero + what + compare + how + faq_html + cta
+    return hero + what + claims + sample + compare + how + faq_html + cta
 
 
 FAQ_JSONLD_SOURCE = "landing"   # the FAQ above is visible on the page; no FAQPage markup (Google limits it)
