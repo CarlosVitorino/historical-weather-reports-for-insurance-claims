@@ -53,6 +53,9 @@ CSS = FONT_FACES + """
   --radius:12px;--shadow:0 1px 2px rgba(7,17,31,.05),0 10px 30px rgba(7,17,31,.07);
 }
 *{box-sizing:border-box}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;font-weight:400;margin:16px 0 4px}
+.consent input{margin-top:3px;flex:none;width:auto}
+.dep-links a{display:inline-block;margin:0 12px 6px 0}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;font:16px/1.6 var(--sans);color:var(--body);background:var(--paper);-webkit-font-smoothing:antialiased}
@@ -758,7 +761,9 @@ def configure_analytics(website_id: str, base_url: str) -> None:
 
 
 def layout(title: str, body: str, refresh: int | None = None, description: str = "", map_assets: bool = False,
-           url: str = "", index: bool = False, jsonld: list | None = None) -> str:
+           url: str = "", index: bool = False, jsonld: list | None = None, lang: str = "en", nav: str | None = None,
+           footer: str | None = None, home: str = "/", alternates: list[tuple[str, str]] | None = None,
+           og_image: str = "/static/sample-p1.webp") -> str:
     """url: the page's canonical absolute URL (public pages only). index=False marks the page noindex, which is the
     default so personal pages (orders, status) never reach a search index. Only public pages (with a url) carry the
     analytics tracker: order and status pages hold the order token in their address."""
@@ -766,7 +771,12 @@ def layout(title: str, body: str, refresh: int | None = None, description: str =
     if url:
         origin = url[:url.index("/", url.index("//") + 2)] if url.count("/") > 2 else url
         meta += (f'<link rel="canonical" href="{escape(url, quote=True)}"><meta property="og:url" '
-                 f'content="{escape(url, quote=True)}"><meta property="og:image" content="{origin}/static/sample-p1.webp">')
+                 f'content="{escape(url, quote=True)}"><meta property="og:image" content="{origin}{og_image}">')
+    for hreflang, href in alternates or ():   # hreflang: only between pages that are true equivalents
+        meta += f'<link rel="alternate" hreflang="{hreflang}" href="{escape(href, quote=True)}">'
+    if lang == "fr":
+        meta += '<meta property="og:locale" content="fr_FR">'
+
     meta += '<meta name="robots" content="index,follow">' if index else '<meta name="robots" content="noindex">'
     for block in jsonld or ():
         meta += ('<script type="application/ld+json">' + json.dumps(block, separators=(",", ":")).replace("</", "<\\/")
@@ -774,7 +784,9 @@ def layout(title: str, body: str, refresh: int | None = None, description: str =
     desc = escape(description or "Historical weather report for one US address and date of loss: measured wind and "
                   "rain from named stations, NWS warnings, storm reports, hail and lightning, each with its distance "
                   f"from the property. {PRICE} PDF.", quote=True)
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    nav = (f'{DESKTOP_NAV}<a class="btn btn-amber" href="/order">Order · {PRICE}</a>\n{MOBILE_MENU}'
+           if nav is None else nav)
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{meta}
 <title>{escape(title)}</title><meta name="description" content="{desc}">
 <meta property="og:title" content="{escape(title, quote=True)}"><meta property="og:description" content="{desc}">
@@ -782,10 +794,9 @@ def layout(title: str, body: str, refresh: int | None = None, description: str =
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b1a2e">
 <link rel="icon" href="{FAVICON}"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png">{FONTS}
 {MAP_ASSETS if map_assets else ""}{ANALYTICS if url else ""}<style>{CSS}</style></head><body>
-<header class="top"><div class="wrap"><a class="brand" href="/">{LOGO}<span>{BRAND}</span></a>
-<nav>{DESKTOP_NAV}<a class="btn btn-amber" href="/order">Order · {PRICE}</a>
-{MOBILE_MENU}</nav></div></header>
-<main>{body}</main>{FOOTER}</body></html>"""
+<header class="top"><div class="wrap"><a class="brand" href="{home}">{LOGO}<span>{BRAND}</span></a>
+<nav>{nav}</nav></div></header>
+<main>{body}</main>{FOOTER if footer is None else footer}</body></html>"""
 
 
 # The site's pages, in the header and the phone menu alike. Only pages: the landing page's own sections are reached
@@ -822,7 +833,8 @@ they are not certified records or expert opinions.</p></div>
 <a href="/certified-weather-records">Certified records</a><a href="/storm-reports">Storm Reports</a>
 <a href="/guides">Guides</a><a href="/#faq">FAQ</a>
 <a href="/order">Order</a></p>
-<p class="links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/imprint">Imprint</a></p>
+<p class="links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/imprint">Imprint</a>
+<a href="/fr" hreflang="fr" lang="fr">France (français)</a></p>
 <p>Support: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
 <p>{DOMAIN} · Payments processed by Creem, our merchant of record</p></div></div></footer>"""
 

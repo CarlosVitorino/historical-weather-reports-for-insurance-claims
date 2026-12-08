@@ -1,0 +1,120 @@
+"""The French site: /fr pages, hreflang, sitemap, storm pages and the order path with fake payments."""
+import gzip
+import re
+from dataclasses import replace
+
+import pytest
+import requests
+from fastapi.testclient import TestClient
+
+from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot
+from wxreport import config, web
+from wxreport.fr import geocode, report as fr_report, wind
+
+LOC = geocode.Location(ADDRESS, "10 Rue de Siam 29200 Brest", 48.3904, -4.4861, "29019", "Brest", "29200", "29",
+                       "ban", "Europe/Paris")
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, creem_api_key="",
+                  resend_api_key="", admin_password="pw", fake_payments=True)
+    monkeypatch.setattr(requests, "post", lambda *a, **k: pytest.fail("no network in tests"))
+    monkeypatch.setattr(geocode, "locate", lambda snap, address, lat=None, lon=None: LOC)
+    req = {"address": ADDRESS, "date": DAY, "lat": None, "lon": None, "report_type": "fr-tempete", "event_time": None}
+    make_snapshot(tmp_path / "fixture", req)
+    real = fr_report.gather
+    monkeypatch.setattr(fr_report, "gather", lambda *a, **k: real(ADDRESS, DAY, root=tmp_path / "fixture",
+                                                                   offline=True))
+    db = wind.WindDB(tmp_path / "fr_wind.db")
+    app = web.create_app(cfg, wind_db=db)
+    yield app, TestClient(app), db
+    app.state.fulfiller.pool.shutdown(wait=True)
+
+
+def test_home_is_french_with_hreflang(env):
+    _, client, _ = env
+    r = client.get("/fr")
+    assert r.status_code == 200 and '<html lang="fr"' in r.text
+    assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
+    assert 'hreflang="en-US" href="https://reports.test/"' in r.text
+    assert '"priceCurrency": "EUR"' in r.text or '"priceCurrency":"EUR"' in r.text
+    us = client.get("/")
+    assert 'hreflang="fr-FR"' in us.text and 'href="/fr"' in us.text
+
+
+def test_content_and_legal_pages(env):
+    _, client, _ = env
+    for path in ("/fr/guides", "/fr/methodologie", "/fr/guides/tempete-100-km-h-assurance", "/fr/cgv",
+                 "/fr/confidentialite", "/fr/mentions-legales", "/fr/commande"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert '<html lang="fr"' in r.text
+    assert "L221-28" in client.get("/fr/cgv").text
+
+
+def test_sitemap_lists_french_pages_with_alternates(env):
+    _, client, _ = env
+    xml = client.get("/sitemap.xml").text
+    assert "xmlns:xhtml" in xml
+    assert "<loc>https://reports.test/fr</loc>" in xml
+    assert "https://reports.test/fr/guides/tempete-100-km-h-assurance" in xml
+    assert 'hreflang="fr-FR" href="https://reports.test/fr"' in xml
+    assert "/fr/commande/" not in xml
+
+
+def test_storm_pages_need_data(env, tmp_path):
+    _, client, db = env
+    assert client.get("/fr/tempetes").status_code == 404
+    assert client.get("/fr/rafales/finistere").status_code == 404
+    path = tmp_path / "H_29.csv.gz"
+    path.write_bytes(gzip.compress(hourly_csv().encode()))
+    stations, days = wind.daily_max(path, wind.HISTORY_FROM)
+    assert set(stations) == {"29075001", "29019001", "29190001"}
+    top = days[("29075001", "2023-11-02")]
+    assert round(top[0] * 3.6) == 144
+    # A storm day needs five stations at 100 km/h; the fixture has two, so add three copies.
+    for i in range(3):
+        stations[f"2900000{i}"] = ("TEST", 48.4, -4.4, 10.0)
+        days[(f"2900000{i}", "2023-11-02")] = top
+    db.load("29", stations, days)
+    assert [d["day"] for d in db.storm_days()] == ["2023-11-02"]
+    r = client.get("/fr/tempetes")
+    assert r.status_code == 200 and "/fr/tempetes/2023-11-02" in r.text
+    r = client.get("/fr/tempetes/2023-11-02")
+    assert r.status_code == 200 and "Brest-Guipavas" in r.text and "144 km/h" in r.text
+    assert client.get("/fr/tempetes/ciaran", follow_redirects=False).headers["location"] == "/fr/tempetes/2023-11-02"
+    r = client.get("/fr/rafales/finistere")
+    assert r.status_code == 200 and "2023" in r.text
+    assert "/fr/tempetes/2023-11-02" in client.get("/sitemap.xml").text
+
+
+def test_order_needs_consent_then_delivers(env):
+    app, client, _ = env
+    r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": DAY, "email": "client@example.com"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    oid, token = re.match(r"/fr/commande/(ord_\w+)/([\w-]+)", r.headers["location"]).groups()
+    r = client.get(f"/fr/commande/{oid}/{token}")
+    assert "10 Rue de Siam 29200 Brest" in r.text and "9,99" in r.text and 'name="consent"' in r.text
+    r = client.post(f"/fr/commande/{oid}/{token}/paiement", follow_redirects=False)
+    assert r.status_code == 200 and "cochez la case" in r.text
+    assert app.state.store.get(oid)["status"] == "draft"
+    r = client.post(f"/fr/commande/{oid}/{token}/paiement", data={"consent": "1"}, follow_redirects=False)
+    assert r.headers["location"] == f"/fr/commandes/{oid}/{token}"
+    app.state.fulfiller.pool.shutdown(wait=True)
+    o = app.state.store.get(oid)
+    assert o["status"] == "ready" and o["currency"] == "EUR" and o["report_id"].startswith("WEF-2023-11-02-")
+    assert "Votre relevé est prêt" in client.get(f"/fr/commandes/{oid}/{token}").text
+    pdf = client.get(f"/orders/{oid}/{token}/report.pdf")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    # The US pages send French orders back to their French pages.
+    assert client.get(f"/order/{oid}/{token}", follow_redirects=False).headers["location"].startswith("/fr/")
+
+
+def test_order_form_errors_are_french(env):
+    _, client, _ = env
+    r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": DAY, "email": "nope"})
+    assert "adresse e-mail valide" in r.text
+    r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": "1990-01-01", "email": "a@b.fr"})
+    assert "à partir de 2000" in r.text

@@ -54,16 +54,24 @@ def article(base: str, page: Page) -> list[dict]:
             breadcrumbs(base, trail)]
 
 
-def sitemap(base: str, extra: list[tuple[str, date]] = ()) -> str:
-    """extra: generated pages (Storm Reports) with their last change."""
+def sitemap(base: str, extra: list[tuple[str, date]] = (), alternates: dict | None = None) -> str:
+    """extra: generated pages (Storm Reports, the French site) with their last change. alternates: path → [(hreflang,
+    absolute url)] for pages that have language equivalents."""
     entries = [("/", SITE_UPDATED), ("/order", SITE_UPDATED), ("/guides", max(g.updated for g in GUIDES)),
                ("/reports", report_pages.UPDATED),
                *((p.path, p.updated) for p in [*PAGES.values(), *report_pages.PAGES.values()]), *((p, LEGAL_UPDATED) for p in LEGAL_PATHS),
                ("/static/sample-report.pdf", SITE_UPDATED), *extra]
-    urls = "".join(f"<url><loc>{xml_escape(base + path)}</loc><lastmod>{d.isoformat()}</lastmod></url>"
+    alternates = alternates or {}
+
+    def alt(path: str) -> str:
+        return "".join(f'<xhtml:link rel="alternate" hreflang="{h}" href="{xml_escape(u)}"/>'
+                       for h, u in alternates.get(path, ()))
+
+    urls = "".join(f"<url><loc>{xml_escape(base + path)}</loc><lastmod>{d.isoformat()}</lastmod>{alt(path)}</url>"
                    for path, d in entries)
     return ('<?xml version="1.0" encoding="UTF-8"?>'
-            f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'
+            f'{urls}</urlset>')
 
 
 def robots(base: str) -> str:

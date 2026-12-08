@@ -18,10 +18,11 @@ class PaymentError(Exception):
 
 
 def create_checkout(cfg: Settings, order: dict) -> dict:
+    fr = (order.get("report_type") or "").startswith("fr-")
     body = {
-        "product_id": cfg.creem_product_id,
+        "product_id": cfg.product_for(order.get("report_type")),
         "request_id": order["id"],
-        "success_url": f"{cfg.base_url}/orders/{order['id']}/{order['token']}",
+        "success_url": f"{cfg.base_url}/{'fr/commandes' if fr else 'orders'}/{order['id']}/{order['token']}",
         "customer": {"email": order["email"]},
         "metadata": {"order_id": order["id"], "loss_date": order["loss_date"],
                      "report_type": order.get("report_type") or "property"},

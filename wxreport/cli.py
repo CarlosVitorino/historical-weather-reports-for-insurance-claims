@@ -26,7 +26,30 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("backup", help="Copy the database to DATA_DIR/backups now (also runs daily inside the server).")
     s = sub.add_parser("storms", help="Storm Reports data: first load, or refresh the last days now.")
     s.add_argument("action", choices=["backfill", "refresh", "relink", "status"])
+    f = sub.add_parser("fr-report", help="Generate a French report (Météo-France) for one address and loss date.")
+    f.add_argument("--address", required=True)
+    f.add_argument("--date", required=True, help="Local loss date, YYYY-MM-DD")
+    f.add_argument("--lat", type=float)
+    f.add_argument("--lon", type=float)
+    f.add_argument("--out", type=Path, default=Path("reports"))
+    f.add_argument("--offline", action="store_true", help="Use only the stored snapshot; never fetch.")
+    f.add_argument("--refresh", action="store_true", help="Discard the stored snapshot and re-retrieve all sources.")
+    w = sub.add_parser("fr-wind", help="French storm pages data (/fr/tempetes): load gusts from Météo-France files.")
+    w.add_argument("action", choices=["sync", "latest", "status"])
+    w.add_argument("--dep", action="append", help="Only this département (repeatable), e.g. --dep 29")
     a = ap.parse_args(argv)
+    if a.cmd == "fr-wind":
+        return fr_wind_cmd(a.action, a.dep)
+    if a.cmd == "fr-report":
+        from .fr import geocode as fr_geocode, report as fr_report
+        try:
+            path, rid = fr_report.generate(a.address, a.date, out_dir=a.out, lat=a.lat, lon=a.lon,
+                                           offline=a.offline, refresh=a.refresh)
+        except (fr_report.InvalidRequest, fr_geocode.AddressNotFound, SourceUnavailable) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        print(f"{rid}\n{path}")
+        return 0
     if a.cmd == "check":
         return check(a.email_to)
     if a.cmd == "storms":
@@ -60,6 +83,17 @@ def storms_cmd(action: str) -> int:
     print(f"{db.count()} reports, NCEI through {db.get_meta('ncei_through')}, last sync {db.get_meta('synced')}")
     print(f"{len(live)} city pages since {storms.PAGES_SINCE}: " +
           ", ".join(sorted(storms.CITIES[g].label for g in live)))
+    return 0
+
+
+def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
+    from .fr import wind
+    db = wind.WindDB(config.load().data_dir / "fr_wind.db")
+    if action in ("sync", "latest"):
+        print(wind.sync(db, deps, latest_only=action == "latest"), "station-days stored")
+    days = db.storm_days()
+    print(f"last sync {db.get_meta('synced')}; {len(days)} storm days since {wind.HISTORY_FROM}; "
+          f"{len(db.deps_with_storms())} département pages")
     return 0
 
 

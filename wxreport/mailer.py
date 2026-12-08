@@ -28,6 +28,8 @@ def _send(cfg: Settings, body: dict) -> tuple[bool, str]:
 
 def send_report(cfg: Settings, order: dict, pdf: bytes, link: str) -> tuple[bool, str]:
     where = order.get("matched_address") or order["address"]
+    if (order.get("report_type") or "").startswith("fr-"):
+        return _send(cfg, _report_fr(order, where, pdf, link))
     html = f"""<p>Your {PRODUCT} is ready.</p>
 <p><b>{_esc(where)}</b> · loss date {order['loss_date']}<br>
 Report ID: {order['report_id']}</p>
@@ -64,3 +66,32 @@ def send_alert(cfg: Settings, subject: str, text: str) -> tuple[bool, str]:
 
 def _esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _report_fr(order: dict, where: str, pdf: bytes, link: str) -> dict:
+    d = order["loss_date"]
+    day = f"{d[8:10]}/{d[5:7]}/{d[:4]}"
+    html = f"""<p>Votre relevé météo est prêt.</p>
+<p><b>{_esc(where)}</b> · date : {day}<br>
+Référence : {order['report_id']}</p>
+<p><a href="{link}">Télécharger le relevé (PDF)</a> — le PDF est aussi joint à ce message.</p>
+<p style="color:#5b6675;font-size:13px">Le relevé reprend les données publiques de Météo-France. Ce n'est pas un
+certificat délivré par Météo-France ni une expertise. Conservez la référence : elle désigne toujours le même fichier.</p>
+<p style="color:#5b6675;font-size:13px">Une question ou un problème ? Répondez à ce message ou écrivez à
+<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>"""
+    text = f"""Votre relevé météo est prêt.
+
+{where} · date : {day}
+Référence : {order['report_id']}
+
+Télécharger le relevé (PDF) : {link}
+Le PDF est aussi joint à ce message.
+
+Le relevé reprend les données publiques de Météo-France. Ce n'est pas un certificat délivré par Météo-France ni
+une expertise. Conservez la référence : elle désigne toujours le même fichier.
+
+Une question ou un problème ? Répondez à ce message ou écrivez à {SUPPORT_EMAIL}.
+"""
+    return {"to": [order["email"]], "subject": f"Votre relevé météo du {day} — {order['report_id']}",
+            "html": html, "text": text,
+            "attachments": [{"filename": f"{order['report_id']}.pdf", "content": base64.b64encode(pdf).decode()}]}

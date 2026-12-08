@@ -7,16 +7,58 @@
    The hidden lat/lon fields always hold the pin, which is what the report is built for. */
 (function () {
   "use strict";
-  var US = [39.8, -98.6];
+  /* The French pages (<html lang="fr">) use the same script: French text, /api/fr endpoints, IGN imagery. */
+  var FR = document.documentElement.lang === "fr";
+  var API = FR ? "/api/fr" : "/api";
+  var START = FR ? [46.6, 2.4] : [39.8, -98.6], START_ZOOM = FR ? 5 : 4;
+  var T = FR ? {
+    map: "Plan", sat: "Satellite", view: "Vue de la carte",
+    finding: "Recherche de l'adresse du point…",
+    outside: "Ce point n'est pas en France métropolitaine. Les relevés couvrent la France métropolitaine et la Corse.",
+    pinIn: function (a) { return "Point placé" + (a ? " à " + a : "") + ". Déplacez-le sur le bâtiment si besoin."; },
+    pinAt: "Point sur la carte",
+    looking: "Recherche de l'adresse…",
+    noMatch: "Pas encore de résultat. Ajoutez le code postal et la ville, choisissez une suggestion ou cliquez sur la carte.",
+    found: "Trouvé : ",
+    check: "Vérifiez que le point est sur le bien. Déplacez-le sur le bâtiment si besoin.",
+    down: "La recherche d'adresse est indisponible. Cliquez sur la carte.",
+    street: "Rue ou lieu : placez le point sur le bâtiment",
+    attr: "Suggestions : Base Adresse Nationale",
+    drag: "Déplacez le point sur le bien, ou cliquez sur la carte.",
+    noSuggest: "Suggestions indisponibles. Tapez l'adresse complète avec la ville, ou cliquez sur la carte.",
+    enter: "Indiquez l'adresse du bien, ou cliquez sur la carte pour placer un point."
+  } : {
+    map: "Map", sat: "Satellite", view: "Map view",
+    finding: "Finding the address at the pin…",
+    outside: "That point isn't inside a US county. Reports cover US locations only.",
+    pinIn: function (a) { return "Pin " + (a ? "in " + a : "placed") + ". Drag it onto the exact building if needed."; },
+    pinAt: "Map pin at",
+    looking: "Looking up the address…",
+    noMatch: "No match yet. Include the city and state (e.g. 5299 DTC Blvd, Greenwood Village, CO), " +
+             "pick a suggestion, or click the map.",
+    found: "Found: ",
+    check: "Check the pin is on the property. Drag it onto the exact building if needed.",
+    down: "Address lookup is unavailable. Click the map instead.",
+    street: "Street or area: place the pin on the building",
+    attr: "Suggestions: © OpenStreetMap contributors",
+    drag: "Drag the pin onto the property, or click the map to move it.",
+    noSuggest: "Suggestions are unavailable right now. Type the full address with city and state, or click the map.",
+    enter: "Enter the property address, or click the map to place a pin."
+  };
 
   function layers() {
     var street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
     });
-    var sat = L.tileLayer(
+    var sat = FR ? L.tileLayer(
+      "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS" +
+      "&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+      { maxZoom: 19, attribution: "Imagerie : IGN-F / Géoplateforme" }) : L.tileLayer(
       "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: 19, maxNativeZoom: 16, attribution: "Imagery: USGS The National Map" });
-    return { Map: street, Satellite: sat };
+    var out = {};
+    out[T.map] = street; out[T.sat] = sat;
+    return out;
   }
 
   /* Map | Satellite toggle (a plain two-button control, styled by the page). */
@@ -25,7 +67,7 @@
       options: { position: "topright" },
       onAdd: function () {
         var box = L.DomUtil.create("div", "mapview");
-        box.setAttribute("role", "group"); box.setAttribute("aria-label", "Map view");
+        box.setAttribute("role", "group"); box.setAttribute("aria-label", T.view);
         Object.keys(ls).forEach(function (name) {
           var b = L.DomUtil.create("button", "", box);
           b.type = "button"; b.textContent = name;
@@ -56,7 +98,7 @@
   if (cm && window.L) {
     var c = [parseFloat(cm.dataset.lat), parseFloat(cm.dataset.lon)];
     var cls = layers();
-    var m0 = L.map(cm, { scrollWheelZoom: false, layers: [cls.Map] }).setView(c, 17);
+    var m0 = L.map(cm, { scrollWheelZoom: false, layers: [cls[T.map]] }).setView(c, 17);
     viewToggle(m0, cls);
     L.marker(c, { icon: pinIcon(), interactive: false }).addTo(m0);
   }
@@ -78,7 +120,7 @@
   wrap.hidden = false;
 
   var ls = layers();
-  map = L.map("map", { layers: [ls.Map], scrollWheelZoom: false }).setView(US, 4);
+  map = L.map("map", { layers: [ls[T.map]], scrollWheelZoom: false }).setView(START, START_ZOOM);
   viewToggle(map, ls);
   map.on("click", function (e) { movePin(e.latlng, true); });
 
@@ -99,18 +141,19 @@
   }
   function fillFromPin(ll) {
     var mine = ++geoSeq;
-    say(note, "Finding the address at the pin…");
-    getJSON("/api/reverse?lat=" + ll.lat.toFixed(6) + "&lon=" + ll.lng.toFixed(6)).then(function (d) {
+    say(note, T.finding);
+    getJSON(API + "/reverse?lat=" + ll.lat.toFixed(6) + "&lon=" + ll.lng.toFixed(6)).then(function (d) {
       if (mine !== geoSeq) return;
       input.value = d.label;
       synced = true; say(hint, "");
-      if (d.ok && !d.in_us) say(note, "That point isn't inside a US county. Reports cover US locations only.", "warn");
-      else say(note, "Pin " + (d.county ? "in " + d.county + ", " + d.state : "placed") +
-                     ". Drag it onto the exact building if needed.");
+      var inside = FR ? d.in_fr : d.in_us;
+      var area = FR ? d.area : (d.county ? d.county + ", " + d.state : "");
+      if (d.ok && !inside) say(note, T.outside, "warn");
+      else say(note, T.pinIn(area));
     }).catch(function () {
       if (mine !== geoSeq) return;
-      input.value = "Map pin at " + ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5);
-      synced = true; say(note, "Pin placed. Drag it onto the exact building if needed.");
+      input.value = T.pinAt + " " + ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5);
+      synced = true; say(note, T.pinIn(""));
     });
   }
 
@@ -119,20 +162,19 @@
     var q = input.value.trim();
     if (q.length < 6) return Promise.resolve(false);
     var mine = ++geoSeq;
-    say(hint, "Looking up the address…");
-    return getJSON("/api/geocode?q=" + encodeURIComponent(q)).then(function (d) {
+    say(hint, T.looking);
+    return getJSON(API + "/geocode?q=" + encodeURIComponent(q)).then(function (d) {
       if (mine !== geoSeq) return false;
       if (!d.ok) {
-        say(hint, "No match yet. Include the city and state (e.g. 5299 DTC Blvd, Greenwood Village, CO), " +
-                  "pick a suggestion, or click the map.", "warn");
+        say(hint, T.noMatch, "warn");
         return false;
       }
       synced = true;
-      say(hint, "Found: " + d.label, "ok");
+      say(hint, T.found + d.label, "ok");
       movePin(L.latLng(d.lat, d.lon), false, 18);
-      say(note, "Check the pin is on the property. Drag it onto the exact building if needed.");
+      say(note, T.check);
       return true;
-    }).catch(function () { if (mine === geoSeq) say(hint, "Address lookup is unavailable. Click the map instead.", "warn"); return false; });
+    }).catch(function () { if (mine === geoSeq) say(hint, T.down, "warn"); return false; });
   }
 
   /* suggestions */
@@ -144,14 +186,14 @@
       li.id = "ac-" + i; li.setAttribute("role", "option");
       li.textContent = it.label;
       if (!it.exact) {
-        var sm = document.createElement("small"); sm.textContent = "Street or area: place the pin on the building";
+        var sm = document.createElement("small"); sm.textContent = T.street;
         li.appendChild(sm);
       }
       li.addEventListener("mousedown", function (e) { e.preventDefault(); choose(i); });
       list.appendChild(li);
     });
     var attr = document.createElement("li");
-    attr.className = "attr"; attr.textContent = "Suggestions: © OpenStreetMap contributors";
+    attr.className = "attr"; attr.textContent = T.attr;
     list.appendChild(attr);
     list.hidden = items.length === 0;
     input.setAttribute("aria-expanded", items.length ? "true" : "false");
@@ -171,8 +213,7 @@
     synced = true;
     say(hint, "");
     movePin(L.latLng(it.lat, it.lon), false, it.exact ? 18 : 16);
-    say(note, it.exact ? "Check the pin is on the property. Drag it onto the exact building if needed."
-                       : "Drag the pin onto the property, or click the map to move it.");
+    say(note, it.exact ? T.check : T.drag);
   }
 
   input.addEventListener("input", function () {
@@ -182,11 +223,10 @@
     if (q.length < 3) { items = []; close(); say(hint, ""); return; }
     suggestTimer = setTimeout(function () {
       var mine = ++seq;
-      getJSON("/api/suggest?q=" + encodeURIComponent(q)).then(function (d) {
+      getJSON(API + "/suggest?q=" + encodeURIComponent(q)).then(function (d) {
         if (mine !== seq) return;
         items = d.results || []; render(); highlight(-1);
-        if (d.ok === false) say(hint, "Suggestions are unavailable right now. Type the full address with city " +
-                                      "and state, or click the map.", "warn");
+        if (d.ok === false) say(hint, T.noSuggest, "warn");
       }).catch(function () { items = []; close(); });
     }, 200);
     // Once typing pauses on something address-like, move the pin to it.
@@ -213,7 +253,7 @@
     if (synced && lat.value) return;
     e.preventDefault();
     if (!input.value.trim()) {
-      say(hint, "Enter the property address, or click the map to place a pin.", "warn");
+      say(hint, T.enter, "warn");
       input.focus();
       return;
     }

@@ -111,6 +111,21 @@ is not backed up.
   edition daily. `STORM_SYNC=0` turns this off.
 - `wxreport storms backfill | refresh | status` does the same by hand; `status` lists the pages that exist.
 
+### France (/fr)
+
+A French edition for metropolitan France, in parallel to the US one (plan and status in `docs/fr-plan.md`):
+
+- `wxreport/fr/`: Météo-France hourly station files (`meteofrance.py`), BAN address search (`geocode.py`), Géorisques
+  CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`, `sections.py`), pages and order flow (`site.py`,
+  `web.py`), guides (`content.py`), CGV / confidentialité / mentions légales (`legal.py`) and the storm pages
+  (`wind.py`). Orders with `report_type` starting `fr-` are built by the French code; the rest is shared.
+- Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
+  withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
+- `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02` builds one locally.
+- `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
+  (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Without data they 404.
+- Hosts the server must reach: `object.files.data.gouv.fr`, `www.data.gouv.fr`, `data.geopf.fr`, `georisques.gouv.fr`.
+
 ## Deploying
 
 It runs on the shared host with huntingapps.io and narrator.guru: one container on the `edge` Docker network,

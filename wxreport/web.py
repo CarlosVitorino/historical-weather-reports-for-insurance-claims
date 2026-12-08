@@ -29,8 +29,11 @@ from .report import MIN_DATE
 from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
 from .timewin import local_day
+from .fr import is_fr, web as fr_web, wind as fr_wind
+import os
 
-PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/")   # never indexed
+PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/", "/fr/commande/",
+                 "/fr/commandes/")   # never indexed
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VISITOR_COOKIE = "vid"
 NO_STATS_COOKIE = "nostats"   # set by the "Don't count this browser" switch in /admin
@@ -55,12 +58,14 @@ def _float(s: str | None) -> float | None:
 
 
 def create_app(cfg: config.Settings | None = None, store: Store | None = None,
-               limiter: Limiter | None = None, storm_db: "storms.StormDB | None" = None) -> FastAPI:
+               limiter: Limiter | None = None, storm_db: "storms.StormDB | None" = None,
+               wind_db: "fr_wind.WindDB | None" = None) -> FastAPI:
     cfg = cfg or config.load()
     store = store or Store(cfg.data_dir / "app.db")
     fulfiller = Fulfiller(cfg, store)
     limiter = limiter or Limiter()
     storm_db = storm_db or storms.StormDB(cfg.data_dir / "storms.db")
+    wind_db = wind_db or fr_wind.WindDB(cfg.data_dir / "fr_wind.db")
     site.configure_analytics(cfg.umami_website_id, cfg.base_url)
 
     @asynccontextmanager
@@ -69,6 +74,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         housekeeping.start(cfg, store)   # stale drafts and the nightly database copy
         if cfg.storm_sync:
             storms.start(storm_db)   # Storm Reports: first load, then hourly Local Storm Reports, daily NCEI
+        if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
+            fr_wind.start(wind_db)   # French storm pages: daily maximum gusts from Météo-France
         yield
 
     app = FastAPI(title=site.BRAND, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -140,12 +147,13 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         log_view(request)
-        return page(f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
-                    url=f"{base}/", index=True, jsonld=[seo.organization(base), seo.website(base),
-                                                        seo.product(base, cfg.price_cents)],
+        return HTMLResponse(site.layout(
+                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
+                    url=f"{base}/", index=True, alternates=fr_web.home_alternates(base),
+                    jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents)],
                     description="Hail, wind and storm records for one US address and date of loss: measured gusts "
                                 "at named stations, NWS warnings, storm reports, radar hail and lightning, each with "
-                                f"its distance from the property. {site.PRICE} PDF in about a minute.")
+                                f"its distance from the property. {site.PRICE} PDF in about a minute."))
 
     @app.get("/order", response_class=HTMLResponse)
     def order_page(request: Request):
@@ -322,7 +330,10 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
 
     @app.get("/sitemap.xml")
     def sitemap():
-        return Response(seo.sitemap(base, storm_sitemap()), media_type="application/xml")
+        return Response(seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db),
+                                    alternates={"/": fr_web.home_alternates(base),
+                                                "/fr": fr_web.home_alternates(base)}),
+                        media_type="application/xml")
 
     @app.post("/order", response_class=HTMLResponse)
     def order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
@@ -392,6 +403,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get("/order/{oid}/{token}", response_class=HTMLResponse)
     def confirm(oid: str, token: str):
         o = order_or_404(oid, token)
+        if is_fr(o["report_type"]):
+            return RedirectResponse(f"/fr/commande/{oid}/{token}", status_code=303)
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
         d = date.fromisoformat(o["loss_date"])
@@ -449,6 +462,8 @@ is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_a
     @app.get("/orders/{oid}/{token}", response_class=HTMLResponse)
     def status(oid: str, token: str):
         o = order_or_404(oid, token)
+        if is_fr(o["report_type"]):
+            return RedirectResponse(f"/fr/commandes/{oid}/{token}", status_code=303)
         s = o["status"]
         where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
 
@@ -505,7 +520,7 @@ is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_a
         if etype == "checkout.completed" and oid and store.get(oid):
             order = obj.get("order") or {}
             product = order.get("product") or (obj.get("product") or {}).get("id")
-            if product and product != cfg.creem_product_id:   # another product on the same creem store
+            if product and product not in (cfg.creem_product_id, cfg.creem_product_id_fr):   # another creem product
                 store.log("webhook_ignored", order_id=oid, event=etype, product=product)
                 return {"ok": True, "ignored": "other product"}
             amount = order.get("amount_paid", order.get("amount"))
@@ -576,6 +591,8 @@ is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_a
             return False
         host = urlparse(origin).netloc
         return host in (request.headers.get("host"), urlparse(cfg.base_url).netloc)
+
+    fr_web.register(app, cfg, store, fulfiller, log_view, order_or_404, wind_db)
 
     @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(admin_auth)])
     def admin(days: int = 30):
