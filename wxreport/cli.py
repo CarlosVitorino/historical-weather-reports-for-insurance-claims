@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from . import config, mailer, payments, reporttypes
+from .fr import KINDS as FR_KINDS
 from .geocode import AddressNotFound
 from .report import InvalidRequest, generate
 from .snapshot import SourceUnavailable
@@ -32,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--lat", type=float)
     f.add_argument("--lon", type=float)
     f.add_argument("--out", type=Path, default=Path("reports"))
+    f.add_argument("--type", default="autre", choices=sorted(FR_KINDS),
+                   help="Claim type: decides what page 1 puts first (every report holds all the data).")
     f.add_argument("--offline", action="store_true", help="Use only the stored snapshot; never fetch.")
     f.add_argument("--refresh", action="store_true", help="Discard the stored snapshot and re-retrieve all sources.")
     w = sub.add_parser("fr-wind", help="French storm pages data (/fr/tempetes): load gusts from Météo-France files.")
@@ -44,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         from .fr import geocode as fr_geocode, report as fr_report
         try:
             path, rid = fr_report.generate(a.address, a.date, out_dir=a.out, lat=a.lat, lon=a.lon,
-                                           offline=a.offline, refresh=a.refresh)
+                                           offline=a.offline, refresh=a.refresh, report_type=f"fr-{a.type}")
         except (fr_report.InvalidRequest, fr_geocode.AddressNotFound, SourceUnavailable) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2

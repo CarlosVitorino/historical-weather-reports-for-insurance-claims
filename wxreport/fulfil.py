@@ -40,7 +40,7 @@ class Fulfiller:
             if is_fr(o["report_type"]):
                 from .fr import report as fr_report
                 ctx = fr_report.gather(o["address"], o["loss_date"], lat=o["lat"], lon=o["lon"],
-                                       root=order_dir(self.cfg, oid) / "snapshots")
+                                       root=order_dir(self.cfg, oid) / "snapshots", report_type=o["report_type"])
                 pdf = fr_report.build_pdf(ctx)
             else:
                 ctx = gather(o["address"], o["loss_date"], lat=o["lat"], lon=o["lon"],

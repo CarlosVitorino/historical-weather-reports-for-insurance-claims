@@ -1,8 +1,10 @@
-"""Assemble one French report: locate the address, read the stations around it, render the PDF (in French).
+"""Assemble one French report: locate the address, read what the weather did around it, render the PDF (in French).
 
-The report answers the question French storm claims turn on: how strong were the gusts at the stations nearest to
-the address on the date, measured against the 100 km/h (sometimes 80 km/h) that most home policies use to define a
-"tempête". Every value names the Météo-France station that measured it, with its distance and direction.
+What the weather did at the address on the date, phenomenon by phenomenon: wind gusts against the 100 km/h most
+home policies use for "tempête"; rain at the address itself (COMEPHORE, 1 km) and at the rain gauges; frost, snow and
+ice; thunderstorms, hail and fog where Météo-France's main stations observed them; the warnings (vigilance) in force;
+and catastrophe naturelle recognitions. Every station value names the station, its distance and direction. The claim
+type chosen on the order form decides what page 1 puts first; every report holds all the data.
 """
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -10,9 +12,9 @@ from pathlib import Path
 
 from ..snapshot import DEFAULT_ROOT, Snapshot, report_id
 from ..timewin import LocalDay, local_day
-from . import ID_PREFIX_FR, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, meteofrance
+from . import ID_PREFIX_FR, KINDS, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, kind_of, meteofrance, quotidien
 from . import areamap as fr_areamap
-from . import catnat as catnat_src
+from . import catnat as catnat_src, comephore, vigilance as vigilance_src
 from .departements import near
 from .geocode import Location, locate
 
@@ -32,6 +34,24 @@ class ReportContext:
     catnat: list[catnat_src.Arrete] = field(default_factory=list)
     catnat_note: str | None = None
     area: object = None              # areamap.Extent: the page-1 map (IGN basemap), or None
+    kind: str = "autre"              # claim type (KINDS)
+    daily: list[quotidien.StationDays] = field(default_factory=list)   # daily values and observed phenomena
+    daily_notes: list[str] = field(default_factory=list)
+    vigilance: vigilance_src.Vigilance | None = None
+    rain: comephore.Rain | None = None   # rain at the address, hour by hour
+
+    @property
+    def kind_label(self) -> str:
+        return KINDS[self.kind][0]
+
+    def nearest_with(self, attr: str, max_km: float = 50) -> meteofrance.StationDay | None:
+        """Nearest station with a value of attr (an Hour field) during the day."""
+        for sd in self.stations:
+            if sd.station.distance_km > max_km:
+                break
+            if any(getattr(h, attr) is not None for h in self.day_hours(sd)):
+                return sd
+        return None
 
     @property
     def gust_stations(self) -> list[meteofrance.StationDay]:
@@ -57,7 +77,7 @@ class ReportContext:
 
 def gather(address: str, day_str: str, lat: float | None = None, lon: float | None = None,
            offline: bool = False, refresh: bool = False, root: Path = DEFAULT_ROOT,
-           now: datetime | None = None) -> ReportContext:
+           now: datetime | None = None, report_type: str = REPORT_TYPE) -> ReportContext:
     try:
         day = date.fromisoformat(day_str)
     except ValueError as e:
@@ -72,16 +92,21 @@ def gather(address: str, day_str: str, lat: float | None = None, lon: float | No
     if window.end_utc > (now or datetime.now(timezone.utc)):
         raise InvalidRequest(f"Le {day:%d/%m/%Y} n'est pas terminé : les relevés portent sur des jours passés.")
     request = {"address": address.strip(), "date": day.isoformat(), "lat": lat, "lon": lon,
-               "report_type": REPORT_TYPE, "event_time": None}
+               "report_type": f"fr-{kind_of(report_type)}", "event_time": None}
     snap = Snapshot.open(request, root=root, offline=offline, refresh=refresh)
     loc = locate(snap, request["address"], lat, lon)
-    ctx = ReportContext(loc, window, snap)
+    ctx = ReportContext(loc, window, snap, kind=kind_of(report_type))
     # The day before and after too: a storm often spans midnight, and the claim date is not always exact.
     start = local_day(day - timedelta(days=1), TZ).start_utc
     end = local_day(day + timedelta(days=1), TZ).end_utc
     ctx.stations, ctx.station_notes = meteofrance.collect(snap, loc.lat, loc.lon, near(loc.lat, loc.lon, loc.dep),
                                                           start, end)
     ctx.catnat, ctx.catnat_note = catnat_src.collect(snap, loc.citycode, day)
+    deps = near(loc.lat, loc.lon, loc.dep)
+    ctx.daily, ctx.daily_notes = quotidien.collect(snap, loc.lat, loc.lon, deps,
+                                                   [day - timedelta(days=1), day, day + timedelta(days=1)])
+    ctx.vigilance = vigilance_src.collect(snap, loc.dep, window)
+    ctx.rain = comephore.collect(snap, loc.lat, loc.lon, window)
     p = ctx.primary
     ctx.area = fr_areamap.collect(snap, fr_areamap.plan(loc.lat, loc.lon, p.station.distance_km if p else None))
     snap.freeze()

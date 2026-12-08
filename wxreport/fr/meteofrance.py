@@ -278,6 +278,10 @@ class Hour:
     temp: float | None = None   # °C
     q_fxi: str = ""
     q_rr1: str = ""
+    tn: float | None = None     # lowest temperature during the hour, °C
+    vv: float | None = None     # visibility, m (main stations)
+    road: float | None = None   # road surface temperature (TCHAUSSEE), °C, where measured
+    snow_cm: float | None = None    # snow depth (NEIGETOT), cm
 
 
 @dataclass
@@ -336,7 +340,9 @@ def parse(extract_bytes: bytes, lat: float, lon: float) -> dict[str, StationDay]
         sd.hours.append(Hour(t=t, ff=_f(row.get("FF")), dd=_f(row.get("DD")), fxy=_f(row.get("FXY")),
                              fxi=_f(row.get("FXI")), dxi=_f(row.get("DXI")), gust_at=_gust_time(t, row.get("HXI")),
                              rr1=_f(row.get("RR1")), temp=_f(row.get("T")),
-                             q_fxi=(row.get("QFXI") or "").strip(), q_rr1=(row.get("QRR1") or "").strip()))
+                             q_fxi=(row.get("QFXI") or "").strip(), q_rr1=(row.get("QRR1") or "").strip(),
+                             tn=_f(row.get("TN")), vv=_f(row.get("VV")), road=_f(row.get("TCHAUSSEE")),
+                             snow_cm=_f(row.get("NEIGETOT"))))
     for sd in out.values():
         seen = {}
         for h in sd.hours:               # one row per hour (two extracts can overlap at a period boundary)

@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from wxreport.fr import meteofrance as mf
+from wxreport.fr import comephore, meteofrance as mf, quotidien, vigilance
 from wxreport.fr.report import InvalidRequest, build_pdf, gather
 from wxreport.snapshot import Snapshot
 
@@ -62,6 +62,30 @@ def make_snapshot(root, request):
          "date_fin_evt": "02/01/1999"}]}
     snap.put("georisques_catnat", json.dumps(cat).encode(), url="https://georisques.gouv.fr/api/v1/gaspar/catnat",
              retrieved_at="2026-12-08T10:00:00+00:00")
+    # Daily values and observed phenomena (published layout, made-up values): a thunderstorm and hail at Brest.
+    daily = ("NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJ;RR;QRR;TN;QTN;TX;QTX;FXI;QFXI;ORAG;QORAG;GRELE;QGRELE;"
+             "BROU;QBROU\n"
+             "29075001;BREST-GUIPAVAS;48.444;-4.412;94;20231102;31.5;1;-1.5;1;10.0;1;40.0;1;1;1;1;1;0;1\n"
+             "29019001;PLOUZANE;48.36;-4.57;60;20231102;27.0;1;0.4;1;11.0;1;;;;;;;;\n")
+    snap.put(quotidien.PREFIX + "Q_29_previous-1950-2024_RR-T-Vent", daily.encode(),
+             url=mf.BUCKET + "/" + quotidien.QUOT_PREFIX + "Q_29_previous-1950-2024_RR-T-Vent.csv.gz",
+             retrieved_at="2026-12-08T10:00:00+00:00", params={"file_sha256": "cd" * 32, "file_bytes": 456})
+    # Vigilance: orange "vent violent" from 02h to 08h Paris time (01h to 07h UTC).
+    tl = [{"begin_time": "2023-11-01T23:00:00Z", "end_time": "2023-11-02T01:00:00Z", "color_id": 2},
+          {"begin_time": "2023-11-02T01:00:00Z", "end_time": "2023-11-02T07:00:00Z", "color_id": 3},
+          {"begin_time": "2023-11-02T07:00:00Z", "end_time": "2023-11-03T00:00:00Z", "color_id": 1}]
+    bulletin = {"issued": "2023-11-01T15:00:00Z", "periods": [{"echeance": "J", "begin": "2023-11-01T15:00:00Z",
+                "end": "2023-11-03T00:00:00Z", "domains": [{"domain_id": "29", "phenomenon_items": [
+                    {"phenomenon_id": "1", "phenomenon_max_color_id": 3, "timelaps_items": tl}]}]}]}
+    snap.put(vigilance.NAME, json.dumps({"dep": "29", "bulletins": [bulletin]}).encode(),
+             url=mf.BUCKET + "/" + vigilance.ROOT + "2023/11/02/", retrieved_at="2026-12-08T10:00:00+00:00",
+             params={"departement": "29", "bulletins": [{"url": "x", "sha256": "ef" * 32}]})
+    # Rain at the address: 2 mm an hour from 01h to 06h UTC, tenths of a mm as published.
+    values = {(datetime(2023, 11, 1, 23, tzinfo=timezone.utc) + timedelta(hours=h)).isoformat():
+              [20 if 2 <= h <= 7 else 0, 35 if 2 <= h <= 7 else 0] for h in range(1, 25)}
+    snap.put(comephore.NAME, json.dumps({"lat": SITE[0], "lon": SITE[1], "values": values,
+                                         "unpublished_months": []}).encode(),
+             url=comephore.BASE, retrieved_at="2026-12-08T10:00:00+00:00", params={"files": []})
     return snap
 
 
@@ -82,7 +106,7 @@ def ctx(tmp_path):
     request = {"address": ADDRESS, "date": DAY, "lat": None, "lon": None, "report_type": "fr-tempete",
                "event_time": None}
     make_snapshot(tmp_path, request)
-    return gather(ADDRESS, DAY, root=tmp_path)
+    return gather(ADDRESS, DAY, root=tmp_path, report_type="fr-tempete")
 
 
 def test_extract_keeps_near_stations_and_window():
@@ -156,5 +180,33 @@ def test_missing_gust_hours_make_the_maximum_a_minimum(ctx):
     assert ctx.gust_gap(p) == len(day) - 3
     pypdf = pytest.importorskip("pypdf")
     text = "".join(pg.extract_text() for pg in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
-    assert "la rafale maximale réelle peut être plus forte" in text.replace("\n", " ")
+    assert "la rafale réelle a pu être plus forte" in text.replace("\n", " ")
     assert "au moins" in text
+
+
+def test_every_phenomenon_on_page_one_in_claim_type_order(ctx, tmp_path):
+    from io import BytesIO
+    from wxreport.fr import perils
+    found = {f.key: f for f in perils.findings(ctx)}
+    assert [f.key for f in perils.findings(ctx)][0] == "vent"
+    assert "4,0 mm" not in found["pluie"].text and "<b>12,0 mm</b>" in found["pluie"].text    # 6 h x 2 mm
+    assert "27,0" not in found["pluie"].text and "31,5 mm" in found["pluie"].text           # wettest gauge
+    assert "Grêle observée" in found["orage"].text and "Brest-Guipavas" in found["orage"].text
+    assert "-1,5 °C" in found["froid"].text and found["froid"].notable
+    assert "<b>orange</b> « vent violent » (02h00–08h00)" in found["vigilance"].text
+    assert found["catnat"].notable
+    # The claim type only changes the order; the data is the same.
+    ctx.kind = "eau"
+    assert [f.key for f in perils.findings(ctx)][:3] == ["pluie", "vigilance", "catnat"]
+    pypdf = pytest.importorskip("pypdf")
+    text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    for s in ("Pluie, dégât des eaux", "Vigilance Météo-France pour le département", "Phénomènes observés",
+              "Pluie à l'adresse, heure par heure", "COMEPHORE"):
+        assert s in text, s
+
+
+def test_claim_types():
+    from wxreport.fr import KINDS, kind_of
+    assert kind_of("fr-grele") == "grele" and kind_of("fr-tempete") == "tempete"
+    assert kind_of("fr-nope") == kind_of(None) == "autre"
+    assert all(set(order) == set(KINDS["autre"][1]) for _, order in KINDS.values())

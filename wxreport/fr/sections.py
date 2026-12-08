@@ -1,15 +1,15 @@
 """The French report, page by page (A4, in French).
 
-1. Identification and the short answer: the strongest gust at the nearest station, and how many stations near the
-   address measured 100 km/h or more.  2. Gusts by station.  3. The days around the date.  4. Hour by hour at the
-   two nearest gust stations.  5. Catastrophe naturelle recognitions.  6. What the report does and does not show.
-7. Sources, with each file's address and SHA-256.
+Page 1: identification and "En bref", one finding per phenomenon (perils.py), the claim type's first.
+Page 2: the stations on an IGN map, and the day hour by hour (chart.py).
+Then: vigilance; phenomena observed at the main stations; rain at the address hour by hour (COMEPHORE); daily rain
+and temperatures by station; gusts by station; the days around; hour by hour at the nearest stations; catastrophe
+naturelle; what the report does and does not show; sources, with each file's address and SHA-256.
 
 Built-in PDF fonts only cover WinAnsi: no "≥", "→" or other symbols outside it in this file's printed text.
 """
-from datetime import date, datetime
+from datetime import datetime, timedelta
 from math import cos, radians, sin
-from zoneinfo import ZoneInfo
 
 from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
@@ -19,54 +19,13 @@ from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, PageBreak,
 from .. import DOMAIN
 from ..pdf import ACCENT, INK, MUTED, RULE, SHADE, Lockup, P, esc, render, table
 from . import areamap as fr_areamap
-from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, TZ, catnat as catnat_src, meteofrance as mf
+from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, catnat as catnat_src, comephore, meteofrance as mf
+from . import perils, quotidien, vigilance as vg
+from .chart import DayChart
+from .fmt import PARIS, day_fr, direction, hm, kmh, kmh_s, num, offset  # noqa: F401 (re-exported)
 from .geocode import ATTRIBUTION as BAN_ATTRIBUTION
 
 W = A4[0] - 1.5 * 72          # usable width (points)
-MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
-        "novembre", "décembre"]
-JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-PARIS = ZoneInfo(TZ)
-
-
-# -- formatting ----------------------------------------------------------------------------------------------------
-def num(v: float | None, digits: int = 1, missing: str = "—") -> str:
-    if v is None:
-        return missing
-    return f"{v:.{digits}f}".replace(".", ",")
-
-
-def kmh(ms: float | None) -> int | None:
-    return None if ms is None else int(round(ms * 3.6))
-
-
-def kmh_s(ms: float | None, missing: str = "—") -> str:
-    v = kmh(ms)
-    return missing if v is None else f"{v} km/h"
-
-
-def day_fr(d: date, weekday: bool = False) -> str:
-    n = "1er" if d.day == 1 else str(d.day)
-    s = f"{n} {MOIS[d.month - 1]} {d.year}"
-    return f"{JOURS[d.weekday()]} {s}" if weekday else s
-
-
-def hm(t: datetime | None) -> str:
-    if t is None:
-        return "—"
-    lt = t.astimezone(PARIS)
-    return f"{lt.hour:02d}h{lt.minute:02d}"
-
-
-def offset(t: datetime) -> str:
-    o = t.astimezone(PARIS).utcoffset()
-    return f"UTC+{int(o.total_seconds() // 3600)}"
-
-
-def direction(deg: float | None) -> str:
-    if deg is None:
-        return "—"
-    return f"{mf.compass_fr(deg)} ({int(round(deg))}°)"
 
 
 def footer_fr(page: int, total: int, report_id: str) -> str:
@@ -236,16 +195,107 @@ def _gust_rows(ctx) -> list[list]:
 
 def _hourly(ctx, sd: mf.StationDay) -> list:
     hours = ctx.day_hours(sd)
+    vis = any(h.vv is not None for h in hours)
     rows = [["Heure (fin)", "Vent moyen", "Direction", "Vent moyen max", "Rafale max", "Heure rafale",
-             "Pluie", "Temp.", "Qualité rafale"]]
+             "Pluie", "Temp."] + (["Visibilité"] if vis else []) + ["Qualité rafale"]]
     for h in hours:
-        rows.append([hm(h.t), kmh_s(h.ff), direction(h.dd), kmh_s(h.fxy),
+        rows.append([hm(h.t, True), kmh_s(h.ff), direction(h.dd), kmh_s(h.fxy),
                      P(f"<b>{kmh(h.fxi)} km/h</b>", "cell") if h.fxi is not None else "—", hm(h.gust_at),
-                     "—" if h.rr1 is None else num(h.rr1) + " mm", "—" if h.temp is None else num(h.temp) + " °C",
-                     mf.QUALITY.get(h.q_fxi, h.q_fxi or "—")])
-    cw = [0.62, 0.68, 0.78, 0.8, 0.72, 0.68, 0.55, 0.55, 1.0]
+                     "—" if h.rr1 is None else num(h.rr1) + " mm", "—" if h.temp is None else num(h.temp) + " °C"]
+                    + ([_vis(h.vv)] if vis else []) + [mf.QUALITY.get(h.q_fxi, h.q_fxi or "—")])
+    cw = [0.62, 0.68, 0.78, 0.8, 0.72, 0.68, 0.55, 0.55] + ([0.6] if vis else []) + [1.0]
     scale = W / (sum(cw) * 72)
     return [table(rows, [c * 72 * scale for c in cw], small=True)]
+
+
+def _vis(v: float | None) -> str:
+    if v is None:
+        return "—"
+    return f"{int(v)} m" if v < 1000 else f"{num(v / 1000)} km"
+
+
+def _findings(ctx) -> Table:
+    rows = []
+    found = perils.findings(ctx)
+    for i, fd in enumerate(found):
+        mark = "<font color='#a33a2b' size=11>\u2022</font> " if fd.notable else ""
+        rows.append([P(f"{mark}<b>{esc(fd.label)}</b>", "cell"), P(fd.text, "cell")])
+    t = Table(rows, colWidths=[1.25 * 72, W - 1.25 * 72])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE),
+                           ("BACKGROUND", (0, 0), (-1, 0), SHADE), ("BOX", (0, 0), (-1, 0), 0.75, ACCENT),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                           ("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5)]))
+    return t
+
+
+def _vigilance(ctx) -> list:
+    v = ctx.vigilance
+    if v is None or not v.available:
+        return [P(esc(v.note if v else "Non disponible."), "body")]
+    rows = [["Phénomène", "Couleur la plus haute", "Heures de chaque couleur (heure de Paris)"]]
+    for p in v.phenomena:
+        spells = "<br/>".join(f"{vg.COLOURS[s.colour]} : {hm(s.start)} à {hm(s.end, True)}" for s in p.spells) or "—"
+        rows.append([p.name.capitalize(), P(f"<b>{vg.COLOURS[p.max_colour]}</b>", "cell"), P(spells, "cell")])
+    if len(rows) == 1:
+        return [P(f"Aucun phénomène en vigilance pour le département ({v.dep}) ce jour-là.", "body")]
+    return [table(rows, [W * 0.3, W * 0.22, W * 0.48], small=True)]
+
+
+def _observed(ctx) -> list:
+    d0 = ctx.day.day
+    days = [d0 - timedelta(days=1), d0, d0 + timedelta(days=1)]
+    watch = [s for s in ctx.daily if any(s.observes(f) for f in quotidien.FLAGS)]
+    if not watch:
+        return [P(f"Aucune station à moins de {mf.RADIUS_KM} km ne publie d'observations de phénomènes (orage, grêle, "
+                  "neige, verglas, brouillard) pour ces jours.", "body")]
+    head = ["Station", "Distance"] + [f"{'Veille' if d < d0 else ('Jour' if d == d0 else 'Lendemain')} "
+                                      f"{d:%d/%m}" for d in days]
+    rows = [head]
+    for s in watch[:10]:
+        cells = []
+        for d in days:
+            day = s.days.get(d)
+            if day is None or not day.flags:
+                cells.append("—")
+                continue
+            seen = [quotidien.FLAGS[f] for f in quotidien.FLAGS if day.flags.get(f) == 1]
+            snow = f"<br/>neige au sol {num(day.snow_cm, 0)} cm" if day.snow_cm else ""
+            cells.append(P(("<b>" + ", ".join(seen) + "</b>" if seen else "rien de signalé") + snow, "cell"))
+        rows.append([esc(s.station.name.title()), s.station.where, *cells])
+    return [table(rows, [W * x for x in (0.25, 0.15, 0.2, 0.2, 0.2)], small=True)]
+
+
+def _daily_table(ctx) -> list:
+    d0 = ctx.day.day
+    rows = [["Station", "Distance", "Pluie sur 24 h", "Température min.", "Température max.", "Rafale max."]]
+    for s in ctx.daily:
+        if s.station.distance_km > NEAR_KM_DEFAULT:
+            break
+        d = s.days.get(d0)
+        if d is None or (d.rr is None and d.tn is None and d.tx is None):
+            continue
+        rows.append([esc(s.station.name.title()), s.station.where, "—" if d.rr is None else num(d.rr) + " mm",
+                     "—" if d.tn is None else num(d.tn) + " °C", "—" if d.tx is None else num(d.tx) + " °C",
+                     kmh_s(d.fxi)])
+    if len(rows) == 1:
+        return [P(f"Aucun relevé quotidien publié à moins de {NEAR_KM_DEFAULT} km pour ce jour.", "body")]
+    return [table(rows[:26], [W * x for x in (0.3, 0.15, 0.14, 0.14, 0.14, 0.13)], small=True)]
+
+
+def _rain_hours(ctx) -> list:
+    r = ctx.rain
+    if r is None or not r.available:
+        return [P(esc(r.note if r else "Non disponible."), "body")]
+    cells = [(f"{hm(h.t - timedelta(hours=1))[:2].lstrip('0') or '0'}h–{hm(h.t, True)[:2].lstrip('0')}h", "—" if h.mm is None else num(h.mm)) for h in r.hours]
+    out = []
+    for i in range(0, len(cells), 12):
+        part = cells[i:i + 12]
+        rows = [[P(f"<b>{a}</b>", "tiny") for a, _ in part], [b for _, b in part]]
+        out.append(table(rows, [W / 12] * len(part), small=True))
+        out.append(Spacer(1, 3))
+    out.append(P(f"Total : <b>{num(r.total)} mm</b>. Millimètres par heure, maille de 1 km contenant l'adresse."
+                 + (f" {esc(r.note)}" if r.note else ""), "small"))
+    return out
 
 
 # -- the report ----------------------------------------------------------------------------------------------------
@@ -261,13 +311,26 @@ def render_report(ctx) -> bytes:
         ("Commune", esc(loc.commune or "—") + (f" — {esc(loc.dep_name)}" if loc.dep_name else "")),
         ("Position", f"{loc.lat:.5f}, {loc.lon:.5f} ({method})"),
         ("Date", f"<b>{day_fr(day, weekday=True)}</b>, de 00h00 à 24h00, heure de Paris ({offset(ctx.day.start_utc)})"),
+        ("Sinistre", esc(ctx.kind_label) + " — tous les phénomènes sont détaillés, celui-ci en premier"),
         ("Données récupérées", f"le {day_fr(retrieved.date())} à {retrieved:%H:%M} UTC" if retrieved else "—"),
         ("Référence", f"<b>{ctx.report_id}</b> — la même référence désigne toujours exactement ce fichier"),
     ]))
     f.append(Spacer(1, 10))
-    f.append(P("En bref", "h1"))
-    f.extend(_short_answer(ctx))
-    f.append(Spacer(1, 6))
+    f.append(P("En bref : ce que la météo a fait ce jour-là", "h1"))
+    f.append(_findings(ctx))
+    f.append(Spacer(1, 4))
+    f.append(P("<font color='#a33a2b' size=10>\u2022</font> : phénomène notable ce jour-là (rafales de 80 km/h ou plus, "
+               "20 mm de pluie ou plus, gel, neige, verglas, orage, grêle, brouillard, vigilance orange ou rouge, "
+               "arrêté de catastrophe naturelle). Toutes les valeurs, leurs stations et leurs sources sont détaillées "
+               "dans les pages suivantes.", "small"))
+    for n in ctx.station_notes + ctx.daily_notes:
+        f.append(P(esc(n), "small"))
+
+    f.append(PageBreak())
+    f.append(P("La journée heure par heure", "h2"))
+    f.append(DayChart(ctx, W))
+    f.append(Spacer(1, 12))
+    f.append(CondPageBreak(fr_areamap.MAP_H_PT + 60))
     f.append(P("Les stations Météo-France autour de l'adresse", "h2"))
     if ctx.area is not None:
         f.append(StationMap(ctx))
@@ -277,11 +340,42 @@ def render_report(ctx) -> bytes:
                "Le nombre après le nom est la rafale maximale du jour, en km/h ; * : des heures manquent, la rafale "
                f"réelle a pu être plus forte. Cercles tous les {int(ctx.area.ring_step) if ctx.area else 10} km."
                + (f" {esc(ctx.area.note)}" if ctx.area is not None and ctx.area.note else ""), "small"))
-    for n in ctx.station_notes:
-        f.append(P(esc(n), "small"))
+
+    sec = iter(range(1, 40))
+    f.append(PageBreak())
+    f.append(P(f"{next(sec)}. Vigilance Météo-France pour le département", "h1"))
+    f.append(P("La carte de vigilance signale chaque jour les phénomènes dangereux par département : jaune (soyez "
+               "attentif), orange (soyez très vigilant), rouge (vigilance absolue). Couleurs en vigueur pendant la "
+               "journée, d'après les bulletins successifs publiés par Météo-France.", "body"))
+    f.append(Spacer(1, 4))
+    f.extend(_vigilance(ctx))
+
+    f.append(Spacer(1, 10))
+    f.append(P(f"{next(sec)}. Phénomènes observés : orage, grêle, neige, verglas, brouillard", "h1"))
+    f.append(P("Les stations principales de Météo-France notent chaque jour les phénomènes observés. Elles sont peu "
+               "nombreuses (quelques-unes par département) : ce tableau montre ce qui a été vu à ces stations, pas ce "
+               "qui s'est passé à l'adresse.", "body"))
+    f.append(Spacer(1, 4))
+    f.extend(_observed(ctx))
+
+    f.append(CondPageBreak(2.5 * 72))
+    f.append(P(f"{next(sec)}. Pluie à l'adresse, heure par heure", "h1"))
+    f.append(P("Réanalyse COMEPHORE de Météo-France : la pluie de chaque heure sur une grille de 1 km, calculée à "
+               "partir des radars météorologiques et recalée sur les pluviomètres. C'est la meilleure estimation "
+               "publique de la pluie tombée à l'adresse même.", "body"))
+    f.append(Spacer(1, 4))
+    f.extend(_rain_hours(ctx))
+
+    f.append(CondPageBreak(2.5 * 72))
+    f.append(P(f"{next(sec)}. Pluie et températures du jour, station par station", "h1"))
+    f.append(P(f"Relevés quotidiens des stations à moins de {NEAR_KM_DEFAULT} km, y compris les postes qui ne "
+               "mesurent que la pluie et la température. La pluie couvre 24 h, de 7h ce jour-là à 7h le lendemain "
+               "(8h en été) ; la température minimale est celle de la nuit précédente et du matin.", "body"))
+    f.append(Spacer(1, 4))
+    f.extend(_daily_table(ctx))
 
     f.append(PageBreak())
-    f.append(P(f"1. Rafales maximales du {day_fr(day)}, station par station", "h1"))
+    f.append(P(f"{next(sec)}. Rafales maximales du {day_fr(day)}, station par station", "h1"))
     f.append(P("Chaque ligne est une station de mesure de Météo-France, de la plus proche à la plus éloignée. "
                "La rafale maximale est la plus forte rafale instantanée mesurée à 10 m pendant la journée (heure de "
                "Paris) ; le vent moyen est la vitesse moyenne sur 10 minutes. Une station qui ne mesure que la pluie "
@@ -297,8 +391,8 @@ def render_report(ctx) -> bytes:
                    f"{mf.RADIUS_KM} km.", "body"))
 
     f.append(CondPageBreak(2.6 * 72))
-    f.append(P("2. Les jours autour de la date", "h1"))
-    f.append(P("Une tempête se prolonge souvent sur deux jours et la date d'un sinistre n'est pas toujours certaine. "
+    f.append(P(f"{next(sec)}. Les jours autour de la date", "h1"))
+    f.append(P("Un épisode se prolonge souvent sur deux jours et la date d'un sinistre n'est pas toujours certaine. "
                "Rafale maximale à chaque station proche la veille, le jour même et le lendemain.", "body"))
     f.append(Spacer(1, 4))
     days = [(-1, "Veille"), (0, "Jour"), (1, "Lendemain")]
@@ -317,10 +411,13 @@ def render_report(ctx) -> bytes:
     else:
         f.append(P("Aucune station proche ne mesure les rafales.", "body"))
 
-    gust = ctx.gust_stations[:2]
-    for i, sd in enumerate(gust):
+    shown = []
+    for sd in ctx.gust_stations[:2] + [s for s in (ctx.nearest_with("temp", NEAR_KM_DEFAULT),) if s]:
+        if sd not in shown:
+            shown.append(sd)
+    for sd in shown:
         f.append(PageBreak())
-        f.append(P(f"{3 + i}. Heure par heure — {esc(sd.station.name.title())} ({sd.station.where})", "h1"))
+        f.append(P(f"{next(sec)}. Heure par heure — {esc(sd.station.name.title())} ({sd.station.where})", "h1"))
         f.append(P(f"Station Météo-France n° {sd.station.num}, altitude {num(sd.station.alt, 0)} m. Chaque ligne "
                    "couvre l'heure qui se termine à l'heure indiquée (heure de Paris). Les vitesses sont mesurées en "
                    "m/s par Météo-France et converties en km/h (x 3,6).", "body"))
@@ -328,12 +425,12 @@ def render_report(ctx) -> bytes:
         f.extend(_hourly(ctx, sd))
 
     f.append(PageBreak())
-    n = 3 + len(gust)
-    f.append(P(f"{n}. Catastrophes naturelles reconnues pour la commune", "h1"))
-    f.append(P("Les dommages dus au vent relèvent de la garantie tempête du contrat d'assurance habitation, sans arrêté "
-               "de catastrophe naturelle. Les inondations, coulées de boue et phénomènes similaires sont indemnisés au "
-               "titre des catastrophes naturelles lorsqu'un arrêté reconnaît l'état de catastrophe naturelle pour la "
-               "commune. Arrêtés dont la période inclut la date, à trois jours près :", "body"))
+    f.append(P(f"{next(sec)}. Catastrophes naturelles reconnues pour la commune", "h1"))
+    f.append(P("Les inondations, coulées de boue, mouvements de terrain, sécheresses et phénomènes similaires sont "
+               "indemnisés au titre des catastrophes naturelles lorsqu'un arrêté reconnaît l'état de catastrophe "
+               "naturelle pour la commune. Les dommages dus au vent, à la grêle et au poids de la neige relèvent de "
+               "la garantie « tempête, grêle, neige » du contrat, sans arrêté. Arrêtés dont la période inclut la "
+               "date, à trois jours près :", "body"))
     f.append(Spacer(1, 4))
     if ctx.catnat:
         rows = [["Phénomène", "Début", "Fin", "Arrêté du", "Journal officiel du", "Code"]]
@@ -345,60 +442,33 @@ def render_report(ctx) -> bytes:
         f.append(P(esc(ctx.catnat_note or "Aucun."), "body"))
 
     f.append(Spacer(1, 10))
-    f.append(P(f"{n + 1}. Ce que ce relevé établit, et ce qu'il n'établit pas", "h1"))
+    f.append(P(f"{next(sec)}. Ce que ce relevé établit, et ce qu'il n'établit pas", "h1"))
     f.extend(P(x, "body") for x in LIMITS)
 
     f.append(CondPageBreak(3 * 72))
-    f.append(P(f"{n + 2}. Sources", "h1"))
+    f.append(P(f"{next(sec)}. Sources", "h1"))
     f.extend(_sources(ctx))
     return render(f, ctx.report_id, f"{PRODUCT_FR} — {where} — {day.isoformat()}", pagesize=A4, footer=footer_fr,
                   author=PRODUCT_FR)
 
 
-def _short_answer(ctx) -> list:
-    t1, t2 = THRESHOLDS_KMH
-    p = ctx.primary
-    out = []
-    if p is None:
-        return [_box([P("Aucune station Météo-France mesurant les rafales n'a transmis de données ce jour-là dans un "
-                        f"rayon de {mf.RADIUS_KM} km. Le relevé liste ci-dessous les stations proches et ce qu'elles "
-                        "ont mesuré.", "body")])]
-    g = mf.max_gust(ctx.day_hours(p))
-    v = kmh(g.fxi)
-    gap = ctx.gust_gap(p)
-    out.append(P(f"Plus forte rafale mesurée à la station la plus proche qui mesure le vent : <b>{v} km/h</b> "
-                 f"({num(g.fxi)} m/s), à {hm(g.gust_at or g.t)}, station <b>{esc(p.station.name.title())}</b>, "
-                 f"à {p.station.where} de l'adresse."
-                 + (f" La station n'a pas transmis de rafale pendant {gap} heure(s) ce jour-là : la rafale maximale "
-                    "réelle peut être plus forte." if gap else ""), "body"))
-    near = [s for s in ctx.gust_stations if s.station.distance_km <= NEAR_KM_DEFAULT]
-    if near:
-        best = max(near, key=lambda s: mf.max_gust(ctx.day_hours(s)).fxi)
-        bg = mf.max_gust(ctx.day_hours(best))
-        over1 = sum(1 for s in near if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= t1)
-        over2 = sum(1 for s in near if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= t2)
-        out.append(P(f"Plus forte rafale parmi les {len(near)} station(s) à moins de {NEAR_KM_DEFAULT} km : "
-                     f"<b>{kmh(bg.fxi)} km/h</b> à {hm(bg.gust_at or bg.t)}, station "
-                     f"{esc(best.station.name.title())} ({best.station.where})."
-                     + (f" Valeur minimale : {ctx.gust_gap(best)} heure(s) sans mesure." if ctx.gust_gap(best) else ""),
-                     "body"))
-        out.append(P(f"Rafales de {t1} km/h ou plus : {over1} station(s) sur {len(near)} à moins de "
-                     f"{NEAR_KM_DEFAULT} km. Rafales de {t2} km/h ou plus : {over2} sur {len(near)}.", "body"))
-    verdict = "atteint" if v >= t1 else "non atteint"
-    out.append(P(f"Seuil de {t1} km/h à la station la plus proche : <b>{verdict}</b>. La plupart des contrats "
-                 f"d'assurance habitation définissent la tempête par des vents de {t1} km/h (parfois {t2} km/h) ou "
-                 "par des dommages à plusieurs bâtiments de bonne construction dans le voisinage : c'est la "
-                 "définition de votre contrat qui s'applique.", "body"))
-    return [_box(out)]
-
-
 LIMITS = [
-    "<b>Ce que le relevé montre.</b> Les valeurs mesurées par les stations de Météo-France autour de l'adresse, "
-    "telles que Météo-France les publie, avec pour chacune la station, sa distance, sa direction et l'heure de la "
-    "mesure. Aucune valeur n'est interpolée, estimée ou recalculée, à part la conversion des m/s en km/h.",
-    "<b>Ce qu'il ne montre pas.</b> Le vent exactement à l'adresse : aucune station n'est à l'adresse, et le vent "
-    "peut être plus fort ou plus faible à quelques kilomètres, selon le relief, les bâtiments et la trajectoire de "
-    "l'orage. Le relevé ne dit pas non plus ce qui a causé un dommage.",
+    "<b>Ce que le relevé montre.</b> Les valeurs mesurées et les phénomènes observés par les stations de "
+    "Météo-France autour de l'adresse, tels que Météo-France les publie, avec pour chacun la station, sa distance, "
+    "sa direction et l'heure ; la pluie de chaque heure sur la maille de 1 km qui contient l'adresse (réanalyse "
+    "COMEPHORE) ; les vigilances en vigueur ; les arrêtés de catastrophe naturelle. Rien n'est interpolé ni estimé "
+    "par Weather Evidence : seules les vitesses sont converties en km/h et les heures en heure de Paris.",
+    "<b>Ce qu'il ne montre pas.</b> Le vent, la température ou la visibilité exactement à l'adresse : aucune station "
+    "n'est à l'adresse, et ces valeurs peuvent changer en quelques kilomètres selon le relief, les bâtiments et la "
+    "trajectoire d'un orage. La grêle et les orages ne sont notés que par quelques stations principales : leur "
+    "absence aux stations ne prouve pas leur absence à l'adresse. Le relevé ne dit pas ce qui a causé un dommage.",
+    "<b>Journées et heures.</b> La journée du relevé va de 0h à 24h, heure de Paris. Les relevés quotidiens suivent "
+    "la journée climatologique de Météo-France : la pluie de 24 h va de 7h ce jour-là à 7h le lendemain (8h en "
+    "été) ; la température minimale couvre la nuit précédente et la matinée. Les phénomènes observés sont notés par "
+    "jour civil.",
+    "<b>Pluie à l'adresse.</b> COMEPHORE combine les radars de Météo-France et ses pluviomètres, sur des mailles de "
+    "1 km. C'est une estimation de référence, pas une mesure à l'adresse ; Météo-France la publie environ un à deux "
+    "mois après chaque mois.",
     "<b>Qualité des données.</b> Météo-France valide ses données après coup. Une valeur marquée « brute, non encore "
     "validée » peut encore être corrigée ; une valeur « douteuse » est en cours de vérification. Les valeurs "
     "manquantes restent manquantes : elles ne sont jamais comptées comme zéro.",
@@ -432,6 +502,14 @@ def _sources(ctx) -> list:
             label = "Base Adresse Nationale (" + ("recherche" if name == "ban_search" else "point le plus proche") + ")"
         elif name == "georisques_catnat":
             label = "Géorisques, arrêtés de catastrophe naturelle"
+        elif name.startswith(quotidien.PREFIX):
+            label = f"Météo-France, données quotidiennes : {name.removeprefix(quotidien.PREFIX)}.csv.gz"
+        elif name == vg.NAME:
+            n = len((s.get("params") or {}).get("bulletins") or [])
+            label = f"Météo-France, bulletins de vigilance ({n} bulletin(s), empreintes dans le manifeste)"
+        elif name == comephore.NAME:
+            n = len((s.get("params") or {}).get("files") or [])
+            label = f"Météo-France, réanalyse COMEPHORE ({n} fichier(s) horaire(s), empreintes dans le manifeste)"
         if s["status"] == "ok":
             sha = (s.get("params") or {}).get("file_sha256") or s.get("sha256", "")
             what = f"fichier complet : {sha[:16]}…" if (s.get("params") or {}).get("file_sha256") else f"{sha[:16]}…"
