@@ -130,6 +130,9 @@ def _gust_rows(ctx) -> list[list]:
         fxy = max((h.fxy for h in hours if h.fxy is not None), default=None)
         rain, missing = mf.rain_total(hours, ctx.day.hours)
         gust = "non mesurée" if g is None else f"<b>{kmh(g.fxi)} km/h</b> ({num(g.fxi)} m/s)"
+        gap = ctx.gust_gap(sd)
+        if g and gap:
+            gust = f"au moins {gust}<br/><font size=6 color='#7a4f09'>{gap} h sans mesure</font>"
         if g and g.q_fxi and g.q_fxi != "1":
             gust += f"<br/><font size=6 color='#7a4f09'>qualité : {esc(mf.QUALITY.get(g.q_fxi, g.q_fxi))}</font>"
         rain_s = "—" if rain is None else (num(rain) + " mm" + (f" (au moins ; {missing} h manquantes)" if missing else ""))
@@ -211,7 +214,8 @@ def render_report(ctx) -> bytes:
         cells = []
         for o, _ in days:
             g = mf.max_gust(ctx.day_hours(sd, o))
-            cells.append("—" if g is None else f"{kmh(g.fxi)} km/h à {hm(g.gust_at or g.t)}")
+            gap = "" if g is None or not ctx.gust_gap(sd, o) else f" ({ctx.gust_gap(sd, o)} h manquantes)"
+            cells.append("—" if g is None else f"{kmh(g.fxi)} km/h à {hm(g.gust_at or g.t)}{gap}")
         rows.append([esc(sd.station.name.title()), sd.station.where, *cells])
     if len(rows) > 1:
         f.append(table(rows, [W * x for x in (0.28, 0.15, 0.19, 0.19, 0.19)], small=True))
@@ -266,9 +270,12 @@ def _short_answer(ctx) -> list:
                         "ont mesuré.", "body")])]
     g = mf.max_gust(ctx.day_hours(p))
     v = kmh(g.fxi)
+    gap = ctx.gust_gap(p)
     out.append(P(f"Plus forte rafale mesurée à la station la plus proche qui mesure le vent : <b>{v} km/h</b> "
                  f"({num(g.fxi)} m/s), à {hm(g.gust_at or g.t)}, station <b>{esc(p.station.name.title())}</b>, "
-                 f"à {p.station.where} de l'adresse.", "body"))
+                 f"à {p.station.where} de l'adresse."
+                 + (f" La station n'a pas transmis de rafale pendant {gap} heure(s) ce jour-là : la rafale maximale "
+                    "réelle peut être plus forte." if gap else ""), "body"))
     near = [s for s in ctx.gust_stations if s.station.distance_km <= NEAR_KM_DEFAULT]
     if near:
         best = max(near, key=lambda s: mf.max_gust(ctx.day_hours(s)).fxi)
@@ -277,7 +284,9 @@ def _short_answer(ctx) -> list:
         over2 = sum(1 for s in near if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= t2)
         out.append(P(f"Plus forte rafale parmi les {len(near)} station(s) à moins de {NEAR_KM_DEFAULT} km : "
                      f"<b>{kmh(bg.fxi)} km/h</b> à {hm(bg.gust_at or bg.t)}, station "
-                     f"{esc(best.station.name.title())} ({best.station.where}).", "body"))
+                     f"{esc(best.station.name.title())} ({best.station.where})."
+                     + (f" Valeur minimale : {ctx.gust_gap(best)} heure(s) sans mesure." if ctx.gust_gap(best) else ""),
+                     "body"))
         out.append(P(f"Rafales de {t1} km/h ou plus : {over1} station(s) sur {len(near)} à moins de "
                      f"{NEAR_KM_DEFAULT} km. Rafales de {t2} km/h ou plus : {over2} sur {len(near)}.", "body"))
     verdict = "atteint" if v >= t1 else "non atteint"

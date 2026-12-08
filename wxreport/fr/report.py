@@ -45,6 +45,13 @@ class ReportContext:
         w = local_day(self.day.day + timedelta(days=offset_days), TZ)   # DST-aware: 23, 24 or 25 hours
         return sd.within(w.start_utc, w.end_utc)
 
+    def gust_gap(self, sd: meteofrance.StationDay, offset_days: int = 0) -> int:
+        """Hours of that day without a gust value at a station that measures gusts: its maximum is then a minimum."""
+        w = local_day(self.day.day + timedelta(days=offset_days), TZ)
+        if not sd.has_gusts:
+            return 0
+        return w.hours - sum(1 for h in sd.within(w.start_utc, w.end_utc) if h.fxi is not None)
+
 
 def gather(address: str, day_str: str, lat: float | None = None, lon: float | None = None,
            offline: bool = False, refresh: bool = False, root: Path = DEFAULT_ROOT,

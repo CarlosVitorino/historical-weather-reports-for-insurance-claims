@@ -26,12 +26,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import PREFIX, TZ, meteofrance as mf
+from ..timewin import local_day
 from .departements import DEPARTEMENTS
 
 log = logging.getLogger("wxreport.fr.wind")
 HISTORY_FROM = date(2020, 1, 1)
 STORM_KMH = 100
 STORM_MIN_STATIONS = 5          # a "storm day" page needs at least this many stations at STORM_KMH or more
+# Only stations below this altitude count towards a storm day or a département's storm list: summit stations
+# (Pic du Midi, Mont Aigoual, the Alps) pass 100 km/h on ordinary days. Day pages still list every station.
+LOWLAND_MAX_ALT = 800
 PARIS = ZoneInfo(TZ)
 
 # slug: (name, first day, last day). Only storms whose dates have been checked; add others the same way.
@@ -41,7 +45,8 @@ NAMED: dict[str, tuple[str, date, date]] = {
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS station (num TEXT PRIMARY KEY, name TEXT, lat REAL, lon REAL, alt REAL, dep TEXT);
-CREATE TABLE IF NOT EXISTS daymax (num TEXT, day TEXT, fxi REAL, at TEXT, q TEXT, PRIMARY KEY (num, day));
+CREATE TABLE IF NOT EXISTS daymax (num TEXT, day TEXT, fxi REAL, at TEXT, q TEXT, hrs INTEGER,
+                                  PRIMARY KEY (num, day));
 CREATE INDEX IF NOT EXISTS daymax_day ON daymax(day);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 """
@@ -80,21 +85,23 @@ class WindDB:
         with closing(self._conn()) as c, c:
             c.executemany("INSERT OR REPLACE INTO station VALUES (?, ?, ?, ?, ?, ?)",
                           [(n, *v, dep) for n, v in stations.items()])
-            c.executemany("INSERT OR REPLACE INTO daymax VALUES (?, ?, ?, ?, ?)",
+            c.executemany("INSERT OR REPLACE INTO daymax VALUES (?, ?, ?, ?, ?, ?)",
                           [(n, d, *v) for (n, d), v in days.items()])
 
     # -- queries for the pages -----------------------------------------------------------------------------------
     def storm_days(self, limit: int = 60) -> list[dict]:
         ms = STORM_KMH / 3.6
         with closing(self._conn()) as c:
-            rows = c.execute("""SELECT day, COUNT(*) n, MAX(fxi) top FROM daymax WHERE fxi >= ? AND day >= ?
-                                GROUP BY day HAVING n >= ? ORDER BY n DESC, day DESC LIMIT ?""",
-                             (ms - 1e-9, HISTORY_FROM.isoformat(), STORM_MIN_STATIONS, limit)).fetchall()
+            rows = c.execute("""SELECT d.day, COUNT(*) n, MAX(d.fxi) top FROM daymax d JOIN station s USING (num)
+                                WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?
+                                GROUP BY d.day HAVING n >= ? ORDER BY n DESC, d.day DESC LIMIT ?""",
+                             (ms - 1e-9, HISTORY_FROM.isoformat(), LOWLAND_MAX_ALT, STORM_MIN_STATIONS,
+                              limit)).fetchall()
         return [dict(r) for r in rows]
 
     def day(self, day: str) -> list[dict]:
         with closing(self._conn()) as c:
-            rows = c.execute("""SELECT d.num, s.name, s.dep, s.lat, s.lon, d.fxi, d.at, d.q FROM daymax d
+            rows = c.execute("""SELECT d.num, s.name, s.dep, s.lat, s.lon, d.fxi, d.at, d.q, d.hrs FROM daymax d
                                 JOIN station s USING (num) WHERE d.day = ? AND d.fxi IS NOT NULL
                                 ORDER BY d.fxi DESC""", (day,)).fetchall()
         return [dict(r) for r in rows]
@@ -104,23 +111,25 @@ class WindDB:
         with closing(self._conn()) as c:
             rows = c.execute("""SELECT d.day, MAX(d.fxi) top, COUNT(*) n,
                                 (SELECT s2.name FROM daymax d2 JOIN station s2 USING (num) WHERE d2.day = d.day
-                                 AND s2.dep = ? ORDER BY d2.fxi DESC LIMIT 1) station
+                                 AND s2.dep = ? AND COALESCE(s2.alt, 0) < ? ORDER BY d2.fxi DESC LIMIT 1) station
                                 FROM daymax d JOIN station s USING (num) WHERE s.dep = ? AND d.fxi >= ?
-                                AND d.day >= ? GROUP BY d.day ORDER BY top DESC LIMIT ?""",
-                             (dep, dep, ms - 1e-9, HISTORY_FROM.isoformat(), limit)).fetchall()
+                                AND d.day >= ? AND COALESCE(s.alt, 0) < ? GROUP BY d.day ORDER BY top DESC LIMIT ?""",
+                             (dep, LOWLAND_MAX_ALT, dep, ms - 1e-9, HISTORY_FROM.isoformat(), LOWLAND_MAX_ALT,
+                              limit)).fetchall()
         return [dict(r) for r in rows]
 
     def deps_with_storms(self) -> list[str]:
         ms = STORM_KMH / 3.6
         with closing(self._conn()) as c:
             rows = c.execute("""SELECT DISTINCT s.dep FROM daymax d JOIN station s USING (num)
-                                WHERE d.fxi >= ? AND d.day >= ?""", (ms - 1e-9, HISTORY_FROM.isoformat())).fetchall()
+                                WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?""",
+                               (ms - 1e-9, HISTORY_FROM.isoformat(), LOWLAND_MAX_ALT)).fetchall()
         return sorted(r["dep"] for r in rows if r["dep"] in DEPARTEMENTS)
 
 
 # -- sync ----------------------------------------------------------------------------------------------------------
 def daily_max(path: Path, since: date) -> tuple[dict, dict]:
-    """One département file → ({num: (name, lat, lon, alt)}, {(num, local day): (fxi, gust time UTC, quality)})."""
+    """One département file → ({num: (name, lat, lon, alt)}, {(num, local day): (fxi, gust time UTC, quality, hours with a gust)})."""
     stations: dict = {}
     days: dict = {}
     lo = since.strftime("%Y%m%d")
@@ -146,8 +155,12 @@ def daily_max(path: Path, since: date) -> tuple[dict, dict]:
             # The hour ending at t covers (t-1h, t]: its local day is that of the instant just before t.
             day = (t - timedelta(minutes=1)).astimezone(PARIS).date().isoformat()
             cur = days.get((num, day))
+            hrs = (cur[3] if cur else 0) + 1
             if cur is None or fxi > cur[0]:
-                days[(num, day)] = (fxi, at.isoformat(), p[i_q].strip() if i_q is not None and i_q < len(p) else "")
+                days[(num, day)] = (fxi, at.isoformat(), p[i_q].strip() if i_q is not None and i_q < len(p) else "",
+                                    hrs)
+            else:
+                days[(num, day)] = (*cur[:3], hrs)
     return stations, days
 
 
@@ -160,12 +173,18 @@ def sync(db: WindDB, deps: list[str] | None = None, since: date = HISTORY_FROM, 
         for ref in mf.files_for(refs, dep, years):
             if latest_only and not ref.latest:
                 continue
+            cached = (mf.cache_dir() / ref.name).exists()
             try:
                 path, _ = mf.download(ref)
                 stations, days = daily_max(path, since)
             except Exception as e:  # noqa: BLE001 — one bad file must not stop the others
                 log.warning("wind sync: %s failed: %s", ref.name, e)
                 continue
+            finally:
+                # A full sync reads every département (several GB): keep only what was cached before, and the
+                # small "latest" files, so the disk holds what orders actually use.
+                if not cached and not ref.latest:
+                    (mf.cache_dir() / ref.name).unlink(missing_ok=True)
             db.load(dep, stations, days)
             total += len(days)
             log.info("wind sync: %s → %d station-days", ref.name, len(days))
@@ -258,8 +277,14 @@ def day_page(day: str, rows: list[dict], cta: str) -> PageOut:
     by_dep: dict[str, int] = {}
     for r in strong:
         by_dep[r["dep"]] = by_dep.get(r["dep"], 0) + 1
+    expected = local_day(d, TZ).hours
+
+    def gust(r) -> str:
+        v = f"<b>{kmh(r['fxi'])} km/h</b>"
+        gap = expected - (r.get("hrs") or expected)
+        return f"au moins {v} <small>({gap} h sans mesure)</small>" if gap > 0 else v
     top = "".join(f'<tr><th scope="row">{escape(r["name"].title())}</th><td><a href="{dep_path(r["dep"])}">'
-                  f'{escape(DEPARTEMENTS.get(r["dep"], ("?",))[0])}</a></td><td><b>{kmh(r["fxi"])} km/h</b></td>'
+                  f'{escape(DEPARTEMENTS.get(r["dep"], ("?",))[0])}</a></td><td>{gust(r)}</td>'
                   f'<td>{hm(r["at"])}</td></tr>' for r in rows[:40] if r["dep"] in DEPARTEMENTS)
     deps = "".join(f'<li><a href="{dep_path(k)}">{escape(DEPARTEMENTS[k][0])}</a> : {v} station(s)</li>'
                    for k, v in sorted(by_dep.items(), key=lambda x: -x[1]) if k in DEPARTEMENTS)
@@ -273,7 +298,8 @@ def day_page(day: str, rows: list[dict], cta: str) -> PageOut:
             f'<th scope="col">Heure</th></tr></thead><tbody>{top}</tbody></table>'
             f'<h2>Départements touchés</h2><ul>{deps or "<li>Aucun département à 100 km/h.</li>"}</ul>{cta}'
             f'<p class="fine">Source : Météo-France, données horaires publiques (Licence Ouverte). Valeurs récentes '
-            f'éventuellement non encore validées par Météo-France.</p>')
+            f'éventuellement non encore validées par Météo-France. « Au moins » : la station n\'a pas transmis toutes '
+            f'les heures du jour, la rafale réelle a pu être plus forte.</p>')
     title = (f"{name} ({day_fr(d)}) : rafales mesurées par station" if n else
              f"Tempête du {day_fr(d)} : rafales mesurées par station")
     return PageOut(f"{title} — Weather Evidence", h1,

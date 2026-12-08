@@ -38,7 +38,7 @@ from .departements import km
 log = logging.getLogger("wxreport.fr.meteofrance")
 
 DATASET = "https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/"
-FILE_BASE = "https://object.files.data.gouv.fr/meteofrance/data/synchro_ftp/BASE/HOR/"
+FILE_BASE = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/"
 LICENCE = "Météo-France, données publiques — Licence Ouverte / Etalab 2.0"
 RADIUS_KM = 50          # stations considered around the address
 FILE_RE = re.compile(r"^H_(?P<dep>\d[\dAB])_(?:(?P<kind>previous|latest)-)?(?P<y0>\d{4})-(?P<y1>\d{4})"
@@ -75,18 +75,65 @@ def parse_name(name: str, url: str = "") -> FileRef | None:
     return FileRef(name, url or FILE_BASE + name, m["dep"], int(m["y0"]), int(m["y1"]), m["kind"] == "latest")
 
 
+def _bucket_listing(s) -> list[dict]:
+    """The hourly files straight from the object store data.gouv.fr links to (S3 ListObjectsV2, paged)."""
+    import xml.etree.ElementTree as ET
+    ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
+    bucket, prefix = FILE_BASE.split("/data/", 1)
+    out, token = [], None
+    while True:
+        params = {"list-type": "2", "prefix": "data/" + prefix + "H_"}
+        if token:
+            params["continuation-token"] = token
+
+        def fetch():
+            r = s.get(bucket + "/", params=params, timeout=60, headers={"User-Agent": USER_AGENT})
+            r.raise_for_status()
+            return r.content
+        root = ET.fromstring(_retry(fetch))
+        for c in root.findall("s3:Contents", ns):
+            key = c.findtext("s3:Key", "", ns)
+            out.append({"title": key.rsplit("/", 1)[-1], "url": f"{bucket}/{key}"})
+        token = root.findtext("s3:NextContinuationToken", None, ns)
+        if root.findtext("s3:IsTruncated", "false", ns) != "true" or not token:
+            return out
+
+
+def _datagouv_listing(s) -> list[dict]:
+    def fetch():
+        r = s.get(DATASET, timeout=60, headers={"User-Agent": USER_AGENT})
+        r.raise_for_status()
+        return r.json()
+    return [{"title": x.get("title") or "", "url": x.get("url") or ""} for x in _retry(fetch).get("resources", [])]
+
+
 def list_files(session: requests.Session | None = None) -> list[FileRef]:
-    """Every hourly file in the dataset, from data.gouv.fr's catalogue (cached for a few hours)."""
+    """Every hourly file in the dataset (cached for a few hours).
+
+    Read from the object store that data.gouv.fr's catalogue points to; the data.gouv.fr API is the fallback (it
+    refuses some cloud addresses). A stale cached list beats none when both fail.
+    """
     path = cache_dir() / "catalogue.json"
     if path.exists() and time.time() - path.stat().st_mtime < 6 * 3600:
         data = json.loads(path.read_text())
     else:
         s = session or requests
-        r = s.get(DATASET, timeout=60, headers={"User-Agent": USER_AGENT})
-        r.raise_for_status()
-        data = [{"title": x.get("title") or "", "url": x.get("url") or ""} for x in r.json().get("resources", [])]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data))
+        data = None
+        for source in (_bucket_listing, _datagouv_listing):
+            try:
+                data = source(s)
+                if data:
+                    break
+            except (requests.RequestException, ValueError, SyntaxError) as e:  # SyntaxError: bad XML
+                log.warning("Météo-France file list from %s failed: %s", source.__name__, e)
+        if not data:
+            if path.exists():
+                data = json.loads(path.read_text())
+            else:
+                raise requests.ConnectionError("Météo-France file list unavailable")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data))
     out = []
     for x in data:
         name = x["url"].rsplit("/", 1)[-1] or x["title"]
@@ -108,6 +155,17 @@ def files_for(refs: list[FileRef], dep: str, years: set[int]) -> list[FileRef]:
     return out
 
 
+def _retry(fn, tries: int = 4, wait: float = 2.0):
+    """data.gouv.fr and its file store sometimes reset connections: retry those, with backoff, not HTTP errors."""
+    for i in range(tries):
+        try:
+            return fn()
+        except (requests.ConnectionError, requests.Timeout):
+            if i == tries - 1:
+                raise
+            time.sleep(wait * 2 ** i)
+
+
 def download(ref: FileRef) -> tuple[Path, str]:
     """The file in the shared cache (downloading it if missing or stale), and when it was retrieved."""
     d = cache_dir()
@@ -116,11 +174,14 @@ def download(ref: FileRef) -> tuple[Path, str]:
     fresh = path.exists() and (not ref.latest or time.time() - path.stat().st_mtime < LATEST_MAX_AGE_H * 3600)
     if not fresh:
         tmp = path.with_suffix(".part")
-        with requests.get(ref.url, stream=True, timeout=300, headers={"User-Agent": USER_AGENT}) as r:
-            r.raise_for_status()
-            with tmp.open("wb") as f:
-                for chunk in r.iter_content(1 << 20):
-                    f.write(chunk)
+
+        def fetch():
+            with requests.get(ref.url, stream=True, timeout=300, headers={"User-Agent": USER_AGENT}) as r:
+                r.raise_for_status()
+                with tmp.open("wb") as f:
+                    for chunk in r.iter_content(1 << 20):
+                        f.write(chunk)
+        _retry(fetch)
         tmp.replace(path)
     retrieved = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).replace(microsecond=0).isoformat()
     return path, retrieved

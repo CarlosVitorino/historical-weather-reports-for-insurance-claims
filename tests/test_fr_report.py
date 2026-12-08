@@ -130,3 +130,19 @@ def test_pdf_text_is_french(ctx):
 def test_rejects_unfinished_day(tmp_path):
     with pytest.raises(InvalidRequest):
         gather(ADDRESS, "2026-12-08", root=tmp_path, now=datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
+
+
+def test_missing_gust_hours_make_the_maximum_a_minimum(ctx):
+    from dataclasses import replace as dc_replace
+    from io import BytesIO
+    p = ctx.primary
+    assert ctx.gust_gap(p) == 0
+    # The station stops transmitting after its first hours of the day, as Pointe du Raz did during Ciarán.
+    day = ctx.day_hours(p)
+    cut = {h.t for h in day[3:]}
+    p.hours[:] = [dc_replace(h, fxi=None) if h.t in cut else h for h in p.hours]
+    assert ctx.gust_gap(p) == len(day) - 3
+    pypdf = pytest.importorskip("pypdf")
+    text = "".join(pg.extract_text() for pg in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    assert "la rafale maximale réelle peut être plus forte" in text.replace("\n", " ")
+    assert "au moins" in text
