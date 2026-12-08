@@ -4,6 +4,7 @@ Audience: adjusters, public adjusters, roofing contractors, attorneys and policy
 Principles: say each thing once, in plain words; show the product with real data (the hero map and the wind
 chart are drawn from the sample report by scripts/make_site_map.py); put the order form where people land.
 """
+import hashlib
 import json
 import re
 from datetime import date, timedelta
@@ -19,6 +20,14 @@ from .reporttypes import TYPES, get as report_type
 
 PRICE = "$9.99"
 STATIC = Path(__file__).parent / "static"
+
+
+def asset(name: str) -> str:
+    """URL of a static file with a fingerprint of its contents, so browsers never run a stale copy after a deploy."""
+    path = STATIC / name
+    if not path.exists():
+        return f"/static/{name}"
+    return f"/static/{name}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:10]}"
 SAMPLE = {
     "place": "Omaha, NE",
     "date": "April 26, 2024",
@@ -39,8 +48,8 @@ FONT_FACES = """
 FONTS = '<link rel="preload" href="/static/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>'
 MAP_ASSETS = ('<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">'
               '<script defer src="/static/vendor/leaflet/leaflet.js"></script>'
-              '<script defer src="/static/order.js"></script><script defer src="/static/hero.js"></script>'
-              '<script defer src="/static/storms.js"></script>')
+              f'<script defer src="{asset("order.js")}"></script><script defer src="{asset("hero.js")}"></script>'
+              f'<script defer src="{asset("storms.js")}"></script>')
 
 CSS = FONT_FACES + """
 :root{
@@ -757,7 +766,7 @@ def configure_analytics(website_id: str, base_url: str) -> None:
     global ANALYTICS
     host = base_url.split("//", 1)[-1].split("/", 1)[0].split(":", 1)[0]
     ANALYTICS = "" if not re.fullmatch(r"[0-9a-f-]{36}", website_id or "") else (
-        '<script defer src="/static/analytics.js"></script>'
+        f'<script defer src="{asset("analytics.js")}"></script>'
         f'<script defer src="/u/script.js" data-website-id="{website_id}" data-domains="{escape(host, quote=True)}" '
         'data-exclude-hash="true" data-before-send="weScrub"></script>')
 
@@ -890,7 +899,7 @@ distance from the property.</p>
 <div class="rp">
 <div class="rp-head">{mark_svg(24)}<div><div class="k">Sample report · page 1</div>
 <b>{escape(_pretty(SAMPLE_PAGE1["address"]))}</b><span>Date of loss: {SAMPLE_PAGE1["date"]}</span></div></div>
-<div id="hero-map" data-src="/static/site-map.json" role="img" aria-label="Map of weather records around the property"></div>
+<div id="hero-map" data-src="{asset("site-map.json")}" role="img" aria-label="Map of weather records around the property"></div>
 <ul class="mc-legend"><li><i class="lg lg-site"></i>Property</li><li><i class="lg lg-station"></i>Station</li>
 <li><i class="lg lg-warn"></i>Warning area</li><li><i class="lg lg-path"></i>Tornado path</li>
 <li><i class="lg lg-hail"></i>Radar hail</li><li><i class="lg lg-report"></i>Hail report</li></ul>

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..brand import mark_svg
-from ..site import CHEVRON, LOGO, PIN_ICON
+from ..site import CHEVRON, LOGO, PIN_ICON, asset
 from . import MIN_DATE, PREFIX, THRESHOLDS_KMH, price_label
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
@@ -28,7 +28,7 @@ def _sample_card() -> str | None:
     return f"""<div class="rp">
 <div class="rp-head">{mark_svg(24)}<div><div class="k">Exemple de relevé · page 1</div>
 <b>{escape(d["address"])}</b><span>Date du sinistre : {escape(d["date"])} (tempête Ciarán)</span></div></div>
-<div id="hero-map" data-src="/static/fr/site-map.json" role="img" aria-label="Carte des stations Météo-France autour de l'adresse"></div>
+<div id="hero-map" data-src="{asset("fr/site-map.json")}" role="img" aria-label="Carte des stations Météo-France autour de l'adresse"></div>
 <ul class="mc-legend"><li><i class="lg lg-site"></i>Adresse</li><li><i class="lg lg-strong"></i>Rafale de 100 km/h ou plus</li>
 <li><i class="lg lg-weak"></i>Rafale inférieure</li><li>Rafale max en km/h · cercles tous les {d["ring_step"]:g} km</li></ul>
 <dl class="facts">{facts}</dl>

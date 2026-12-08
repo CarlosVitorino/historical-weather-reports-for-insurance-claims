@@ -39,7 +39,8 @@ def test_home_is_french_with_hreflang(env):
     assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
     assert 'hreflang="en-US" href="https://reports.test/"' in r.text
     assert '"priceCurrency": "EUR"' in r.text or '"priceCurrency":"EUR"' in r.text
-    assert 'id="hero-map" data-src="/static/fr/site-map.json"' in r.text and "Brest-Guipavas" in r.text
+    assert 'id="hero-map" data-src="/static/fr/site-map.json?v=' in r.text and "Brest-Guipavas" in r.text
+    assert '/static/hero.js?v=' in r.text          # fingerprinted: a deploy never leaves a stale script cached
     assert client.get("/static/fr/site-map.json").json()["unit"] == "km"
     us = client.get("/")
     assert 'hreflang="fr-FR"' in us.text and 'href="/fr"' in us.text

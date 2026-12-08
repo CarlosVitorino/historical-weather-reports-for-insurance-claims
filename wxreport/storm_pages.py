@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from . import BRAND
 from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
 from .geo import compass
+from .site import asset
 from .storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City
 
 PRICE = "$9.99"
@@ -370,7 +371,7 @@ def storm_table(path: str, tq: TableQuery, rows: list[tuple[City, dict]], cities
             f'{_select("kind", KINDS, tq.kind, "Storm")}{_select("sort", SORTS, tq.sort, "Sort by", "sr-fsort")}'
             f'<div class="sr-factions"><a class="btn btn-ghost" href="{SECTION}">Reset</a>'
             f'<button class="btn btn-navy" type="submit">Apply</button></div></div></form>'
-            f'<script defer src="/static/storm-filters.js"></script>')
+            f'<script defer src="{asset("storm-filters.js")}"></script>')
 
     pages = max(1, -(-len(rows) // PAGE_SIZE))
     page = min(tq.page, pages)
@@ -526,7 +527,7 @@ def city_page(city: City, days: list[dict], selected: dict, also: dict[date, lis
 <div class="sr-work">{storm_panel(city, days, selected, also.get(selected["day"], []), synced)}
 {storm_days_list(city, days, selected)}</div>
 {near_block}{claim_guides()}{SOURCES_NOTE}</div>
-<script defer src="/static/storm-city.js"></script>"""
+<script defer src="{asset("storm-city.js")}"></script>"""
 
 
 # -- titles and descriptions -----------------------------------------------------------------------
