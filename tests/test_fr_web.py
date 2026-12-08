@@ -39,8 +39,12 @@ def test_home_is_french_with_hreflang(env):
     assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
     for claim in ("Grêle, orage", "Gel, canalisations", "Accident de la route", "Dégât des eaux"):
         assert claim in r.text, claim
-    for k in ("tempete", "grele", "eau", "gel", "route", "autre"):     # one card per claim type, to its order form
-        assert f'href="/fr/commande?type={k}"' in r.text, k
+    for slug in ("tempete", "grele-orage", "pluie-inondation", "gel-canalisations", "accident-route"):
+        assert f'href="/fr/releves/{slug}"' in r.text, slug        # one card per claim type, to its page
+        page = client.get(f"/fr/releves/{slug}")
+        assert page.status_code == 200 and "/fr/commande?type=" in page.text and 'href="/fr"' in page.text
+    assert 'href="/fr/commande?type=autre"' in r.text
+    assert 'class="ndrop nregion"' in r.text and 'href="/" hreflang="en"' in r.text      # the region picker
     assert "Quelle était la force du vent" in r.text and "<svg" in r.text      # the sample's own mini-charts
     assert '/static/fr/exemple-p1.webp?v=' in r.text and "Win Henderson" in r.text   # gallery; photos credited
     assert 'hreflang="en-US" href="https://reports.test/"' in r.text

@@ -53,6 +53,14 @@ Brest-Guipavas, the rain bars at the address and the vigilance/observed rows in 
 data-drawn card per claim type linking to the order form with that type (photos shared with the US cards, credited);
 and a gallery of five sample pages.
 
+One page per claim type, like the US report pages (`wxreport/fr/releves.py`, `/fr/releves/<slug>`): tempete,
+grele-orage, pluie-inondation, gel-canalisations, accident-route. Each has its own real sample, chosen to show what
+that report is for without crowding it with events: Brest during Ciarán (wind), Pusignan on 13 Aug 2024 (hail and a
+thunderstorm observed at Lyon-Saint-Exupéry 3.3 km away, 19.3 mm in one hour), Rive-de-Gier on 17 Oct 2024 (124 mm at
+the address, red "crues" vigilance, CatNat), Brest in the February 2021 cold spell, Brest on a foggy evening. The
+header has a Relevés menu (full report first, then the five types) and a region picker (United States / France) on
+both editions.
+
 ## Sources (all public, Licence Ouverte / Etalab 2.0 or equivalent)
 
 | Source | Use | Host |

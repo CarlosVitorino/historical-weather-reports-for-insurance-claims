@@ -70,14 +70,11 @@ def rain_svg(ctx) -> tuple[str, str]:
     r = ctx.rain
     W, H, L, R, T, B = 360, 132, 26, 352, 14, 110
     X = _x_of(ctx, L, R)
-    top = max([h.mm or 0 for h in r.hours] + [1])
-    vmax = max(2, int(top) + 1)
+    top = max([h.mm or 0 for h in r.hours] + [1]) * 1.3       # headroom for the total above the bars
+    step = next(st for st in (1, 2, 5, 10, 20, 25, 50) if top / st <= 3)
+    vmax = step * -(-top // step)
     Y = lambda v: B - (B - T) * v / vmax  # noqa: E731
-    body = ""
-    for v in range(0, vmax + 1, max(1, vmax // 2)):
-        body += (f'<line x1="{L}" x2="{R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{GRID}"/>'
-                 f'<text x="{L - 6}" y="{Y(v) + 3.5:.1f}" font-size="9.5" fill="{FAINT}" text-anchor="end" '
-                 f'font-family="{MONO}">{v}</text>')
+    body = _grid(L, R, Y, [step * i for i in range(int(vmax // step) + 1)], lambda v: f"{v:g}")
     bw = (R - L) / ctx.day.hours
     w = r.wettest
     for h in r.hours:
@@ -86,8 +83,9 @@ def rain_svg(ctx) -> tuple[str, str]:
             body += (f'<rect x="{X(h.t) - bw + 1:.1f}" y="{Y(h.mm):.1f}" width="{bw - 2:.1f}" '
                      f'height="{B - Y(h.mm):.1f}" rx="1.5" fill="{fill}"/>')
     body += _hours_axis(L, R, 126, ctx.day.hours)
-    body += (f'<text x="{R}" y="{T + 8}" font-size="11" font-weight="600" fill="{INK}" text-anchor="end" '
-             f'font-family="{SANS}">{num(r.total)} mm dans la journée</text>')
+    right = w is not None and X(w.t) > (L + R) / 2
+    body += (f'<text x="{L + 8 if right else R}" y="{T + 8}" font-size="11" font-weight="600" fill="{INK}" '
+             f'text-anchor="{"start" if right else "end"}" font-family="{SANS}">{num(r.total)} mm dans la journée</text>')
     cap = "PLUIE À L'ADRESSE · MAILLE DE 1 KM · MM PAR HEURE"
     return _svg(W, H, "Pluie heure par heure à l'adresse", body), cap
 
@@ -154,4 +152,73 @@ def header_svg(kind: str, ctx) -> str:
     return _svg(W, H, "", body)
 
 
-__all__ = ["wind_svg", "rain_svg", "rows", "header_svg"]
+def _grid(L, R, Y, ticks, fmt=lambda v: f"{v:g}") -> str:
+    return "".join(f'<line x1="{L}" x2="{R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{GRID}"/>'
+                   f'<text x="{L - 6}" y="{Y(v) + 3.5:.1f}" font-size="9.5" fill="{FAINT}" text-anchor="end" '
+                   f'font-family="{MONO}">{fmt(v)}</text>' for v in ticks)
+
+
+def _path(pts) -> str:
+    """Polyline segments; a missing value breaks the line."""
+    out, seg = "", []
+    for p in pts + [None]:
+        if p is None:
+            if len(seg) > 1:
+                out += (f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in seg)}" fill="none" '
+                        f'stroke="{NAVY}" stroke-width="1.8" stroke-linejoin="round"/>')
+            seg = []
+        else:
+            seg.append(p)
+    return out
+
+
+def week_svg(ctx) -> tuple[str, str]:
+    """Temperature over the 8 days to the date at the nearest thermometer, hours at or below 0 °C shaded."""
+    from datetime import timedelta
+    from ..timewin import local_day
+    from . import TZ
+    sd = ctx.nearest_with("temp", perils.NEAR_KM_DEFAULT)
+    hours = [h for o in perils.OFFSETS_WEEK for h in ctx.day_hours(sd, o)]
+    W, H, L, R, T, B = 360, 132, 26, 352, 10, 110
+    start = local_day(ctx.day.day + timedelta(days=perils.OFFSETS_WEEK[0]), TZ).start_utc
+    n = (ctx.day.end_utc - start).total_seconds() / 3600
+    X = lambda t: L + (R - L) * (t - start).total_seconds() / 3600 / n  # noqa: E731
+    vals = [h.temp for h in hours if h.temp is not None]
+    lo, hi = 5 * (min(vals + [0]) // 5), 5 * (max(vals + [0]) // 5 + 1)
+    Y = lambda v: B - (B - T) * (v - lo) / (hi - lo)  # noqa: E731
+    bw = (R - L) / n
+    body = "".join(f'<rect x="{X(h.t) - bw:.1f}" y="{T}" width="{bw + .3:.1f}" height="{B - T}" fill="#d6e6f7"/>'
+                   for h in hours if h.temp is not None and h.temp <= 0)
+    body += _grid(L, R, Y, range(int(lo), int(hi) + 1, 5))
+    body += _path([(X(h.t), Y(h.temp)) if h.temp is not None else None for h in hours])
+    for i in range(0, 8, 2):
+        d = ctx.day.day + timedelta(days=perils.OFFSETS_WEEK[0] + i)
+        body += (f'<text x="{L + (R - L) * i / 8:.1f}" y="126" font-size="9.5" fill="{FAINT}" text-anchor="middle" '
+                 f'font-family="{SANS}">{d:%d/%m}</text>')
+    cap = (f"THERMOMÈTRE {sd.station.name.upper()} · {sd.station.where.upper()} · °C SUR 8 JOURS · "
+           "EN BLEU : 0 °C OU MOINS")
+    return _svg(W, H, "Température heure par heure sur 8 jours", body), cap
+
+
+def vis_svg(ctx) -> tuple[str, str]:
+    """Visibility through the day at the nearest station that measures it, capped at 10 km."""
+    sd = ctx.nearest_with("vv", mf.RADIUS_KM)
+    hours = ctx.day_hours(sd)
+    W, H, L, R, T, B = 360, 132, 26, 352, 12, 110
+    X = _x_of(ctx, L, R)
+    Y = lambda v: B - (B - T) * min(v, 10) / 10  # noqa: E731
+    body = _grid(L, R, Y, (0, 5, 10))
+    body += (f'<line x1="{L}" x2="{R}" y1="{Y(1):.1f}" y2="{Y(1):.1f}" stroke="#d9442e" stroke-dasharray="4 3"/>'
+             f'<text x="{L + 4}" y="{Y(1) - 4:.1f}" font-size="9" fill="#d9442e" '
+             f'font-family="{MONO}">1 km</text>')
+    body += _path([(X(h.t), Y(h.vv / 1000)) if h.vv is not None else None for h in hours])
+    low = min((h for h in hours if h.vv is not None), key=lambda h: (h.vv, h.t))
+    x, y = X(low.t), Y(low.vv / 1000)
+    body += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{AMBER}" stroke="{INK}" stroke-width="1.5"/>'
+    body += _hours_axis(L, R, 126, ctx.day.hours)
+    cap = (f"VISIBILITÉ À {sd.station.name.upper()} · {sd.station.where.upper()} · KM · "
+           f"MINIMUM {perils.vis_s(low.vv).upper()} À {hm(low.t, end=True).upper()}")
+    return _svg(W, H, "Visibilité heure par heure", body), cap
+
+
+__all__ = ["wind_svg", "rain_svg", "week_svg", "vis_svg", "rows", "header_svg"]

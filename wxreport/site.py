@@ -96,7 +96,11 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .ndrop summary{list-style:none;cursor:pointer;color:#c3cfdc;font-size:.93rem;display:inline-flex;align-items:center;gap:6px}
 .ndrop summary::-webkit-details-marker{display:none}
 .ndrop summary:hover,.ndrop[open] summary{color:#fff}
-.ndrop[open] summary svg{transform:rotate(180deg)}
+.ndrop[open] summary svg:last-child{transform:rotate(180deg)}
+.nregion summary{padding:6px 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px}
+.nregion .ndrop-panel{min-width:270px}
+.top nav .ndrop-panel a.here{background:var(--navy-100)}
+.top nav .ndrop-panel a.here b:after{content:" ✓";color:var(--green)}
 .ndrop-panel{position:absolute;top:calc(100% + 14px);left:-14px;min-width:290px;padding:8px;background:#fff;
   border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);display:grid}
 .top nav .ndrop-panel a{color:var(--ink);padding:9px 12px;border-radius:8px}
@@ -830,18 +834,44 @@ def _dropdown(name: str, links: str) -> str:
     return f'<details class="ndrop"><summary>{name}{CHEVRON}</summary><div class="ndrop-panel">{links}</div></details>'
 
 
+GLOBE = ('<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" '
+         'stroke-width="1.3"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-2.2 2.4-2.2 10.6 0 13M8 1.5c2.2 '
+         '2.4 2.2 10.6 0 13"/></g></svg>')
+# Each country runs on its own public government data, so each is its own edition, not a translation.
+REGIONS = [("us", "/", "en", "United States", "English · US addresses · $9.99"),
+           ("fr", "/fr", "fr", "France", "Français · adresses en France · 9,99 €")]
+
+
+def region_switch(current: str) -> str:
+    """The header's country picker: a dropdown on desktop, a section of the phone menu (region_links)."""
+    label = next(r[3] for r in REGIONS if r[0] == current)
+    return (f'<details class="ndrop nregion"><summary aria-label="Region: {label}">{GLOBE}{label}{CHEVRON}</summary>'
+            f'<div class="ndrop-panel">{region_links(current, True)}</div></details>')
+
+
+def region_links(current: str, rich: bool = False) -> str:
+    out = ""
+    for code, path, lang, name, text in REGIONS:
+        here = ' class="here"' if code == current else ""
+        body = f"<b>{name}</b><small>{text}</small>" if rich else name
+        out += f'<a href="{path}" hreflang="{lang}" lang="{lang}"{here}>{body}</a>'
+    return out
+
+
 REPORT_PANEL = "".join(f'<a href="{path}"><b>{name}</b><small>{text}</small></a>' for name, path, text in
                        [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU])
-DESKTOP_NAV = (_dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
+DESKTOP_NAV = (region_switch("us") + _dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
                '<a class="hide-sm" href="/storm-reports">Storm Reports</a>' + _dropdown("Resources", RESOURCE_LINKS))
-# Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
-MOBILE_MENU = """<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
-<div class="mnav-panel"><p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
-<a href="/storm-reports">Storm Reports</a>""" + RESOURCE_LINKS + """</div></details>
-<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(
+NAV_SCRIPT = """<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(
 function(m){if(!m.contains(e.target)||e.target.closest("a"))m.removeAttribute("open")})});
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m=document.querySelector(
 ".mnav[open],.ndrop[open]");if(m){m.removeAttribute("open");m.querySelector("summary").focus()}});</script>"""
+# Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
+MOBILE_MENU = ("""<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
+<div class="mnav-panel"><p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
+<a href="/storm-reports">Storm Reports</a>""" + RESOURCE_LINKS + """<p class="mnav-h">Region</p>""" +
+               region_links("us") + """</div></details>
+""" + NAV_SCRIPT)
 
 FOOTER = f"""<footer><div class="wrap"><div><a class="brand" href="/" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>
 <p>Not affiliated with NOAA, the National Weather Service or any government agency. Reports compile public records;

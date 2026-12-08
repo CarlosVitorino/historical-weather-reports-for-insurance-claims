@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from .. import site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
-from . import MIN_DATE, PREFIX, TZ, content, geocode, kind_of, legal, price_label, wind
+from . import MIN_DATE, PREFIX, TZ, content, geocode, kind_of, legal, price_label, releves, wind
 from . import site as fr_site
 from ..timewin import local_day
 
@@ -65,7 +65,8 @@ def has_sample() -> bool:
 def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
     guides, pages = content.pages(price_label(cfg.price_cents_fr))
     out = [(PREFIX, content.UPDATED), (f"{PREFIX}/commande", content.UPDATED), (f"{PREFIX}/guides", content.UPDATED),
-           *((p.path, p.updated) for p in pages.values()), *((p, legal.UPDATED) for p in legal.PAGES)]
+           *((p.path, p.updated) for p in pages.values()), *((p, legal.UPDATED) for p in legal.PAGES),
+           *((r.path, releves.UPDATED) for r in releves.RELEVES)]
     if has_sample():
         out.append((fr_site.SAMPLE_PDF, content.UPDATED))
     if db is not None:
@@ -151,6 +152,16 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
 
     for path in pages:
         app.add_api_route(path, content_page, methods=["GET"], response_class=HTMLResponse)
+
+    def releve_page(request: Request):
+        r = releves.BY_PATH[request.url.path]
+        log_view(request)
+        body = releves.body(r, price, fr_site.other_cards(r.kind), fr_site._credits())
+        return page(r.title, body, url=f"{base}{r.path}", index=True, description=r.description,
+                    jsonld=[crumbs_ld(base, [("Accueil", PREFIX), (r.name, r.path)])])
+
+    for path in releves.BY_PATH:
+        app.add_api_route(path, releve_page, methods=["GET"], response_class=HTMLResponse)
 
     def legal_page(request: Request):
         lp = legal.PAGES[request.url.path](cfg)

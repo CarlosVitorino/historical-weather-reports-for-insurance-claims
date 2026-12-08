@@ -13,8 +13,9 @@ from pathlib import Path
 
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..brand import mark_svg
-from ..site import CHEVRON, LOGO, PIN_ICON, asset
+from ..site import CHEVRON, LOGO, PIN_ICON, asset, region_links, region_switch, NAV_SCRIPT
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, kind_of, price_label
+from .releves import BY_PATH as RELEVE_PAGES, MENU as REPORT_MENU, RELEVES
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
 SAMPLE_MAP = Path(__file__).resolve().parent.parent / "static" / "fr" / "site-map.json"
@@ -40,12 +41,17 @@ l'exemple complet →</a></div>
 
 def nav(price: str) -> str:
     links = (f'<a href="{PREFIX}/guides">Guides</a><a href="{PREFIX}/methodologie">Méthode</a>'
-             f'<a href="{PREFIX}/tempetes">Tempêtes</a>')
-    desktop = (f'<details class="ndrop"><summary>Ressources{CHEVRON}</summary><div class="ndrop-panel">{links}'
-               f'<a href="/">Weather Evidence (USA, English)</a></div></details>')
+             f'<a href="{SAMPLE_PDF}">Exemple de relevé</a>')
+    reports = "".join(f'<a href="{p}"><b>{escape(n)}</b><small>{escape(t)}</small></a>' for n, p, t in REPORT_MENU)
+    desktop = (region_switch("fr") +
+               f'<details class="ndrop"><summary>Relevés{CHEVRON}</summary><div class="ndrop-panel">{reports}</div></details>'
+               f'<a class="hide-sm" href="{PREFIX}/tempetes">Tempêtes</a>'
+               f'<details class="ndrop"><summary>Ressources{CHEVRON}</summary><div class="ndrop-panel">{links}</div></details>')
     mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
-              f'<div class="mnav-panel"><p class="mnav-h">Relevé</p><a href="{PREFIX}/commande">Commander</a>'
-              f'<p class="mnav-h">Ressources</p>{links}<a href="/">USA (English)</a></div></details>')
+              f'<div class="mnav-panel"><p class="mnav-h">Relevés</p>'
+              + "".join(f'<a href="{p}">{escape(n)}</a>' for n, p, _ in REPORT_MENU) +
+              f'<p class="mnav-h">Ressources</p><a href="{PREFIX}/tempetes">Tempêtes</a>{links}'
+              f'<p class="mnav-h">Région</p>{region_links("fr")}</div></details>{NAV_SCRIPT}')
     return f'{desktop}<a class="btn btn-amber" href="{PREFIX}/commande">Commander · {price}</a>{mobile}'
 
 
@@ -153,10 +159,22 @@ def _art() -> dict | None:
 
 def _peril_card(k, title, pic, text, when, guide) -> str:
     items = "".join(f"<li>{escape(x)}</li>" for x in when)
-    return f"""<a class="rt-card" href="{PREFIX}/commande?type={k}"><span class="rt-ph"><img loading="lazy" width="800"
+    page = next((r.path for r in RELEVES if r.kind == k), None)
+    href, link = (page, "Voir ce relevé") if page else (f"{PREFIX}/commande?type={k}", "Commander ce relevé")
+    return f"""<a class="rt-card" href="{href}"><span class="rt-ph"><img loading="lazy" width="800"
 height="500" src="{asset(pic)}" alt=""><b>{escape(title)}</b></span>
 <span class="rt-body"><span class="rt-text">{escape(text)}</span><ul class="rt-when">{items}</ul>
-<span class="rt-link">Commander ce relevé <i aria-hidden="true">→</i></span></span></a>"""
+<span class="rt-link">{link} <i aria-hidden="true">→</i></span></span></a>"""
+
+
+def other_cards(kind: str) -> str:
+    """The claim cards for a claim-type page: the others, then the full report."""
+    out = "".join(_peril_card(*p) for p in PERILS if p[0] not in (kind, "autre"))
+    a = next(p for p in PERILS if p[0] == "autre")
+    full = ("autre", "Relevé complet", a[2], "Toutes les mesures de la veille, du jour et du lendemain, pour tout "
+            "sinistre ou pour contester un refus.", a[4], a[5])
+    return out + _peril_card(*full).replace(f'href="{PREFIX}/commande?type=autre"', f'href="{PREFIX}"').replace(
+        "Commander ce relevé", "Voir ce relevé")
 
 
 def _credits() -> str:
@@ -167,7 +185,7 @@ def _credits() -> str:
         lic = f'<a href="{p[4]}" rel="noopener license" target="_blank">{p[2]}</a>' if p[4] else p[2]
         return f'<a href="{p[3]}" rel="noopener" target="_blank">{p[1]}</a> ({lic})'
     return (f'<p class="rt-credit">Photos recadrées et teintées : {", ".join(one(PHOTOS[u]) for u in used)}. '
-            "Les autres visuels sont tracés à partir des mesures de l'exemple ci-dessous.</p>")
+            "Les autres visuels sont tracés à partir des mesures d'un vrai relevé (Brest, tempête Ciarán).</p>")
 
 
 def landing(price: str, has_sample: bool) -> str:
@@ -212,9 +230,8 @@ réanalyse radar et pluviomètres de Météo-France (maille de 1 km), avec les p
 verglas et le brouillard observés par les stations principales, et les arrêtés de catastrophe naturelle.</p></article>
 </div>
 <div class="also"><span>Dans chaque relevé :</span><span class="t">Carte des stations</span>
-<span class="t">Veille et lendemain</span><span class="t">Températures de la chaussée</span>
-<span class="t">Lignes Météo-France telles que publiées</span><span class="t">Codes qualité</span>
-<span class="t">Empreintes des sources</span></div></div></section>"""
+<span class="t">Veille et lendemain</span><span class="t">Température de la chaussée</span>
+<span class="t">Lignes Météo-France brutes</span><span class="t">Empreintes des sources</span></div></div></section>"""
     else:
         what = ""
 

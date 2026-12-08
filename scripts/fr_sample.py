@@ -4,7 +4,7 @@
     .venv/bin/python scripts/fr_sample.py [--refresh]
       → wxreport/static/fr/exemple-releve.pdf      linked from /fr ("Voir un exemple") and listed in the sitemap
       → wxreport/static/fr/site-map.json           the live map and page-1 facts on the /fr landing (static/hero.js)
-      → wxreport/static/fr/exemple-gel.pdf, exemple-route.pdf   the short reports (frozen pipes, road accident)
+      → wxreport/static/fr/exemple-<type>.pdf, exemple-<type>-p{1,2}.webp   one sample per claim-type page
       → wxreport/static/fr/art.json                the landing page's mini-charts, observed rows and gallery (fr/art.py)
       → wxreport/static/fr/carte-{tempete,eau,autre}.svg   claim-card headers drawn from the sample's data
       → wxreport/static/fr/exemple-p<N>.webp       thumbnails of the sample's pages (needs pdftoppm)
@@ -53,30 +53,52 @@ GALLERY = [(1, "Carte et chiffres clés"), (2, "Constatations"), (3, "La journé
            (4, "Vigilance et phénomènes"), (11, "Annexe : lignes publiées")]
 
 
+def pages_of(pdf: Path) -> int:
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=True).stdout
+    return int(re.search(r"Pages:\s+(\d+)", info)[1])
+
+
 def landing_art(ctx) -> dict:
     """The pictures of the /fr landing page, drawn from the sample's snapshot."""
     for kind in ("tempete", "eau", "autre"):
         (OUT.parent / f"carte-{kind}.svg").write_text(art.header_svg(kind, ctx))
     wind, wind_cap = art.wind_svg(ctx)
     rain, rain_cap = art.rain_svg(ctx)
-    info = subprocess.run(["pdfinfo", str(OUT)], capture_output=True, text=True, check=True).stdout
+    for p, _ in GALLERY:
+        thumb(OUT, p, f"exemple-p{p}.webp")
     return {"wind": wind, "wind_cap": wind_cap, "rain": rain, "rain_cap": rain_cap, "rows": art.rows(ctx),
-            "gallery": thumbs(OUT, GALLERY), "pages": int(re.search(r"Pages:\s+(\d+)", info)[1])}
+            "gallery": [list(x) for x in GALLERY], "pages": pages_of(OUT)}
 
 
-def thumbs(pdf: Path, pages: list) -> list:
+def thumb(pdf: Path, page: int, name: str) -> None:
     from PIL import Image
     with tempfile.TemporaryDirectory() as tmp:
-        for p, _ in pages:
-            subprocess.run(["pdftoppm", "-f", str(p), "-l", str(p), "-r", "110", "-png", "-singlefile", str(pdf),
-                            f"{tmp}/p{p}"], check=True)
-            Image.open(f"{tmp}/p{p}.png").convert("RGB").save(pdf.parent / f"exemple-p{p}.webp", quality=72, method=6)
-    return [list(x) for x in pages]
+        subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "110", "-png", "-singlefile", str(pdf),
+                        f"{tmp}/p"], check=True)
+        Image.open(f"{tmp}/p.png").convert("RGB").save(pdf.parent / name, quality=72, method=6)
 
 
-# The short reports' samples, linked from their cards on /fr: real days at the same public address.
-EXTRA = [("gel", "2021-02-11", "exemple-gel.pdf"),          # the February 2021 cold spell in Brittany
-         ("route", "2026-11-20", "exemple-route.pdf")]      # a foggy evening in Brest
+# One sample per claim-type page (/fr/releves/<slug>, fr/releves.py): a real day that shows what that report is for
+# without burying it in events. (claim type, address, date, event, mini-chart on the page's sample card)
+KIND_SAMPLES = [
+    ("tempete", ADDRESS, DAY, "tempête Ciarán", art.wind_svg),
+    ("grele", "Place de la Mairie, 69330 Pusignan", "2024-08-13", "orage de grêle", art.rain_svg),
+    ("eau", "Rue de la Liberté, 42800 Rive-de-Gier", "2024-10-17", "crue du Gier", art.rain_svg),
+    ("gel", ADDRESS, "2021-02-11", "vague de froid", art.week_svg),           # the February 2021 cold spell
+    ("route", ADDRESS, "2026-11-20", "brouillard", art.vis_svg),               # a foggy evening in Brest
+]
+
+
+def kind_sample(kind, address, day, event, chart, refresh) -> dict:
+    ctx = gather(address, day, refresh=refresh, report_type=f"fr-{kind}")
+    pdf = OUT.parent / f"exemple-{kind}.pdf"
+    pdf.write_bytes(build_pdf(ctx))
+    for p in (1, 2):
+        thumb(pdf, p, f"exemple-{kind}-p{p}.webp")
+    svg, cap = chart(ctx)
+    print(ctx.report_id, pdf)
+    return {"pdf": f"fr/{pdf.name}", "place": ctx.loc.matched_address, "date": f"{day_fr(ctx.day.day)} ({event})",
+            "pages": pages_of(pdf), "facts": [list(t) for t in perils.tiles(ctx)], "chart": svg, "caption": cap}
 
 
 def main():
@@ -85,12 +107,10 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_bytes(build_pdf(ctx))
     MAP.write_text(json.dumps(site_map(ctx), ensure_ascii=False, separators=(",", ":")))
-    (OUT.parent / "art.json").write_text(json.dumps(landing_art(ctx), ensure_ascii=False, separators=(",", ":")))
+    out = landing_art(ctx)
     print(ctx.report_id, OUT, MAP)
-    for kind, day, name in EXTRA:
-        c = gather(ADDRESS, day, refresh=refresh, report_type=f"fr-{kind}")
-        (OUT.parent / name).write_bytes(build_pdf(c))
-        print(c.report_id, OUT.parent / name)
+    out["kinds"] = {k[0]: kind_sample(*k, refresh) for k in KIND_SAMPLES}
+    (OUT.parent / "art.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
 
 if __name__ == "__main__":
