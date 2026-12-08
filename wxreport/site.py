@@ -100,22 +100,22 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .nregion summary{padding:6px 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px;font:500 .8rem/1 var(--mono);letter-spacing:.04em}
 .nregion summary:hover,.nregion[open] summary{border-color:rgba(195,207,220,.6)}
 .nregion .ndrop-panel{left:auto;right:0;min-width:300px;padding:10px}
-.rg-h{margin:2px 6px 8px;font:500 .68rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.top nav a.rg-row,.top nav .rg-main,.rg-row,.rg-main{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;color:var(--ink);text-decoration:none}
-.top nav .ndrop-panel a.rg-row:hover,.top nav .ndrop-panel .rg-main:hover{background:var(--navy-100)}
-div.rg-row{display:block;padding:0}
+.rg-h{margin:2px 8px 6px;font:500 .68rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.rg-row{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:0 12px;padding:8px 10px;border-radius:10px;min-width:260px}
 .rg-row.here{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule)}
-.top nav .ndrop-panel .rg-row.here .rg-main:hover,.top nav .ndrop-panel a.rg-row.here:hover{background:transparent}
-.rg-code{flex:none;display:grid;place-items:center;width:34px;height:26px;border-radius:6px;background:var(--navy-800);color:#fff;font:600 .72rem/1 var(--mono);letter-spacing:.06em}
-.rg-txt{flex:1;display:grid;gap:2px}.rg-txt b{font-weight:600}.rg-txt small{color:var(--muted);font-size:.78rem}
-.rg-check{color:var(--green);font-weight:700}
-.rg-lang{display:flex;gap:4px;margin:0 10px 10px 56px;padding:3px;background:#fff;border:1px solid var(--rule);border-radius:999px}
-.top nav .rg-lang a{flex:1;text-align:center;padding:6px 10px;border-radius:999px;font-size:.82rem;color:var(--muted)}
-.top nav .rg-lang a:hover{color:var(--ink);background:var(--navy-100)}
-.top nav .rg-lang a.on{background:var(--navy-800);color:#fff}
+.top nav .ndrop-panel a.rg-main,.top nav a.rg-main,.rg-main{grid-column:1/-1;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:0;color:var(--ink);text-decoration:none;background:none}
+.top nav .ndrop-panel a.rg-main:hover b{text-decoration:underline;text-underline-offset:3px}
+.top nav .ndrop-panel a.rg-main:hover{background:none}
+.rg-main b{font-weight:600}
+.rg-code{display:grid;place-items:center;width:34px;height:24px;border-radius:5px;background:var(--navy-800);color:#fff;font:600 .7rem/1 var(--mono);letter-spacing:.06em}
+.rg-check{color:var(--green);font-weight:700;font-size:.9rem}
+.rg-lang{grid-column:2;justify-self:start;display:inline-flex;margin-top:6px;padding:2px;background:#fff;border:1px solid var(--rule);border-radius:7px}
+.top nav .ndrop-panel .rg-lang a,.top nav .rg-lang a{padding:3px 10px;border-radius:5px;font-size:.76rem;line-height:1.4;color:var(--muted);text-decoration:none}
+.top nav .ndrop-panel .rg-lang a:hover,.top nav .rg-lang a:hover{color:var(--ink);background:var(--navy-100)}
+.top nav .ndrop-panel .rg-lang a.on,.top nav .rg-lang a.on{background:var(--navy-800);color:#fff}
 .rg-menu{margin-top:10px;background:#fff;border-radius:12px;padding:8px}
-.top nav .mnav-panel .rg-menu a{border-bottom:0;padding:10px;font-size:.95rem;color:var(--ink)}
-.top nav .mnav-panel .rg-menu .rg-lang a{padding:7px 10px;font-size:.85rem;color:var(--muted)}
+.top nav .mnav-panel .rg-menu a.rg-main{border-bottom:0;padding:0;font-size:.95rem;color:var(--ink)}
+.top nav .mnav-panel .rg-menu .rg-lang a{border-bottom:0;padding:5px 12px;font-size:.82rem;color:var(--muted)}
 .top nav .mnav-panel .rg-menu .rg-lang a.on{color:#fff}
 .ndrop-panel{position:absolute;top:calc(100% + 14px);left:-14px;min-width:290px;padding:8px;background:#fff;
   border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);display:grid}
@@ -859,23 +859,24 @@ FR_LANG_URLS = {"fr": "/fr", "en": "/fr/en"}
 
 
 def _region_panel(current: str, lang: str, fr_urls: dict) -> str:
-    """Both regions as rows; France carries a Français / English switch. fr_urls: the French and English
-    addresses of the page being shown (its counterparts), or the two home pages."""
+    """Both regions as rows of the same shape: code, name, and the site's languages as a small switch.
+    fr_urls: the French and English addresses of the page being shown (its counterparts), or the two home pages."""
     t = (lambda fr, en: fr) if current == "fr" and lang == "fr" else (lambda fr, en: en)
     check = '<span class="rg-check" aria-hidden="true">✓</span>'
-    us_here, fr_here = current == "us", current == "fr"
-    us = (f'<a class="rg-row{" here" if us_here else ""}" href="/" hreflang="en" lang="en"'
-          f'{" aria-current=\"page\"" if us_here else ""}><span class="rg-code">US</span><span class="rg-txt">'
-          f'<b>United States</b><small>English · US addresses · $9.99</small></span>{check if us_here else ""}</a>')
-    pills = "".join(
-        f'<a href="{fr_urls[code]}" hreflang="{code}" lang="{code}"{" class=\"on\"" if fr_here and lang == code else ""}>'
-        f'{name}</a>' for code, name in (("fr", "Français"), ("en", "English")))
-    fr = (f'<div class="rg-row rg-fr{" here" if fr_here else ""}"><a class="rg-main" href="{fr_urls["fr" if lang == "fr" or not fr_here else "en"]}"'
-          f' hreflang="fr"><span class="rg-code">FR</span><span class="rg-txt"><b>France</b>'
-          f'<small>{t("Adresses en France · 9,99 €", "Addresses in France · €9.99")}</small></span>'
-          f'{check if fr_here else ""}</a><div class="rg-lang" role="group" aria-label="{t("Langue", "Language")}">'
-          f'{pills}</div></div>')
-    return f'<p class="rg-h">{t("Région et langue", "Region and language")}</p>{us}{fr}'
+
+    def row(code, name, main_url, main_lang, langs):
+        here = current == code.lower()
+        cur = ' aria-current="page"' if here else ""
+        seg = "".join(f'<a href="{url}" hreflang="{c}" lang="{c}"{" class=\"on\"" if here and lang == c else ""}>{n}</a>'
+                      for c, n, url in langs)
+        return (f'<div class="rg-row{" here" if here else ""}"><a class="rg-main" href="{main_url}" hreflang="{main_lang}"{cur}>'
+                f'<span class="rg-code">{code}</span><b>{name}</b>{check if here else ""}</a>'
+                f'<div class="rg-lang" role="group" aria-label="{t("Langue", "Language")} · {name}">{seg}</div></div>')
+
+    fr_main = fr_urls["en" if current == "fr" and lang == "en" else "fr"]
+    return (f'<p class="rg-h">{t("Région et langue", "Region and language")}</p>'
+            + row("US", t("États-Unis", "United States"), "/", "en", [("en", "English", "/")])
+            + row("FR", "France", fr_main, "fr", [("fr", "Français", fr_urls["fr"]), ("en", "English", fr_urls["en"])]))
 
 
 def region_switch(current: str, lang: str = "en", fr_urls: dict | None = None) -> str:
