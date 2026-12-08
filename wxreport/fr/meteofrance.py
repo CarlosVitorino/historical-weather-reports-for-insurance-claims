@@ -75,14 +75,18 @@ def parse_name(name: str, url: str = "") -> FileRef | None:
     return FileRef(name, url or FILE_BASE + name, m["dep"], int(m["y0"]), int(m["y1"]), m["kind"] == "latest")
 
 
-def _bucket_listing(s) -> list[dict]:
-    """The hourly files straight from the object store data.gouv.fr links to (S3 ListObjectsV2, paged)."""
+BUCKET = FILE_BASE.split("/data/", 1)[0]
+
+
+def bucket_keys(key_prefix: str, s=None) -> list[dict]:
+    """Files under key_prefix in Météo-France's object store (S3 ListObjectsV2, paged): [{title, url}]."""
     import xml.etree.ElementTree as ET
+    s = s or requests
     ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
-    bucket, prefix = FILE_BASE.split("/data/", 1)
+    bucket = BUCKET
     out, token = [], None
     while True:
-        params = {"list-type": "2", "prefix": "data/" + prefix + "H_"}
+        params = {"list-type": "2", "prefix": key_prefix}
         if token:
             params["continuation-token"] = token
 
@@ -97,6 +101,11 @@ def _bucket_listing(s) -> list[dict]:
         token = root.findtext("s3:NextContinuationToken", None, ns)
         if root.findtext("s3:IsTruncated", "false", ns) != "true" or not token:
             return out
+
+
+def _bucket_listing(s) -> list[dict]:
+    """The hourly files straight from the object store data.gouv.fr links to."""
+    return bucket_keys("data/" + FILE_BASE.split("/data/", 1)[1] + "H_", s)
 
 
 def _datagouv_listing(s) -> list[dict]:
@@ -249,6 +258,11 @@ class Station:
         if self.distance_km < 0.05:
             return "à l'adresse"
         return f"{self.distance_km:.1f} km {compass_fr(self.bearing)}".replace(".", ",")
+
+
+def station_at(num: str, name: str, la: float, lo: float, alt: float | None, lat: float, lon: float) -> Station:
+    """A station with its distance and direction from the address (lat, lon)."""
+    return Station(num, name or num, la, lo, alt, km(lat, lon, la, lo), bearing_deg(lat, lon, la, lo))
 
 
 @dataclass(frozen=True)
