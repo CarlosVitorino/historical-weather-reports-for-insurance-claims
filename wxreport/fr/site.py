@@ -213,7 +213,7 @@ def confirm(o: dict, price: str, oid: str, token: str, back: str, payments_ready
 <label class="consent"><input type="checkbox" name="consent" value="1" required> Je demande la fourniture immédiate du
 relevé et je reconnais perdre mon droit de rétractation de 14 jours dès que le relevé m'est livré (article L221-28
 du Code de la consommation).</label>
-<div class="actions"><button class="btn btn-amber" type="submit">Payer {price}</button>
+<div class="actions"><button class="btn btn-amber" type="submit">Commander et payer {price}</button>
 <a class="btn btn-ghost" href="{escape(back, quote=True)}">Modifier</a></div></form>
 <p class="fine">Le relevé est centré sur le point affiché. Si ce n'est pas le bien, choisissez Modifier et placez le
 point sur le bâtiment.</p>

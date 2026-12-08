@@ -96,7 +96,7 @@ def test_order_needs_consent_then_delivers(env):
     assert r.status_code == 303
     oid, token = re.match(r"/fr/commande/(ord_\w+)/([\w-]+)", r.headers["location"]).groups()
     r = client.get(f"/fr/commande/{oid}/{token}")
-    assert "10 Rue de Siam 29200 Brest" in r.text and "9,99" in r.text and 'name="consent"' in r.text
+    assert "10 Rue de Siam 29200 Brest" in r.text and "Commander et payer 9,99" in r.text and 'name="consent"' in r.text
     r = client.post(f"/fr/commande/{oid}/{token}/paiement", follow_redirects=False)
     assert r.status_code == 200 and "cochez la case" in r.text
     assert app.state.store.get(oid)["status"] == "draft"
@@ -118,3 +118,31 @@ def test_order_form_errors_are_french(env):
     assert "adresse e-mail valide" in r.text
     r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": "1990-01-01", "email": "a@b.fr"})
     assert "à partir de 2000" in r.text
+
+
+def test_legal_pages_best_effort_checks(env):
+    app, client, _ = env
+    cgv = client.get("/fr/cgv").text
+    assert "L224-25-12" in cgv and "L221-28" in cgv
+    assert "plateforme européenne" not in cgv          # the EU ODR platform closed in July 2025
+    assert "Nous ne participons pas" in cgv            # no mediator configured: say so plainly
+    mentions = client.get("/fr/mentions-legales").text
+    assert "Directeur de la publication" in mentions and "[hébergeur" in mentions
+
+
+def test_legal_settings_fill_host_and_mediator(tmp_path):
+    from wxreport.fr import legal
+    cfg = replace(config.load(), legal_owner="Example GmbH", legal_address="Str. 1 | 10115 Berlin",
+                  legal_host="Host SAS | 1 rue X, 75001 Paris | 01 00 00 00 00",
+                  legal_mediator="Médiateur Exemple | https://mediateur.example")
+    m = legal.mentions(cfg).body
+    assert "Host SAS<br>1 rue X, 75001 Paris" in m and "Projet" not in m
+    c = legal.cgv(cfg).body
+    assert "Médiateur Exemple" in c and "https://mediateur.example" in c
+
+
+def test_french_email_confirms_the_waiver():
+    from wxreport import mailer
+    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
+                            "https://x")
+    assert "L221-28" in msg["html"] and "L221-28" in msg["text"]

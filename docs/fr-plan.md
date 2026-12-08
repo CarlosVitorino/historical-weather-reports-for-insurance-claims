@@ -66,16 +66,37 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
 
 ## Before the first French sale (founder)
 
-1. **Lawyer review** of the French wording: CGV, confidentialité, mentions légales, the withdrawal waiver, and the
-   report's "ce relevé n'est pas un certificat délivré par Météo-France" limits. Using "Météo-France" by name to
-   describe the source is factual; confirm it is fine to do so in titles and guides. If anything here is a legal
-   blocker, that is the brief's stop condition: tell me before more is built.
-2. Fill in the host in `/fr/mentions-legales` (`wxreport/fr/legal.py`, "[hébergeur …]"): LCEN requires it.
-3. Create the EUR product in creem and set `CREEM_PRODUCT_ID_FR`. Check creem shows French VAT correctly.
-4. Allow the four hosts above on the server; set `FR_WIND_SYNC=1` (or run `wxreport fr-wind sync` once). The first
-   sync streams every département file once (several GB downloaded, not kept), then only the small "latest" files daily.
-5. Add `/fr` to Google Search Console and submit the sitemap.
-6. Sell a handful, as for the US: watch whether people who land from "refus assurance tempête" searches buy.
+Decided 2026-12-08: no lawyer for this first version; the legal pages had a best-effort review instead (below).
+
+1. **Host**: the site is hosted by ONETSOLUTIONS. Copy their legal name, address and phone from their own
+   "mentions légales" or your invoice into `LEGAL_HOST="Name | address | phone"`. Until then `/fr/mentions-legales`
+   shows a placeholder and the legal pages say "Projet".
+2. **Mediator**: `LEGAL_MEDIATOR="Name | https://site"` if you join a consumer mediator. Empty, the CGV say plainly that
+   no mediation is offered (acceptable for a trader outside France; for a French business it is mandatory).
+3. **creem**: create the EUR product (9,99 €) and set `CREEM_PRODUCT_ID_FR`.
+4. **Server**: allow the four hosts above; set `FR_WIND_SYNC=1` (or run `wxreport fr-wind sync` once).
+5. **Google Search Console**: add `/fr`, submit the sitemap.
+6. Sell a handful and watch whether visitors from "refus assurance tempête" searches buy.
+
+### Best-effort legal review (2026-12-08, not legal advice)
+
+Fixed:
+- CGV: legal guarantee of conformity for digital content (L224-25-12 et seq.) added; the EU online dispute platform
+  (closed July 2025) removed; mediation now names a mediator or says plainly there is none (L612-1, L616-1).
+- Withdrawal: required checkbox before payment (L221-28 13°), logged as `consent_fr`, and confirmed in the delivery
+  email (durable medium, L221-13).
+- Order button reads "Commander et payer 9,99 €" (L221-14: the button must say it creates an obligation to pay).
+- Mentions légales: editor, "directeur de la publication", host (LCEN art. 6).
+- Privacy: Umami statistics described (no cookie, no IP kept).
+
+Remaining risks, accepted for now:
+- **Visitor cookie.** The one first-party cookie links an order to the visit it came from. The CNIL exempts
+  audience-measurement cookies from consent only when they are used for statistics alone, so this use arguably
+  needs consent. Lowest-cost fix if it matters: don't set the cookie on `/fr` pages, or add a consent banner.
+- **Using Météo-France's name.** Factual description of the source, with "not affiliated" and "not a Météo-France
+  certificate" on every page and in every report. No logo is used. Keep it that way.
+- **Creem as merchant of record.** The contract of sale is formally with Creem; our CGV describe that. If Creem's own
+  terms conflict on refunds or withdrawal, theirs govern the payment.
 
 ## Not built, on purpose
 

@@ -68,6 +68,11 @@ def _esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+# Confirms on a durable medium the buyer's consent given on the confirm page (Code de la consommation L221-13).
+WAIVER_FR = ("Avant de payer, vous avez demandé la fourniture immédiate de ce contenu numérique et reconnu perdre votre "
+             "droit de rétractation dès sa livraison (article L221-28, 13° du Code de la consommation).")
+
+
 def _report_fr(order: dict, where: str, pdf: bytes, link: str) -> dict:
     d = order["loss_date"]
     day = f"{d[8:10]}/{d[5:7]}/{d[:4]}"
@@ -77,6 +82,7 @@ Référence : {order['report_id']}</p>
 <p><a href="{link}">Télécharger le relevé (PDF)</a> — le PDF est aussi joint à ce message.</p>
 <p style="color:#5b6675;font-size:13px">Le relevé reprend les données publiques de Météo-France. Ce n'est pas un
 certificat délivré par Météo-France ni une expertise. Conservez la référence : elle désigne toujours le même fichier.</p>
+<p style="color:#5b6675;font-size:13px">{WAIVER_FR}</p>
 <p style="color:#5b6675;font-size:13px">Une question ou un problème ? Répondez à ce message ou écrivez à
 <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.</p>"""
     text = f"""Votre relevé météo est prêt.
@@ -89,6 +95,8 @@ Le PDF est aussi joint à ce message.
 
 Le relevé reprend les données publiques de Météo-France. Ce n'est pas un certificat délivré par Météo-France ni
 une expertise. Conservez la référence : elle désigne toujours le même fichier.
+
+{WAIVER_FR}
 
 Une question ou un problème ? Répondez à ce message ou écrivez à {SUPPORT_EMAIL}.
 """

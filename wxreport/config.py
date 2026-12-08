@@ -43,6 +43,8 @@ class Settings:
     legal_address: str = ""      # postal address for the imprint (Impressum) and privacy policy
     legal_vat_id: str = ""       # USt-IdNr., if one has been issued
     legal_phone: str = ""        # a second quick way to reach the operator, shown in the imprint
+    legal_host: str = ""         # the web host for /fr/mentions-legales (LCEN): name | address | phone
+    legal_mediator: str = ""     # consumer mediator for French buyers: name | website; empty = no mediation offered
     alert_email: str = ""        # where failures and new orders are reported; empty: SUPPORT_EMAIL
     backup_keep: int = 14        # nightly database copies kept in DATA_DIR/backups
     draft_ttl_hours: int = 24    # unpaid drafts older than this are deleted with their snapshots
@@ -91,6 +93,8 @@ def load() -> Settings:
         legal_address=os.environ.get("LEGAL_ADDRESS", "").strip(),
         legal_vat_id=os.environ.get("LEGAL_VAT_ID", "").strip(),
         legal_phone=os.environ.get("LEGAL_PHONE", "").strip(),
+        legal_host=os.environ.get("LEGAL_HOST", "").strip(),
+        legal_mediator=os.environ.get("LEGAL_MEDIATOR", "").strip(),
         alert_email=os.environ.get("ALERT_EMAIL", "").strip(),
         backup_keep=int(os.environ.get("BACKUP_KEEP", "14")),
         draft_ttl_hours=int(os.environ.get("DRAFT_TTL_HOURS", "24")),
