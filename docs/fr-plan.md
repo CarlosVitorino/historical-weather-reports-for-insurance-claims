@@ -58,8 +58,15 @@ grele-orage, pluie-inondation, gel-canalisations, accident-route. Each has its o
 that report is for without crowding it with events: Brest during Ciarán (wind), Pusignan on 13 Aug 2024 (hail and a
 thunderstorm observed at Lyon-Saint-Exupéry 3.3 km away, 19.3 mm in one hour), Rive-de-Gier on 17 Oct 2024 (124 mm at
 the address, red "crues" vigilance, CatNat), Brest in the February 2021 cold spell, Brest on a foggy evening. The
-header has a Relevés menu (full report first, then the five types) and a region picker (United States / France) on
-both editions.
+header has a Relevés menu (full report first, then the five types) and, on the right, a region picker (United
+States / France) on both editions. The France row carries a Français | English switch.
+
+English edition of the France site (`/fr/en`, `/fr/en/order`, `/fr/en/reports/<slug>`): same addresses, price and
+flow, written in English for English-speaking residents of France. French stays the default. The switch takes you to
+the same page in the other language. An order keeps the language it was placed in: its confirm, status and email
+pages follow it, and `?lang=fr|en` on the private order pages changes it. The PDF report itself, the guides, the
+storm pages and the legal pages stay in French: the report is the document filed with a French insurer, and the
+legal texts are the binding French versions.
 
 ## Sources (all public, Licence Ouverte / Etalab 2.0 or equivalent)
 

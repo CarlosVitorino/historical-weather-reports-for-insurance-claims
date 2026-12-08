@@ -165,3 +165,43 @@ def test_french_email_confirms_the_waiver():
     msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
                             "https://x")
     assert "L221-28" in msg["html"] and "L221-28" in msg["text"]
+
+
+def test_english_pages_of_the_france_edition(env):
+    _, client, _ = env
+    r = client.get("/fr/en")
+    assert r.status_code == 200 and '<html lang="en"' in r.text
+    assert "What was the weather at your home" in r.text and "€9.99" in r.text
+    assert 'hreflang="en-FR" href="https://reports.test/fr/en"' in r.text
+    assert 'href="/fr/en/reports/hail"' in r.text and 'href="/fr/en/order"' in r.text
+    # the region picker: France current, English on, and both languages of this page
+    assert '<a href="/fr" hreflang="fr" lang="fr">Français</a>' in r.text
+    assert '<a href="/fr/en" hreflang="en" lang="en" class="on">English</a>' in r.text
+    page = client.get("/fr/en/reports/frost-frozen-pipes")
+    assert page.status_code == 200 and "Frost and frozen pipes report" in page.text
+    assert '<a href="/fr/releves/gel-canalisations" hreflang="fr"' in page.text       # switches to the same page
+    assert 'href="/fr/en/order?type=gel"' in page.text
+    assert '<option value="gel" selected>Frost, snow, frozen pipes</option>' in client.get("/fr/en/order?type=gel").text
+    assert "/fr/en/reports/storm" in client.get("/sitemap.xml").text
+
+
+def test_english_order_keeps_its_language(env):
+    app, client, _ = env
+    r = client.post("/fr/en/order", data={"address": ADDRESS, "loss_date": DAY, "email": "nope"})
+    assert "Enter a valid email address" in r.text and '<html lang="en"' in r.text
+    r = client.post("/fr/en/order", data={"address": ADDRESS, "loss_date": DAY, "email": "client@example.com",
+                                          "type": "tempete"}, follow_redirects=False)
+    oid, token = re.match(r"/fr/commande/(ord_\w+)/([\w-]+)", r.headers["location"]).groups()
+    assert app.state.store.get(oid)["lang"] == "en"
+    r = client.get(f"/fr/commande/{oid}/{token}")
+    assert "Order and pay €9.99" in r.text and "French Consumer Code" in r.text and "/fr/en/order?" in r.text
+    # ?lang= switches the order's pages (and its email) to the other language
+    assert "Commander et payer 9,99" in client.get(f"/fr/commande/{oid}/{token}?lang=fr").text
+    assert app.state.store.get(oid)["lang"] == "fr"
+
+
+def test_english_email_for_english_orders():
+    from wxreport import mailer
+    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
+                            "Brest", b"%PDF", "https://x")
+    assert msg["subject"].startswith("Your weather report") and "L221-28" in msg["text"] and "in French" in msg["text"]

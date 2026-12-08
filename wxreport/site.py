@@ -97,10 +97,26 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .ndrop summary::-webkit-details-marker{display:none}
 .ndrop summary:hover,.ndrop[open] summary{color:#fff}
 .ndrop[open] summary svg:last-child{transform:rotate(180deg)}
-.nregion summary{padding:6px 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px}
-.nregion .ndrop-panel{min-width:270px}
-.top nav .ndrop-panel a.here{background:var(--navy-100)}
-.top nav .ndrop-panel a.here b:after{content:" ✓";color:var(--green)}
+.nregion summary{padding:6px 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px;font:500 .8rem/1 var(--mono);letter-spacing:.04em}
+.nregion summary:hover,.nregion[open] summary{border-color:rgba(195,207,220,.6)}
+.nregion .ndrop-panel{left:auto;right:0;min-width:300px;padding:10px}
+.rg-h{margin:2px 6px 8px;font:500 .68rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.top nav a.rg-row,.top nav .rg-main,.rg-row,.rg-main{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;color:var(--ink);text-decoration:none}
+.top nav .ndrop-panel a.rg-row:hover,.top nav .ndrop-panel .rg-main:hover{background:var(--navy-100)}
+div.rg-row{display:block;padding:0}
+.rg-row.here{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule)}
+.top nav .ndrop-panel .rg-row.here .rg-main:hover,.top nav .ndrop-panel a.rg-row.here:hover{background:transparent}
+.rg-code{flex:none;display:grid;place-items:center;width:34px;height:26px;border-radius:6px;background:var(--navy-800);color:#fff;font:600 .72rem/1 var(--mono);letter-spacing:.06em}
+.rg-txt{flex:1;display:grid;gap:2px}.rg-txt b{font-weight:600}.rg-txt small{color:var(--muted);font-size:.78rem}
+.rg-check{color:var(--green);font-weight:700}
+.rg-lang{display:flex;gap:4px;margin:0 10px 10px 56px;padding:3px;background:#fff;border:1px solid var(--rule);border-radius:999px}
+.top nav .rg-lang a{flex:1;text-align:center;padding:6px 10px;border-radius:999px;font-size:.82rem;color:var(--muted)}
+.top nav .rg-lang a:hover{color:var(--ink);background:var(--navy-100)}
+.top nav .rg-lang a.on{background:var(--navy-800);color:#fff}
+.rg-menu{margin-top:10px;background:#fff;border-radius:12px;padding:8px}
+.top nav .mnav-panel .rg-menu a{border-bottom:0;padding:10px;font-size:.95rem;color:var(--ink)}
+.top nav .mnav-panel .rg-menu .rg-lang a{padding:7px 10px;font-size:.85rem;color:var(--muted)}
+.top nav .mnav-panel .rg-menu .rg-lang a.on{color:#fff}
 .ndrop-panel{position:absolute;top:calc(100% + 14px);left:-14px;min-width:290px;padding:8px;background:#fff;
   border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);display:grid}
 .top nav .ndrop-panel a{color:var(--ink);padding:9px 12px;border-radius:8px}
@@ -142,6 +158,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .rh-up{margin:14px 0 0;font-size:.78rem;color:#7f93a8}
 .rp-chart{margin:0;padding:14px 16px 12px;border-top:0}.rp-chart svg{display:block;width:100%;height:auto}
 .rp-chart .vis-cap{margin-top:6px}
+.rp-note{margin:0;padding:10px 16px 0;font:500 .7rem/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
 .rs{padding:80px 0}
 .rs-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(32px,6vw,80px);align-items:center}
 .rs h2{margin:12px 0 0}
@@ -805,8 +822,8 @@ def layout(title: str, body: str, refresh: int | None = None, description: str =
     desc = escape(description or "Historical weather report for one US address and date of loss: measured wind and "
                   "rain from named stations, NWS warnings, storm reports, hail and lightning, each with its distance "
                   f"from the property. {PRICE} PDF.", quote=True)
-    nav = (f'{DESKTOP_NAV}<a class="btn btn-amber" href="/order">Order · {PRICE}</a>\n{MOBILE_MENU}'
-           if nav is None else nav)
+    nav = (f'{DESKTOP_NAV}<a class="btn btn-amber" href="/order">Order · {PRICE}</a>{region_switch("us")}\n'
+           f'{MOBILE_MENU}' if nav is None else nav)
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{meta}
 <title>{escape(title)}</title><meta name="description" content="{desc}">
@@ -837,30 +854,46 @@ def _dropdown(name: str, links: str) -> str:
 GLOBE = ('<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" '
          'stroke-width="1.3"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-2.2 2.4-2.2 10.6 0 13M8 1.5c2.2 '
          '2.4 2.2 10.6 0 13"/></g></svg>')
-# Each country runs on its own public government data, so each is its own edition, not a translation.
-REGIONS = [("us", "/", "en", "United States", "English · US addresses · $9.99"),
-           ("fr", "/fr", "fr", "France", "Français · adresses en France · 9,99 €")]
+# Each country runs on its own public government data, so each is its own edition. France also reads in English.
+FR_LANG_URLS = {"fr": "/fr", "en": "/fr/en"}
 
 
-def region_switch(current: str) -> str:
-    """The header's country picker: a dropdown on desktop, a section of the phone menu (region_links)."""
-    label = next(r[3] for r in REGIONS if r[0] == current)
-    return (f'<details class="ndrop nregion"><summary aria-label="Region: {label}">{GLOBE}{label}{CHEVRON}</summary>'
-            f'<div class="ndrop-panel">{region_links(current, True)}</div></details>')
+def _region_panel(current: str, lang: str, fr_urls: dict) -> str:
+    """Both regions as rows; France carries a Français / English switch. fr_urls: the French and English
+    addresses of the page being shown (its counterparts), or the two home pages."""
+    t = (lambda fr, en: fr) if current == "fr" and lang == "fr" else (lambda fr, en: en)
+    check = '<span class="rg-check" aria-hidden="true">✓</span>'
+    us_here, fr_here = current == "us", current == "fr"
+    us = (f'<a class="rg-row{" here" if us_here else ""}" href="/" hreflang="en" lang="en"'
+          f'{" aria-current=\"page\"" if us_here else ""}><span class="rg-code">US</span><span class="rg-txt">'
+          f'<b>United States</b><small>English · US addresses · $9.99</small></span>{check if us_here else ""}</a>')
+    pills = "".join(
+        f'<a href="{fr_urls[code]}" hreflang="{code}" lang="{code}"{" class=\"on\"" if fr_here and lang == code else ""}>'
+        f'{name}</a>' for code, name in (("fr", "Français"), ("en", "English")))
+    fr = (f'<div class="rg-row rg-fr{" here" if fr_here else ""}"><a class="rg-main" href="{fr_urls["fr" if lang == "fr" or not fr_here else "en"]}"'
+          f' hreflang="fr"><span class="rg-code">FR</span><span class="rg-txt"><b>France</b>'
+          f'<small>{t("Adresses en France · 9,99 €", "Addresses in France · €9.99")}</small></span>'
+          f'{check if fr_here else ""}</a><div class="rg-lang" role="group" aria-label="{t("Langue", "Language")}">'
+          f'{pills}</div></div>')
+    return f'<p class="rg-h">{t("Région et langue", "Region and language")}</p>{us}{fr}'
 
 
-def region_links(current: str, rich: bool = False) -> str:
-    out = ""
-    for code, path, lang, name, text in REGIONS:
-        here = ' class="here"' if code == current else ""
-        body = f"<b>{name}</b><small>{text}</small>" if rich else name
-        out += f'<a href="{path}" hreflang="{lang}" lang="{lang}"{here}>{body}</a>'
-    return out
+def region_switch(current: str, lang: str = "en", fr_urls: dict | None = None) -> str:
+    """The header's region picker, at the right end of the header (a section of the phone menu: region_menu)."""
+    fr_urls = fr_urls or FR_LANG_URLS
+    code = "US" if current == "us" else ("FR · EN" if lang == "en" else "FR")
+    label = "Region and language" if lang == "en" else "Région et langue"
+    return (f'<details class="ndrop nregion"><summary aria-label="{label}: {code}">{GLOBE}<span>{code}</span>{CHEVRON}'
+            f'</summary><div class="ndrop-panel">{_region_panel(current, lang, fr_urls)}</div></details>')
+
+
+def region_menu(current: str, lang: str = "en", fr_urls: dict | None = None) -> str:
+    return f'<div class="rg-menu">{_region_panel(current, lang, fr_urls or FR_LANG_URLS)}</div>'
 
 
 REPORT_PANEL = "".join(f'<a href="{path}"><b>{name}</b><small>{text}</small></a>' for name, path, text in
                        [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU])
-DESKTOP_NAV = (region_switch("us") + _dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
+DESKTOP_NAV = (_dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
                '<a class="hide-sm" href="/storm-reports">Storm Reports</a>' + _dropdown("Resources", RESOURCE_LINKS))
 NAV_SCRIPT = """<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(
 function(m){if(!m.contains(e.target)||e.target.closest("a"))m.removeAttribute("open")})});
@@ -869,8 +902,7 @@ document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m
 # Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
 MOBILE_MENU = ("""<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
 <div class="mnav-panel"><p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
-<a href="/storm-reports">Storm Reports</a>""" + RESOURCE_LINKS + """<p class="mnav-h">Region</p>""" +
-               region_links("us") + """</div></details>
+<a href="/storm-reports">Storm Reports</a>""" + RESOURCE_LINKS + region_menu("us") + """</div></details>
 """ + NAV_SCRIPT)
 
 FOOTER = f"""<footer><div class="wrap"><div><a class="brand" href="/" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>

@@ -69,6 +69,6 @@
     L.marker(site, { zIndexOffset: 1000, icon: icon(
       '<div style="width:13px;height:13px;border-radius:50%;background:#f2a93b;border:3px solid #0b1a2e;' +
       'box-shadow:0 0 0 7px rgba(242,169,59,.3)"></div>', 19) })
-      .addTo(map).bindTooltip(d.site_label || "Property", { permanent: true, direction: "right", offset: [12, -8] });
+      .addTo(map).bindTooltip(el.dataset.siteLabel || d.site_label || "Property", { permanent: true, direction: "right", offset: [12, -8] });
   }).catch(function () { /* the key facts below the map still tell the story */ });
 })();

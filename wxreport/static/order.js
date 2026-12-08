@@ -7,11 +7,29 @@
    The hidden lat/lon fields always hold the pin, which is what the report is built for. */
 (function () {
   "use strict";
-  /* The French pages (<html lang="fr">) use the same script: French text, /api/fr endpoints, IGN imagery. */
-  var FR = document.documentElement.lang === "fr";
+  /* The France pages (/fr, and in English /fr/en) use the same script: /api/fr endpoints, IGN imagery, and French
+     or English text by the page's language. */
+  var FR = /^\/fr(\/|$)/.test(location.pathname);
+  var FR_EN = FR && document.documentElement.lang === "en";
   var API = FR ? "/api/fr" : "/api";
   var START = FR ? [46.6, 2.4] : [39.8, -98.6], START_ZOOM = FR ? 5 : 4;
-  var T = FR ? {
+  var T = FR_EN ? {
+    map: "Map", sat: "Satellite", view: "Map view",
+    finding: "Finding the address at the pin…",
+    outside: "That point isn't in mainland France. Reports cover mainland France and Corsica.",
+    pinIn: function (a) { return "Pin placed" + (a ? " in " + a : "") + ". Drag it onto the building if needed."; },
+    pinAt: "Map pin at",
+    looking: "Looking up the address…",
+    noMatch: "No match yet. Add the postcode and town, pick a suggestion or click the map.",
+    found: "Found: ",
+    check: "Check the pin is on the property. Drag it onto the building if needed.",
+    down: "Address lookup is unavailable. Click the map instead.",
+    street: "Street or area: place the pin on the building",
+    attr: "Suggestions: Base Adresse Nationale",
+    drag: "Drag the pin onto the property, or click the map.",
+    noSuggest: "Suggestions are unavailable. Type the full address with the town, or click the map.",
+    enter: "Enter the property address, or click the map to place a pin."
+  } : FR ? {
     map: "Plan", sat: "Satellite", view: "Vue de la carte",
     finding: "Recherche de l'adresse du point…",
     outside: "Ce point n'est pas en France métropolitaine. Les relevés couvrent la France métropolitaine et la Corse.",

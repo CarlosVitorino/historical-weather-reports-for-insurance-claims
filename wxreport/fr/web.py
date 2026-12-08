@@ -16,7 +16,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from .. import site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
-from . import MIN_DATE, PREFIX, TZ, content, geocode, kind_of, legal, price_label, releves, wind
+from . import (EN_PREFIX, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
+               price_label, price_text, releves, tr, wind)
 from . import site as fr_site
 from ..timewin import local_day
 
@@ -50,7 +51,13 @@ def article_ld(base: str, p) -> list[dict]:
 
 
 def home_alternates(base: str) -> list[tuple[str, str]]:
-    return [("en-US", f"{base}/"), ("fr-FR", f"{base}{PREFIX}"), ("x-default", f"{base}/")]
+    return [("en-US", f"{base}/"), ("fr-FR", f"{base}{PREFIX}"), ("en-FR", f"{base}{EN_PREFIX}"),
+            ("x-default", f"{base}/")]
+
+
+def pair_alternates(base: str, fr_path: str, en_path: str) -> list[tuple[str, str]]:
+    """hreflang between a France page and its English version."""
+    return [("fr-FR", f"{base}{fr_path}"), ("en-FR", f"{base}{en_path}")]
 
 
 def crumbs_html(trail: list[tuple[str, str]]) -> str:
@@ -66,7 +73,9 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
     guides, pages = content.pages(price_label(cfg.price_cents_fr))
     out = [(PREFIX, content.UPDATED), (f"{PREFIX}/commande", content.UPDATED), (f"{PREFIX}/guides", content.UPDATED),
            *((p.path, p.updated) for p in pages.values()), *((p, legal.UPDATED) for p in legal.PAGES),
-           *((r.path, releves.UPDATED) for r in releves.RELEVES)]
+           *((r.path, releves.UPDATED) for r in releves.RELEVES),
+           (EN_PREFIX, content.UPDATED), (f"{EN_PREFIX}/order", content.UPDATED),
+           *((p, releves.UPDATED) for p in releves.BY_PATH_EN)]
     if has_sample():
         out.append((fr_site.SAMPLE_PDF, content.UPDATED))
     if db is not None:
@@ -83,19 +92,21 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
 def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "wind.WindDB | None") -> None:
     base = cfg.base_url
     price = price_label(cfg.price_cents_fr)
+    prices = {lang: price_text(cfg.price_cents_fr, lang) for lang in ("fr", "en")}
     guides, pages = content.pages(price)
-    nav = fr_site.nav(price)
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
-             alternates=None):
+             alternates=None, lang="fr", alt=None):
+        """alt: this page's French and English addresses, for the header's language switch."""
         return HTMLResponse(site.layout(title, body, refresh, description=description, map_assets=map_assets,
-                                        url=url, index=index, jsonld=jsonld, lang="fr", nav=nav,
-                                        footer=fr_site.FOOTER, home=PREFIX, alternates=alternates))
+                                        url=url, index=index, jsonld=jsonld, lang=lang,
+                                        nav=fr_site.nav(prices[lang], lang, alt), footer=fr_site.footer(lang),
+                                        home=home(lang), alternates=alternates))
 
-    def inner(title, heading, body, eyebrow="", refresh=None, map_assets=False):
+    def inner(title, heading, body, eyebrow="", refresh=None, map_assets=False, lang="fr", alt=None):
         eb = f'<p class="eyebrow">{escape(eyebrow)}</p>' if eyebrow else ""
         return page(title, site.inner(f"{eb}<h1>{escape(heading)}</h1>{body}"), refresh=refresh,
-                    map_assets=map_assets)
+                    map_assets=map_assets, lang=lang, alt=alt)
 
     # -- public pages ------------------------------------------------------------------------------------------
     @app.get(PREFIX, response_class=HTMLResponse)
@@ -110,15 +121,42 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                                 f"adresse le jour du sinistre, station par station. Alternative au certificat "
                                 f"d'intempérie : {price}, PDF en une minute.")
 
+    @app.get(EN_PREFIX, response_class=HTMLResponse)
+    def fr_home_en(request: Request):
+        log_view(request)
+        p = prices["en"]
+        return page(f"Weather report for an address in France, for your insurance claim — {p}",
+                    fr_site.landing(p, has_sample(), "en"), url=f"{base}{EN_PREFIX}", index=True, map_assets=True,
+                    alternates=home_alternates(base), lang="en",
+                    description=f"Wind, rain, hail, frost, snow, fog and Météo-France warnings at your address in "
+                                f"France on the day of the loss, station by station. {p}, PDF in about a minute.")
+
+    def order_alt(request: Request) -> dict:
+        q = f"?{request.url.query}" if request.url.query else ""
+        return {"fr": order_path("fr") + q, "en": order_path("en") + q}
+
     @app.get(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order_page(request: Request):
         log_view(request, "order_view")
         prefill = {k: request.query_params.get(k) for k in ("address", "loss_date", "email", "lat", "lon", "type")}
         return page(f"Commander un relevé météo à l'adresse — Weather Evidence",
                     fr_site.order_page(fr_site.order_form(prefill), price), url=f"{base}{PREFIX}/commande",
-                    index=True, map_assets=True,
+                    index=True, map_assets=True, alt=order_alt(request),
+                    alternates=pair_alternates(base, order_path("fr"), order_path("en")),
                     description=f"Indiquez l'adresse du bien et la date du sinistre. Vérifiez l'emplacement avant de "
                                 f"payer {price} ; le PDF est prêt en une minute environ.")
+
+    @app.get(f"{EN_PREFIX}/order", response_class=HTMLResponse)
+    def fr_order_page_en(request: Request):
+        log_view(request, "order_view")
+        prefill = {k: request.query_params.get(k) for k in ("address", "loss_date", "email", "lat", "lon", "type")}
+        p = prices["en"]
+        return page("Order a weather report for an address in France — Weather Evidence",
+                    fr_site.order_page(fr_site.order_form(prefill, lang="en"), p, "en"),
+                    url=f"{base}{EN_PREFIX}/order", index=True, map_assets=True, lang="en", alt=order_alt(request),
+                    alternates=pair_alternates(base, order_path("fr"), order_path("en")),
+                    description=f"Enter the property's address in France and the date of loss. Check the location "
+                                f"before paying {p}; the PDF is ready in about a minute.")
 
     @app.get(f"{PREFIX}/guides", response_class=HTMLResponse)
     def fr_guides(request: Request):
@@ -154,13 +192,20 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         app.add_api_route(path, content_page, methods=["GET"], response_class=HTMLResponse)
 
     def releve_page(request: Request):
-        r = releves.BY_PATH[request.url.path]
+        path = request.url.path
+        lang = "en" if path in releves.BY_PATH_EN else "fr"
+        r = (releves.BY_PATH_EN if lang == "en" else releves.BY_PATH)[path]
         log_view(request)
-        body = releves.body(r, price, fr_site.other_cards(r.kind), fr_site._credits())
-        return page(r.title, body, url=f"{base}{r.path}", index=True, description=r.description,
-                    jsonld=[crumbs_ld(base, [("Accueil", PREFIX), (r.name, r.path)])])
+        en = releves.EN[r.kind]
+        body = releves.body(r, prices[lang], fr_site.other_cards(r.kind, lang), fr_site.credits(lang), lang)
+        title, desc, name = (en["title"], en["description"], en["name"]) if lang == "en" else (r.title, r.description,
+                                                                                                r.name)
+        alt = releves.alternates(r)
+        return page(title, body, url=f"{base}{path}", index=True, description=desc, lang=lang, alt=alt,
+                    alternates=pair_alternates(base, alt["fr"], alt["en"]),
+                    jsonld=[crumbs_ld(base, [(tr(lang)("Accueil", "Home"), home(lang)), (name, path)])])
 
-    for path in releves.BY_PATH:
+    for path in [*releves.BY_PATH, *releves.BY_PATH_EN]:
         app.add_api_route(path, releve_page, methods=["GET"], response_class=HTMLResponse)
 
     def legal_page(request: Request):
@@ -221,9 +266,18 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return wind_response(wind.dep_page(dep, rows, wind_cta()), wind.dep_path(dep))
 
     # -- order flow -------------------------------------------------------------------------------------------
+    @app.post(f"{EN_PREFIX}/order", response_class=HTMLResponse)
+    def fr_order_en(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
+                    lat: str = Form(None), lon: str = Form(None), type: str = Form("")):
+        return place_order(request, address, loss_date, email, lat, lon, type, "en")
+
     @app.post(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
                  lat: str = Form(None), lon: str = Form(None), type: str = Form("")):
+        return place_order(request, address, loss_date, email, lat, lon, type, "fr")
+
+    def place_order(request, address, loss_date, email, lat, lon, type, lang):
+        t = tr(lang)
         kind = kind_of("fr-" + type)
         v = {"address": address.strip(), "loss_date": loss_date, "email": email.strip(), "lat": lat, "lon": lon,
              "type": kind}
@@ -234,33 +288,38 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                 store.delete(oid)
                 shutil.rmtree(order_dir(cfg, oid), ignore_errors=True)
             store.log("form_error", request.state.vid, reason=reason, market="fr")
-            return page("Vérifiez vos informations", fr_site.order_page(fr_site.order_form(v, msg, ask_coords), price),
-                        map_assets=True)
+            return page(t("Vérifiez vos informations", "Check your details"),
+                        fr_site.order_page(fr_site.order_form(v, msg, ask_coords, lang), prices[lang], lang),
+                        map_assets=True, lang=lang)
 
         from ..web import EMAIL
         if not EMAIL.match(v["email"]):
-            return fail("bad_email", "Indiquez une adresse e-mail valide : le relevé y est envoyé.")
+            return fail("bad_email", t("Indiquez une adresse e-mail valide : le relevé y est envoyé.",
+                                       "Enter a valid email address: the report is sent there."))
         try:
             day = date.fromisoformat(loss_date)
         except ValueError:
-            return fail("bad_date", "Indiquez la date du sinistre.")
+            return fail("bad_date", t("Indiquez la date du sinistre.", "Enter the date of loss."))
         if day < MIN_DATE:
-            return fail("date_too_old", f"Les relevés couvrent les dates à partir de {MIN_DATE.year}.")
+            return fail("date_too_old", t(f"Les relevés couvrent les dates à partir de {MIN_DATE.year}.",
+                                          f"Reports cover dates from {MIN_DATE.year}."))
         try:
             flat = float(lat) if lat not in (None, "") else None
             flon = float(lon) if lon not in (None, "") else None
         except ValueError:
-            return fail("bad_coords", "La latitude et la longitude doivent être des nombres, ex. 48.39040 et -4.48610.",
-                        True)
+            return fail("bad_coords", t("La latitude et la longitude doivent être des nombres, ex. 48.39040 et -4.48610.",
+                                        "Latitude and longitude must be numbers, e.g. 48.39040 and -4.48610."), True)
         if (flat is None) != (flon is None):
-            return fail("bad_coords", "Indiquez la latitude et la longitude, ou aucune des deux.", True)
+            return fail("bad_coords", t("Indiquez la latitude et la longitude, ou aucune des deux.",
+                                        "Enter both latitude and longitude, or neither."), True)
         if not v["address"]:
             if flat is None:
-                return fail("no_address", "Indiquez l'adresse du bien, ou placez un point sur la carte.")
+                return fail("no_address", t("Indiquez l'adresse du bien, ou placez un point sur la carte.",
+                                            "Enter the property address, or place a pin on the map."))
             v["address"] = f"Point sur la carte {flat:.5f}, {flon:.5f}"
         o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
                                loss_date=day.isoformat(), lat=flat, lon=flon, report_type=f"fr-{kind}",
-                               event_time=None)
+                               event_time=None, lang=lang)
         created.append(o["id"])
         req = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon,
                "report_type": f"fr-{kind}", "event_time": None}
@@ -268,14 +327,18 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         try:
             loc = geocode.locate(snap, v["address"], flat, flon)
         except geocode.AddressNotFound:
-            return fail("address_not_found", "Adresse introuvable en France métropolitaine. Choisissez une suggestion, "
-                        "ajoutez le code postal et la ville, ou placez un point sur la carte.", True)
+            return fail("address_not_found", t(
+                "Adresse introuvable en France métropolitaine. Choisissez une suggestion, ajoutez le code postal et la "
+                "ville, ou placez un point sur la carte.",
+                "Address not found in mainland France. Pick a suggestion, add the postcode and town, or place a pin on "
+                "the map."), True)
         except SourceUnavailable:
-            return fail("geocoder_down", "Le service d'adresses n'a pas répondu. Réessayez dans une minute, ou placez "
-                        "un point sur la carte.", True)
+            return fail("geocoder_down", t(
+                "Le service d'adresses n'a pas répondu. Réessayez dans une minute, ou placez un point sur la carte.",
+                "The address service didn't answer. Try again in a minute, or place a pin on the map."), True)
         if local_day(day, TZ).end_utc > datetime.now(timezone.utc):
-            return fail("date_not_over", "Cette date n'est pas encore terminée. Les relevés portent sur des jours "
-                        "passés.")
+            return fail("date_not_over", t("Cette date n'est pas encore terminée. Les relevés portent sur des jours "
+                                           "passés.", "That day isn't over yet. Reports cover past days."))
         store.update(o["id"], lat=loc.lat if flat is not None else None, lon=loc.lon if flon is not None else None,
                      matched_address=loc.matched_address or v["address"], county=loc.commune or None,
                      site_lat=loc.lat, site_lon=loc.lon)
@@ -286,17 +349,32 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         q = {k: o[k] for k in ("address", "loss_date", "email") if o[k]} | {"type": kind_of(o["report_type"])}
         if o["lat"] is not None:
             q |= {"lat": o["lat"], "lon": o["lon"]}
-        return f"{PREFIX}/commande?" + urlencode(q)
+        return f"{order_path(o.get('lang') or 'fr')}?" + urlencode(q)
+
+    def order_lang(o: dict, request: Request | None = None) -> str:
+        """The order's language; ?lang= on its private pages switches it (and the email that follows)."""
+        asked = request.query_params.get("lang") if request else None
+        if asked in ("fr", "en") and asked != (o.get("lang") or "fr"):
+            store.update(o["id"], lang=asked)
+            o["lang"] = asked
+        return lang_of(o.get("lang"))
+
+    def private_alt(path: str) -> dict:
+        return {"fr": f"{path}?lang=fr", "en": f"{path}?lang=en"}
 
     def confirm_page(o, oid, token, error=""):
         ready = cfg.payments_ready_fr or cfg.fake_payments
-        return inner("Vérifiez votre commande", "Vérifiez votre commande",
-                     fr_site.confirm(o, price, oid, token, back_link(o), ready, error), eyebrow="Étape 2 sur 3",
-                     map_assets=True)
+        lang = lang_of(o.get("lang"))
+        t = tr(lang)
+        return inner(t("Vérifiez votre commande", "Check your order"), t("Vérifiez votre commande", "Check your order"),
+                     fr_site.confirm(o, prices[lang], oid, token, back_link(o), ready, error, lang),
+                     eyebrow=t("Étape 2 sur 3", "Step 2 of 3"), map_assets=True, lang=lang,
+                     alt=private_alt(f"{PREFIX}/commande/{oid}/{token}"))
 
     @app.get(PREFIX + "/commande/{oid}/{token}", response_class=HTMLResponse)
-    def fr_confirm(oid: str, token: str):
+    def fr_confirm(request: Request, oid: str, token: str):
         o = order_or_404(oid, token)
+        order_lang(o, request)
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
         return confirm_page(o, oid, token)
@@ -308,8 +386,10 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
         if consent != "1":
-            return confirm_page(o, oid, token, "Pour recevoir le relevé immédiatement, cochez la case : la fourniture "
-                                "immédiate met fin au droit de rétractation.")
+            return confirm_page(o, oid, token, tr(lang_of(o.get("lang")))(
+                "Pour recevoir le relevé immédiatement, cochez la case : la fourniture immédiate met fin au droit de "
+                "rétractation.", "To receive the report now, tick the box: immediate delivery ends the right of "
+                "withdrawal."))
         store.log("consent_fr", request.state.vid, oid, text="L221-28 13° waiver accepted")
         store.log("checkout_click", request.state.vid, oid, market="fr")
         if cfg.fake_payments:
@@ -324,41 +404,52 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
             co = payments.create_checkout(cfg, o)
         except payments.PaymentError as e:
             store.log("checkout_error", request.state.vid, oid, error=str(e)[:300])
-            return inner("Paiement indisponible", "Le paiement est momentanément indisponible",
-                         f'<div class="panel"><p class="err">La page de paiement n\'a pas pu s\'ouvrir. Rien n\'a été '
-                         f'débité. Réessayez dans une minute.</p><div class="actions"><a class="btn btn-navy" '
-                         f'href="{PREFIX}/commande/{oid}/{token}">Réessayer</a></div></div>')
+            lang = lang_of(o.get("lang"))
+            t = tr(lang)
+            return inner(t("Paiement indisponible", "Payment unavailable"),
+                         t("Le paiement est momentanément indisponible", "Payment is unavailable right now"),
+                         f'<div class="panel"><p class="err">'
+                         + t("La page de paiement n'a pas pu s'ouvrir. Rien n'a été débité. Réessayez dans une minute.",
+                             "The payment page couldn't open. Nothing was charged. Try again in a minute.")
+                         + f'</p><div class="actions"><a class="btn btn-navy" href="{PREFIX}/commande/{oid}/{token}">'
+                         + t("Réessayer", "Try again") + '</a></div></div>', lang=lang)
         store.update(oid, status="checkout", checkout_id=co.get("id"))
         return RedirectResponse(co["checkout_url"], status_code=303)
 
     @app.get(PREFIX + "/commandes/{oid}/{token}", response_class=HTMLResponse)
-    def fr_status(oid: str, token: str):
+    def fr_status(request: Request, oid: str, token: str):
         o = order_or_404(oid, token)
+        lang = order_lang(o, request)
+        t = tr(lang)
         s = o["status"]
         d = o["loss_date"]
         where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
                  f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
 
         def show(title, kind, head, text, refresh=None):
-            return inner(title, "Votre relevé météo", where + f'<div class="panel">{site.status_block(kind, head, text)}'
-                         f'</div>', refresh=refresh, eyebrow="Étape 3 sur 3")
+            return inner(title, t("Votre relevé météo", "Your weather report"),
+                         where + f'<div class="panel">{site.status_block(kind, head, text)}</div>', refresh=refresh,
+                         eyebrow=t("Étape 3 sur 3", "Step 3 of 3"), lang=lang,
+                         alt=private_alt(f"{PREFIX}/commandes/{oid}/{token}"))
 
         email = escape(o["email"])
         if s in ("draft", "checkout"):
-            h, t = fr_site.STATUS_TEXT["wait_pay"]
-            return show("En attente du paiement", "wait", h, t, refresh=5)
+            h, x = fr_site.status_text("wait_pay", lang)
+            return show(t("En attente du paiement", "Waiting for payment"), "wait", h, x, refresh=5)
         if s in ("paid", "generating"):
-            h, t = fr_site.STATUS_TEXT["building"]
-            return show("Production du relevé", "wait", h, t.format(email=email), refresh=5)
+            h, x = fr_site.status_text("building", lang)
+            return show(t("Production du relevé", "Building your report"), "wait", h, x.format(email=email), refresh=5)
         if s == "ready":
-            sent = {"sent": f" Une copie a été envoyée à {email}.", None: f" Nous envoyons une copie à {email}."}.get(
+            sent = {"sent": t(f" Une copie a été envoyée à {email}.", f" A copy was sent to {email}."),
+                    None: t(f" Nous envoyons une copie à {email}.", f" We are sending a copy to {email}.")}.get(
                 o["email_status"], "")
-            return show("Votre relevé est prêt", "ok", "Votre relevé est prêt",
-                        f'<p>Référence <span class="rid">{o["report_id"]}</span></p><div class="actions">'
-                        f'<a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">Télécharger le PDF</a></div>'
-                        f'<p class="fine">Ajoutez cette page à vos favoris pour le retélécharger.{sent}</p>')
-        h, t = fr_site.STATUS_TEXT["refunded" if s == "refunded" else "failed"]
-        return show(h, "bad", h, t.format(email=email))
+            ready = t("Votre relevé est prêt", "Your report is ready")
+            return show(ready, "ok", ready,
+                        f'<p>{t("Référence", "Reference")} <span class="rid">{o["report_id"]}</span></p><div class="actions">'
+                        f'<a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">{t("Télécharger le PDF", "Download the PDF")}</a></div>'
+                        f'<p class="fine">{t("Ajoutez cette page à vos favoris pour le retélécharger.", "Bookmark this page to download it again. The report is in French, for your insurer.")}{sent}</p>')
+        h, x = fr_site.status_text("refunded" if s == "refunded" else "failed", lang)
+        return show(h, "bad", h, x.format(email=email))
 
     # -- order form API -----------------------------------------------------------------------------------------
     @app.get("/api/fr/suggest")

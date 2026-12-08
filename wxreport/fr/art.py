@@ -15,6 +15,20 @@ MONO = "Geist Mono,monospace"
 SANS = "Geist,sans-serif"
 
 
+def where_en(where: str) -> str:
+    """'12,4 km SSO' → '12.4 km SSW': the French distance-and-direction in English."""
+    if where == "à l'adresse":
+        return "at the address"
+    km, _, comp = where.partition(" km ")
+    return f"{km.replace(',', '.')} km {comp.replace('O', 'W')}"
+
+
+VIGILANCE_EN = {"vert": "Green", "jaune": "Yellow", "orange": "Orange", "rouge": "Red"}
+PHENOMENA_EN = {"vent violent": "violent wind", "pluie-inondation": "rain-flood", "orages": "thunderstorms",
+                "crues": "floods", "neige-verglas": "snow-ice", "grand froid": "extreme cold", "canicule": "heatwave",
+                "avalanches": "avalanches", "vagues-submersion": "waves-flooding", "inondation": "flooding"}
+
+
 def _svg(w, h, label, body) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" '
             f'aria-label="{escape(label, quote=True)}">{body}</svg>')
@@ -33,7 +47,7 @@ def _x_of(ctx, x0, x1):
     return lambda t: x0 + (x1 - x0) * (t - start).total_seconds() / 3600 / n
 
 
-def wind_svg(ctx) -> tuple[str, str]:
+def wind_svg(ctx, lang: str = "fr") -> tuple[str, str]:
     """Gusts and mean wind at the nearest gust station through the day, the 100 km/h line marked."""
     sd = ctx.primary
     hours = ctx.day_hours(sd)
@@ -61,11 +75,14 @@ def wind_svg(ctx) -> tuple[str, str]:
     body += (f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="4.5" fill="{AMBER}" stroke="{INK}" stroke-width="1.5"/>'
              f'<text x="{gx + 8:.1f}" y="{gy + 3:.1f}" font-size="11" font-weight="600" fill="{INK}" '
              f'font-family="{SANS}">{kmh(g.fxi)} km/h · {hm(g.gust_at or g.t)}</text>')
+    if lang == "en":
+        return (_svg(W, H, f"Gusts measured at {sd.station.name.title()} through the day", body),
+                f"STATION {sd.station.name.upper()} · {where_en(sd.station.where).upper()} FROM THE ADDRESS · KM/H")
     cap = f"STATION {sd.station.name.upper()} · {sd.station.where.upper()} DE L'ADRESSE"
     return _svg(W, H, f"Rafales mesurées à {sd.station.name.title()} pendant la journée", body), cap
 
 
-def rain_svg(ctx) -> tuple[str, str]:
+def rain_svg(ctx, lang: str = "fr") -> tuple[str, str]:
     """Rain at the address hour by hour (COMEPHORE)."""
     r = ctx.rain
     W, H, L, R, T, B = 360, 132, 26, 352, 14, 110
@@ -84,25 +101,34 @@ def rain_svg(ctx) -> tuple[str, str]:
                      f'height="{B - Y(h.mm):.1f}" rx="1.5" fill="{fill}"/>')
     body += _hours_axis(L, R, 126, ctx.day.hours)
     right = w is not None and X(w.t) > (L + R) / 2
+    total = f"{r.total:.1f} mm that day" if lang == "en" else f"{num(r.total)} mm dans la journée"
     body += (f'<text x="{L + 8 if right else R}" y="{T + 8}" font-size="11" font-weight="600" fill="{INK}" '
-             f'text-anchor="{"start" if right else "end"}" font-family="{SANS}">{num(r.total)} mm dans la journée</text>')
+             f'text-anchor="{"start" if right else "end"}" font-family="{SANS}">{total}</text>')
+    if lang == "en":
+        return _svg(W, H, "Rain hour by hour at the address", body), "RAIN AT THE ADDRESS · 1 KM GRID · MM PER HOUR"
     cap = "PLUIE À L'ADRESSE · MAILLE DE 1 KM · MM PAR HEURE"
     return _svg(W, H, "Pluie heure par heure à l'adresse", body), cap
 
 
-def rows(ctx) -> list[tuple[str, str]]:
+def rows(ctx, lang: str = "fr") -> list[tuple[str, str]]:
     """The third card: what Météo-France observed and warned, as (text, chip)."""
     out = []
     v = ctx.vigilance
     if v and v.available:
         for p in [p for p in v.phenomena if p.max_colour >= 3][:2]:
-            out.append((f"<b>Vigilance {perils.vg.COLOURS[p.max_colour]}</b> · {p.name}", f"dép. {v.dep}"))
-    for flags, what in ((("ORAG", "ECLAIR"), "Orage observé"), (("GRELE", "GRESIL"), "Grêle observée")):
+            colour = perils.vg.COLOURS[p.max_colour]
+            out.append((f"<b>{VIGILANCE_EN[colour]} warning</b> · {PHENOMENA_EN.get(p.name, p.name)}", f"dept {v.dep}")
+                       if lang == "en" else (f"<b>Vigilance {colour}</b> · {p.name}", f"dép. {v.dep}"))
+    for flags, what, what_en in ((("ORAG", "ECLAIR"), "Orage observé", "Thunderstorm observed"),
+                                 (("GRELE", "GRESIL"), "Grêle observée", "Hail observed")):
         seen, _ = perils.observed(ctx, flags)
         if seen:
-            out.append((f"<b>{what}</b> · {seen[0].station.name.title()}", seen[0].station.where))
+            st = seen[0].station
+            out.append((f"<b>{what_en}</b> · {st.name.title()}", where_en(st.where)) if lang == "en"
+                       else (f"<b>{what}</b> · {st.name.title()}", st.where))
     if ctx.catnat:
-        out.append((f"<b>Catastrophe naturelle</b> · {len(ctx.catnat)} arrêté(s)", "commune"))
+        out.append((f"<b>Natural disaster</b> · {len(ctx.catnat)} decree(s)", "town") if lang == "en"
+                   else (f"<b>Catastrophe naturelle</b> · {len(ctx.catnat)} arrêté(s)", "commune"))
     return out[:4]
 
 
@@ -172,7 +198,7 @@ def _path(pts) -> str:
     return out
 
 
-def week_svg(ctx) -> tuple[str, str]:
+def week_svg(ctx, lang: str = "fr") -> tuple[str, str]:
     """Temperature over the 8 days to the date at the nearest thermometer, hours at or below 0 °C shaded."""
     from datetime import timedelta
     from ..timewin import local_day
@@ -197,10 +223,14 @@ def week_svg(ctx) -> tuple[str, str]:
                  f'font-family="{SANS}">{d:%d/%m}</text>')
     cap = (f"THERMOMÈTRE {sd.station.name.upper()} · {sd.station.where.upper()} · °C SUR 8 JOURS · "
            "EN BLEU : 0 °C OU MOINS")
+    if lang == "en":
+        return (_svg(W, H, "Temperature hour by hour over 8 days", body),
+                f"THERMOMETER {sd.station.name.upper()} · {where_en(sd.station.where).upper()} · °C OVER 8 DAYS · "
+                "BLUE: 0 °C OR BELOW")
     return _svg(W, H, "Température heure par heure sur 8 jours", body), cap
 
 
-def vis_svg(ctx) -> tuple[str, str]:
+def vis_svg(ctx, lang: str = "fr") -> tuple[str, str]:
     """Visibility through the day at the nearest station that measures it, capped at 10 km."""
     sd = ctx.nearest_with("vv", mf.RADIUS_KM)
     hours = ctx.day_hours(sd)
@@ -218,7 +248,12 @@ def vis_svg(ctx) -> tuple[str, str]:
     body += _hours_axis(L, R, 126, ctx.day.hours)
     cap = (f"VISIBILITÉ À {sd.station.name.upper()} · {sd.station.where.upper()} · KM · "
            f"MINIMUM {perils.vis_s(low.vv).upper()} À {hm(low.t, end=True).upper()}")
+    if lang == "en":
+        low_s = perils.vis_s(low.vv).replace(",", ".").upper()
+        return (_svg(W, H, "Visibility hour by hour", body),
+                f"VISIBILITY AT {sd.station.name.upper()} · {where_en(sd.station.where).upper()} · KM · "
+                f"LOWEST {low_s} AT {hm(low.t, end=True).upper()}")
     return _svg(W, H, "Visibilité heure par heure", body), cap
 
 
-__all__ = ["wind_svg", "rain_svg", "week_svg", "vis_svg", "rows", "header_svg"]
+__all__ = ["wind_svg", "rain_svg", "week_svg", "vis_svg", "rows", "header_svg", "where_en"]

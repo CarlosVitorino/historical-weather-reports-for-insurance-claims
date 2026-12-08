@@ -54,3 +54,39 @@ def is_fr(report_type: str | None) -> bool:
 def price_label(cents: int) -> str:
     """999 → '9,99 €' (French format)."""
     return f"{cents // 100},{cents % 100:02d} €"
+
+
+# The France edition also reads in English (/fr/en), for English speakers with a French address. Same report (in
+# French: it goes to a French insurer), same order flow; guides, method, storm and legal pages stay in French.
+LANGS = ("fr", "en")
+EN_PREFIX = "/fr/en"
+# English names of the claim types, for the order form and the confirm page.
+KINDS_EN = {"tempete": "Storm, high wind", "grele": "Hail, thunderstorm", "eau": "Rain, water damage, flooding",
+            "gel": "Frost, snow, frozen pipes", "route": "Road accident (ice, fog, rain)",
+            "autre": "Other, or not sure"}
+
+
+def lang_of(value: str | None) -> str:
+    return value if value in LANGS else "fr"
+
+
+def tr(lang: str):
+    """t = tr(lang); t("français", "English") → the text for the page's language."""
+    return (lambda fr, en: en) if lang == "en" else (lambda fr, en: fr)
+
+
+def home(lang: str) -> str:
+    return EN_PREFIX if lang == "en" else PREFIX
+
+
+def order_path(lang: str) -> str:
+    return f"{EN_PREFIX}/order" if lang == "en" else f"{PREFIX}/commande"
+
+
+def price_text(cents: int, lang: str) -> str:
+    """The price as each language writes it: '9,99 €' or '€9.99'."""
+    return f"€{cents // 100}.{cents % 100:02d}" if lang == "en" else price_label(cents)
+
+
+def kind_label(kind: str, lang: str) -> str:
+    return KINDS_EN[kind] if lang == "en" else KINDS[kind][0]

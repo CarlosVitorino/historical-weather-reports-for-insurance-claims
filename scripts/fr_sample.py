@@ -49,8 +49,9 @@ def site_map(ctx) -> dict:
 
 
 # The sample's pages shown on the landing page: (page, title).
-GALLERY = [(1, "Carte et chiffres clés"), (2, "Constatations"), (3, "La journée heure par heure"),
-           (4, "Vigilance et phénomènes"), (11, "Annexe : lignes publiées")]
+GALLERY = [(1, "Carte et chiffres clés", "Map and key facts"), (2, "Constatations", "Findings"),
+           (3, "La journée heure par heure", "The day hour by hour"),
+           (4, "Vigilance et phénomènes", "Warnings and observations"), (11, "Annexe : lignes publiées", "Annex: rows as published")]
 
 
 def pages_of(pdf: Path) -> int:
@@ -62,12 +63,16 @@ def landing_art(ctx) -> dict:
     """The pictures of the /fr landing page, drawn from the sample's snapshot."""
     for kind in ("tempete", "eau", "autre"):
         (OUT.parent / f"carte-{kind}.svg").write_text(art.header_svg(kind, ctx))
-    wind, wind_cap = art.wind_svg(ctx)
-    rain, rain_cap = art.rain_svg(ctx)
-    for p, _ in GALLERY:
+    for p, *_ in GALLERY:
         thumb(OUT, p, f"exemple-p{p}.webp")
-    return {"wind": wind, "wind_cap": wind_cap, "rain": rain, "rain_cap": rain_cap, "rows": art.rows(ctx),
-            "gallery": [list(x) for x in GALLERY], "pages": pages_of(OUT)}
+    out = {"gallery": [list(x) for x in GALLERY], "pages": pages_of(OUT)}
+    for lang in ("fr", "en"):            # the English pages (/fr/en) get the same pictures, captioned in English
+        wind, wind_cap = art.wind_svg(ctx, lang)
+        rain, rain_cap = art.rain_svg(ctx, lang)
+        sfx = "" if lang == "fr" else "_en"
+        out |= {f"wind{sfx}": wind, f"wind_cap{sfx}": wind_cap, f"rain{sfx}": rain, f"rain_cap{sfx}": rain_cap,
+                f"rows{sfx}": art.rows(ctx, lang)}
+    return out
 
 
 def thumb(pdf: Path, page: int, name: str) -> None:
@@ -81,11 +86,11 @@ def thumb(pdf: Path, page: int, name: str) -> None:
 # One sample per claim-type page (/fr/releves/<slug>, fr/releves.py): a real day that shows what that report is for
 # without burying it in events. (claim type, address, date, event, mini-chart on the page's sample card)
 KIND_SAMPLES = [
-    ("tempete", ADDRESS, DAY, "tempête Ciarán", art.wind_svg),
-    ("grele", "Place de la Mairie, 69330 Pusignan", "2024-08-13", "orage de grêle", art.rain_svg),
-    ("eau", "Rue de la Liberté, 42800 Rive-de-Gier", "2024-10-17", "crue du Gier", art.rain_svg),
-    ("gel", ADDRESS, "2021-02-11", "vague de froid", art.week_svg),           # the February 2021 cold spell
-    ("route", ADDRESS, "2026-11-20", "brouillard", art.vis_svg),               # a foggy evening in Brest
+    ("tempete", ADDRESS, DAY, ("tempête Ciarán", "Storm Ciarán"), art.wind_svg),
+    ("grele", "Place de la Mairie, 69330 Pusignan", "2024-08-13", ("orage de grêle", "hailstorm"), art.rain_svg),
+    ("eau", "Rue de la Liberté, 42800 Rive-de-Gier", "2024-10-17", ("crue du Gier", "Gier flood"), art.rain_svg),
+    ("gel", ADDRESS, "2021-02-11", ("vague de froid", "cold spell"), art.week_svg),      # February 2021 in Brittany
+    ("route", ADDRESS, "2026-11-20", ("brouillard", "fog"), art.vis_svg),               # a foggy evening in Brest
 ]
 
 
@@ -96,9 +101,13 @@ def kind_sample(kind, address, day, event, chart, refresh) -> dict:
     for p in (1, 2):
         thumb(pdf, p, f"exemple-{kind}-p{p}.webp")
     svg, cap = chart(ctx)
+    svg_en, cap_en = chart(ctx, "en")
+    d = ctx.day.day
     print(ctx.report_id, pdf)
-    return {"pdf": f"fr/{pdf.name}", "place": ctx.loc.matched_address, "date": f"{day_fr(ctx.day.day)} ({event})",
-            "pages": pages_of(pdf), "facts": [list(t) for t in perils.tiles(ctx)], "chart": svg, "caption": cap}
+    return {"pdf": f"fr/{pdf.name}", "place": ctx.loc.matched_address, "date": f"{day_fr(d)} ({event[0]})",
+            "date_en": f"{d.day} {d:%B} {d.year} ({event[1]})", "pages": pages_of(pdf),
+            "facts": [list(t) for t in perils.tiles(ctx)], "chart": svg, "caption": cap, "chart_en": svg_en,
+            "caption_en": cap_en}
 
 
 def main():
