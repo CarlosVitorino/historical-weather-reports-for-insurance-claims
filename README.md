@@ -115,16 +115,21 @@ is not backed up.
 
 A French edition for metropolitan France, in parallel to the US one (plan and status in `docs/fr-plan.md`):
 
-- `wxreport/fr/`: Météo-France hourly station files (`meteofrance.py`), BAN address search (`geocode.py`), Géorisques
-  CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`, `sections.py`), pages and order flow (`site.py`,
+- `wxreport/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
+  (`quotidien.py`), the vigilance archive (`vigilance.py`), COMEPHORE rain at the address (`comephore.py`), BAN
+  address search (`geocode.py`), Géorisques CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`,
+  `perils.py` for page 1, `chart.py`, `sections.py`), pages and order flow (`site.py`,
   `web.py`), guides (`content.py`), CGV / confidentialité / mentions légales (`legal.py`) and the storm pages
   (`wind.py`). Orders with `report_type` starting `fr-` are built by the French code; the rest is shared.
 - Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
   withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
-- `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02` builds one locally.
+- Claim types (`KINDS` in `wxreport/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
+  form and stored as `report_type` `fr-<type>`; they only decide the order of page 1. Every report holds all the data.
+- `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
 - `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
   (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Without data they 404.
-- Hosts the server must reach: `meteofrance.s3.sbg.io.cloud.ovh.net` (the Météo-France files and their list),
+- Hosts the server must reach: `meteofrance.s3.sbg.io.cloud.ovh.net` (the Météo-France files, vigilance bulletins,
+  COMEPHORE and their lists),
   `www.data.gouv.fr` (fallback list), `data.geopf.fr` (addresses), `georisques.gouv.fr` (CatNat).
 
 ## Deploying

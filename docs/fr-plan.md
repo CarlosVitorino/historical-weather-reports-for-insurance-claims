@@ -8,23 +8,37 @@ data.md`. Season: the storm peak runs from October to March, so the launch lands
 
 ## What a buyer gets
 
-One A4 PDF in French for an address in metropolitan France and a date from 2000 onwards:
+Broadened on 2026-12-08 at the founder's request (the wind-only first version read as a niche product): the report
+now answers **"what did the weather do at my address that day"** for every weather claim, like the US report.
 
-- **En bref**: the strongest gust at the nearest station that measures wind, the strongest within 30 km, how many
-  stations reached 100 km/h and 80 km/h, and the 100 km/h threshold "atteint / non atteint" with the reminder that
-  the contract's definition applies.
-- A plot of the stations around the address (rings every 10 km), then a table of every station within 50 km: gust,
-  time (Paris time), direction, 10-minute mean wind, rain, quality code.
-- Day before / day / day after (storms straddle midnight, dates are often uncertain).
-- Hour-by-hour tables for the two nearest stations that measure gusts.
-- The commune's CatNat decrees from Géorisques around the date (wind itself is not CatNat: the page says so).
-- Limits, sources with retrieval times and SHA-256 hashes, and the reference `WEF-<date>-<hash>`: same inputs, same
-  bytes.
+One A4 PDF in French for an address in metropolitan France and a date from 2000 onwards. The buyer picks a claim
+type on the order form (tempête, grêle/orage, pluie/dégât des eaux/inondation, gel/neige, accident de la route,
+autre); it only decides what page 1 shows first. Every report holds all the data:
+
+- **Page 1, En bref**, one row per phenomenon, each with its station, distance and direction:
+  - Vent: strongest gust at the nearest station, strongest within 30 km, stations at 100 km/h (threshold verdict on
+    storm claims).
+  - Pluie: rain at the address itself (COMEPHORE, 1 km, hour by hour), nearest hourly gauge, wettest daily gauge
+    within 30 km.
+  - Orage, grêle: thunderstorm, lightning, hail and small hail observed by the main stations (with the caveat that
+    absence at a station is not absence at the address).
+  - Gel, neige, verglas: min/max temperature and hours at 0 °C or below, coldest thermometer within 30 km, road
+    surface temperature, snow depth, frost/ice/snow observed.
+  - Brouillard, visibilité: lowest visibility, hours under 1 km, fog observed.
+  - Vigilance: colours in force in the département, hour spans in Paris time (archive from 2022-11-28).
+  - Catastrophe naturelle: decrees for the commune around the date.
+- **Page 2**: the day hour by hour (gusts, rain at the address, temperature) and the IGN map of stations.
+- Then: vigilance table, phenomena observed D-1/D/D+1, rain at the address hour by hour, daily rain and
+  temperatures of every station within 30 km, gusts by station, days around, hour-by-hour tables (two nearest gust
+  stations and the nearest thermometer, with visibility), CatNat, limits, sources with SHA-256.
 - **Gaps are never hidden.** A station that stopped transmitting (Pointe du Raz during Ciarán) shows "au moins …
-  (N h sans mesure)". Doubtful or raw values carry their Météo-France quality label.
+  (N h sans mesure)". Doubtful or raw values carry their Météo-France quality label. COMEPHORE is published one to
+  two months after each month: for recent dates the report says so and uses the gauges.
 
 Checked against live data on 2026-12-08: 10 Rue de Siam, Brest, 2 November 2023 (Ciarán) gives Brest-Guipavas
-156 km/h at 03h26, the figure Météo-France published. This report is the public sample
+156 km/h at 03h26 (the figure Météo-France published), 20.3 mm of rain at the address (Quimper station 49.9 mm =
+COMEPHORE cell 49.9 mm on a cross-check), a thunderstorm observed at Lanvéoc, and red "vent violent" vigilance from
+00h to 06h. This report is the public sample
 (`wxreport/static/fr/exemple-releve.pdf`, `scripts/fr_sample.py`).
 
 ## Sources (all public, Licence Ouverte / Etalab 2.0 or equivalent)
@@ -32,6 +46,10 @@ Checked against live data on 2026-12-08: 10 Rue de Siam, Brest, 2 November 2023 
 | Source | Use | Host |
 |---|---|---|
 | Météo-France, données climatologiques de base horaires | Station measurements | meteofrance.s3.sbg.io.cloud.ovh.net (listed in data.gouv.fr's catalogue) |
+| Météo-France, données climatologiques de base quotidiennes (RR-T-Vent, autres paramètres) | Daily rain/temperature of every station; observed hail, thunderstorm, snow, ice, fog | same store, `BASE/QUOT/` |
+| Météo-France, réanalyse COMEPHORE | Hourly rain on a 1 km grid at the address (since 1997; read by HTTP range from the monthly tar, index cached) | same store, `REANALYSES/COMEPHORE/` |
+| Météo-France, archive des vigilances | Warning colours in force by département (since 2022-11-28) | same store, `data/vigilance/` |
+| IGN Plan IGN v2 (WMTS) | Map background | data.geopf.fr |
 | Base Adresse Nationale via the IGN Géoplateforme | Address search and reverse | data.geopf.fr |
 | Géorisques (GASPAR) | CatNat decrees | georisques.gouv.fr |
 
@@ -43,9 +61,9 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
 - One domain, subfolder `/fr`, `lang="fr"`, `og:locale fr_FR`. `hreflang` en-US / fr-FR / x-default on both home
   pages and as `xhtml:link` in the sitemap.
 - JSON-LD: Product in EUR on `/fr`, Article + BreadcrumbList on guides and storm pages.
-- **Guides** aimed at what people search when an insurer refuses a storm claim: certificat d'intempérie, the
-  100 km/h rule, contesting a refusal, the nearest weather station, weather history for a date; plus a methodology
-  page.
+- **Guides** aimed at what people search after a weather claim: certificat d'intempérie, the 100 km/h rule,
+  contesting a refusal, hail, heavy rain / water damage / CatNat, frozen pipes and snow, vigilance history, road
+  accidents (ice, fog), the nearest weather station, weather history for a date; plus a methodology page.
 - **Data pages**, built only from stored measurements (no invented storm facts), 404 without data:
   - `/fr/tempetes`: the windiest days since 2020, ranked by stations at 100 km/h or more.
   - `/fr/tempetes/<date>` (named storms redirect, e.g. `/fr/tempetes/ciaran`): gusts by station and département.
@@ -101,5 +119,6 @@ Remaining risks, accepted for now:
 ## Not built, on purpose
 
 - Overseas départements (DOM): different files, cyclone rules; later if demand shows.
-- Hail, lightning and radar: Météo-France's are not free. No paid feeds (brief).
+- Lightning strikes and radar hail (size, swaths): commercial only. Hail and thunderstorms come only from the
+  main stations' daily observations, and the report says what that can and cannot show. No paid feeds (brief).
 - A Météo-France–style official certificate, expert opinions, insurer integrations (brief).
