@@ -89,7 +89,7 @@ def landing(price: str, has_sample: bool) -> str:
 sinistre, avec la distance et la direction de chaque station. Pour votre déclaration de sinistre tempête.</p>
 <div class="cta-row"><a class="btn btn-amber" href="{PREFIX}/commande">Obtenir mon relevé — {price}</a>{sample_btn}</div>
 <ul class="assure"><li>France métropolitaine et Corse</li><li>PDF en une minute environ</li><li>Sans abonnement</li></ul></div>
-<div class="rp"><div class="rp-head">{mark_svg(24)}<div><div class="k">Ce que dit la première page</div>
+<div class="rp rp-auto"><div class="rp-head">{mark_svg(24)}<div><div class="k">Ce que dit la première page</div>
 <b>Votre adresse, la date du sinistre</b><span>Heure de Paris, de 0 h à 24 h</span></div></div>
 <dl class="facts">
 <div><dt>Station la plus proche qui mesure le vent</dt><dd><b>Nom, distance, direction</b>ex. 7,1 km au sud-ouest</dd></div>

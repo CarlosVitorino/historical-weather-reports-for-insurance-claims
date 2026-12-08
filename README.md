@@ -124,7 +124,8 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02` builds one locally.
 - `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
   (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Without data they 404.
-- Hosts the server must reach: `object.files.data.gouv.fr`, `www.data.gouv.fr`, `data.geopf.fr`, `georisques.gouv.fr`.
+- Hosts the server must reach: `meteofrance.s3.sbg.io.cloud.ovh.net` (the Météo-France files and their list),
+  `www.data.gouv.fr` (fallback list), `data.geopf.fr` (addresses), `georisques.gouv.fr` (CatNat).
 
 ## Deploying
 

@@ -127,7 +127,6 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .rh h1{font-size:clamp(2.2rem,4.4vw,3.4rem)}
 .rh .crumbs,.rh .crumbs a{color:#8fa3b8}
 .rh-up{margin:14px 0 0;font-size:.78rem;color:#7f93a8}
-.rp.rp-auto{height:auto}
 .rp-chart{margin:0;padding:14px 16px 12px;border-top:0}.rp-chart svg{display:block;width:100%;height:auto}
 .rp-chart .vis-cap{margin-top:6px}
 .rs{padding:80px 0}
@@ -244,6 +243,7 @@ section.alt{background:#fff;border-top:1px solid var(--rule);border-bottom:1px s
 .hero-strip b{color:#cfd9e4;font-weight:500}
 
 /* the report card (page 1 of the sample report), sized to the space the hero leaves */
+.rp.rp-auto{height:auto}
 .rp{background:#fff;color:var(--body);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
   height:clamp(430px,calc(100svh - 62px - var(--strip) - 2 * var(--pad)),700px);
   box-shadow:0 30px 70px -20px rgba(0,0,0,.5),0 10px 24px rgba(0,0,0,.18)}
