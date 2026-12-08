@@ -129,7 +129,8 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
   samples and the /fr landing visuals (`wxreport/fr/art.py`).
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
 - `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
-  (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Without data they 404.
+  (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Until then `/fr/tempetes`
+  is a short noindex "loading" page (the menu links to it) and the other storm pages 404.
 - Hosts the server must reach: `meteofrance.s3.sbg.io.cloud.ovh.net` (the Météo-France files, vigilance bulletins,
   COMEPHORE and their lists),
   `www.data.gouv.fr` (fallback list), `data.geopf.fr` (addresses), `georisques.gouv.fr` (CatNat).
@@ -153,6 +154,13 @@ behind the shared Caddy in `huntingApps/deploy/edge/` (which already has the `we
    Settings → Business Details. The review checks /terms, /privacy, the visible price and that email.
 7. Off-host backups: root's cron runs `deploy/backup-offsite.sh` nightly with `BACKUP_REMOTE` set (instructions in
    the script). Until that runs, the only copies are on the same disk.
+
+8. France (`/fr`, `/fr/en`): in creem create a one-time 9,99 € product with tax included in the price, and set
+   `CREEM_PRODUCT_ID_FR` (same webhook, same key). Set `LEGAL_HOST` (the host's name | address | phone, required in
+   the mentions légales) and `LEGAL_MEDIATOR` (a consumer mediator you have joined: French law requires one for
+   consumer sales). Set `FR_WIND_SYNC=1` for the storm pages (a few GB downloaded once). `wxreport check` reports
+   each of these. Then submit the sitemap in Google Search Console; it lists every France page with its hreflang
+   pair (fr-FR / en-FR).
 
 Everything is stored in the `weatherevidence_data` volume (`/data` in the container): `app.db` (orders and events),
 `orders/<id>/` (snapshots and PDFs, ~12 MB per paid order) and `backups/`.

@@ -81,7 +81,8 @@ def test_sitemap_lists_french_pages_with_alternates(env):
 
 def test_storm_pages_need_data(env, tmp_path):
     _, client, db = env
-    assert client.get("/fr/tempetes").status_code == 404
+    r = client.get("/fr/tempetes")     # linked from the menu, so a short "loading" page, not indexed, instead of a 404
+    assert r.status_code == 200 and "en cours de chargement" in r.text and 'content="noindex' in r.text
     assert client.get("/fr/rafales/finistere").status_code == 404
     path = tmp_path / "H_29.csv.gz"
     path.write_bytes(gzip.compress(hourly_csv().encode()))
@@ -205,3 +206,13 @@ def test_english_email_for_english_orders():
     msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
                             "Brest", b"%PDF", "https://x")
     assert msg["subject"].startswith("Your weather report") and "L221-28" in msg["text"] and "in French" in msg["text"]
+
+
+def test_sitemap_pairs_every_france_page_with_its_english_version(env):
+    _, client, _ = env
+    sm = client.get("/sitemap.xml").text
+    block = re.search(r"<url><loc>https://reports.test/fr/en/reports/hail</loc>.*?</url>", sm, re.S).group(0)
+    assert 'hreflang="fr-FR" href="https://reports.test/fr/releves/grele-orage"' in block
+    assert 'hreflang="en-FR" href="https://reports.test/fr/en/reports/hail"' in block
+    block = re.search(r"<url><loc>https://reports.test/fr/en</loc>.*?</url>", sm, re.S).group(0)
+    assert 'hreflang="x-default"' in block

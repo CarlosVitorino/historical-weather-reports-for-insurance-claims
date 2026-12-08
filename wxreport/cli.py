@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -103,7 +104,7 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
 def check(email_to: str | None) -> int:
     """Every setting a live sale depends on, with what is wrong. Exit 1 if anything would break a sale."""
     cfg = config.load()
-    problems, notes = [], []
+    problems, notes, warns = [], [], []
     if cfg.fake_payments:
         problems.append("ENVIRONMENT=development: every order is marked paid without charging")
     if not cfg.base_url.startswith("https://"):
@@ -153,10 +154,22 @@ def check(email_to: str | None) -> int:
             (notes if ok else problems).append(f"test email to {email_to}: {'sent, id ' + info if ok else info}")
     if not (cfg.legal_owner and cfg.legal_address):
         problems.append("LEGAL_OWNER and LEGAL_ADDRESS must be set, or the legal pages and imprint say Draft")
+    if cfg.creem_product_id_fr:     # France is on sale: its legal pages and storm pages need their own settings
+        if not cfg.legal_host:
+            problems.append("LEGAL_HOST must be set for France: /fr/mentions-legales must name the web host, and the "
+                            "French legal pages say 'Projet' until it is")
+        if not cfg.legal_mediator:
+            warns.append("France: LEGAL_MEDIATOR is empty, so /fr/cgv says no consumer mediation is offered. Selling to "
+                         "French consumers requires a mediator (Code de la consommation L612-1): join one and set it")
+        if os.environ.get("FR_WIND_SYNC", "0").strip() not in ("1", "true", "yes"):
+            warns.append("France: FR_WIND_SYNC=0, so /fr/tempetes says its data is loading until `wxreport fr-wind "
+                         "sync` has run")
     if cfg.admin_password in ("", "change-me"):
         problems.append("ADMIN_PASSWORD is empty or still the example value")
     for n in notes:
         print(f"ok    {n}")
+    for w in warns:
+        print(f"WARN  {w}")
     for p in problems:
         print(f"FAIL  {p}")
     return 1 if problems else 0

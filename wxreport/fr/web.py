@@ -60,6 +60,15 @@ def pair_alternates(base: str, fr_path: str, en_path: str) -> list[tuple[str, st
     return [("fr-FR", f"{base}{fr_path}"), ("en-FR", f"{base}{en_path}")]
 
 
+def sitemap_alternates(base: str) -> dict:
+    """path → hreflang set, for every France page that has an English version (the same sets the pages carry)."""
+    out = {PREFIX: home_alternates(base), EN_PREFIX: home_alternates(base)}
+    for fr_path, en_path in [(order_path("fr"), order_path("en")),
+                             *((releves.alternates(r)["fr"], releves.alternates(r)["en"]) for r in releves.RELEVES)]:
+        out[fr_path] = out[en_path] = pair_alternates(base, fr_path, en_path)
+    return out
+
+
 def crumbs_html(trail: list[tuple[str, str]]) -> str:
     links = " / ".join(f'<a href="{p}">{escape(n)}</a>' for n, p in trail[:-1])
     return f'<nav class="crumbs" aria-label="Fil d\'Ariane">{links} / {escape(trail[-1][0])}</nav>'
@@ -231,9 +240,12 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     @app.get(f"{PREFIX}/tempetes", response_class=HTMLResponse)
     def fr_storms(request: Request):
         days = db.storm_days() if db else []
-        if not days:
-            raise HTTPException(404)
         log_view(request)
+        if not days:    # the menu links here: until the first sync has run, a short page instead of a 404
+            body = ('<div class="article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
+                    '<p class="lede">Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans '
+                    'quelques heures.</p>' + wind_cta() + '</div>')
+            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{PREFIX}/tempetes", index=False)
         return wind_response(wind.index_page(days, db.get_meta("synced"), wind_cta()), f"{PREFIX}/tempetes")
 
     @app.get(PREFIX + "/tempetes/{key}", response_class=HTMLResponse)

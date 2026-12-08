@@ -332,7 +332,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def sitemap():
         return Response(seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db),
                                     alternates={"/": fr_web.home_alternates(base),
-                                                "/fr": fr_web.home_alternates(base)}),
+                                                **fr_web.sitemap_alternates(base)}),
                         media_type="application/xml")
 
     @app.post("/order", response_class=HTMLResponse)
