@@ -1,0 +1,34 @@
+"""France: reports, pages and data for French addresses (weatherevidence.com/fr).
+
+Everything French lives in this package so the US product and its pages stay exactly as they are. Shared pieces:
+the snapshot store (determinism), the order store and fulfilment, creem payments and the PDF primitives.
+
+Data: Météo-France public data (hourly station observations, Licence Ouverte / Etalab 2.0), the national address
+service (Base Adresse Nationale via the Géoplateforme) and Géorisques (arrêtés de catastrophe naturelle).
+"""
+from datetime import date
+
+MARKET = "fr"
+PREFIX = "/fr"
+TZ = "Europe/Paris"
+REPORT_TYPE = "fr-tempete"          # stored in orders.report_type; the "fr-" prefix routes fulfilment here
+PRODUCT_FR = "Relevé météo Weather Evidence"
+ID_PREFIX_FR = "WEF"                # report IDs: WEF-<date>-<12 hex>
+# Hourly station data on meteo.data.gouv.fr is complete for this period; earlier dates are not sold yet.
+MIN_DATE = date(2000, 1, 1)
+# Bump whenever the French report's content or layout changes (part of the report ID).
+RENDER_VERSION = "fr-1"
+
+# Contract thresholds most French home policies use for "tempête" (wind), in km/h. Policies differ: the report shows
+# the measured values against both and says that the policy's own definition decides.
+THRESHOLDS_KMH = (100, 80)
+NEAR_KM_DEFAULT = 30     # "stations near the address" in the short answer
+
+
+def is_fr(report_type: str | None) -> bool:
+    return bool(report_type) and report_type.startswith("fr-")
+
+
+def price_label(cents: int) -> str:
+    """999 → '9,99 €' (French format)."""
+    return f"{cents // 100},{cents % 100:02d} €"

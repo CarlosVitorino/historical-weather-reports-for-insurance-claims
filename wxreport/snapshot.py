@@ -120,6 +120,17 @@ class Snapshot:
         self._write()
         return body
 
+    def record_error(self, name: str, url: str, error: str, params: dict | None = None) -> None:
+        """Record a failed retrieval made outside fetch() (e.g. a large file read from a shared cache)."""
+        self.sources[name] = {"url": url, "params": params, "retrieved_at": _now(), "status": "error",
+                              "error": error[:500]}
+        self._write()
+
+    def read(self, name: str) -> bytes | None:
+        """The stored bytes for `name`, or None if this snapshot has no successful copy of it."""
+        entry = self.sources.get(name)
+        return self._read(entry) if entry is not None and entry["status"] == "ok" else None
+
     def _read(self, entry: dict) -> bytes:
         raw = (self.path / entry["file"]).read_bytes()
         return gzip.decompress(raw) if entry["file"].endswith(".gz") else raw
@@ -151,9 +162,9 @@ class Snapshot:
         (self.path / "manifest.json").write_text(json.dumps(m, indent=2, sort_keys=True))
 
 
-def report_id(day: str, snap: Snapshot, render_version: str = "") -> str:
+def report_id(day: str, snap: Snapshot, render_version: str = "", prefix: str | None = None) -> str:
     """Canonical report ID: loss date + 12 hex of SHA-256(snapshot digest, renderer version).
     Same data and same renderer → same ID → byte-identical PDF."""
     h = hashlib.sha256(f"{snap.digest()}|render:{render_version}".encode()).hexdigest()
     from . import ID_PREFIX
-    return f"{ID_PREFIX}-{day}-{h[:12].upper()}"
+    return f"{prefix or ID_PREFIX}-{day}-{h[:12].upper()}"

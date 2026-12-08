@@ -96,7 +96,11 @@ class Badge(Flowable):
         c.drawString(x + 3.5, 2.2, self.text)
 
 
-def _numbered_canvas(report_id: str):
+def _footer_en(page: int, total: int, report_id: str) -> str:
+    return f"{PRODUCT} · {DOMAIN} — Page {page} of {total} — ID: {report_id}"
+
+
+def _numbered_canvas(report_id: str, footer=_footer_en):
     class NumberedCanvas(rl_canvas.Canvas):
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
@@ -113,8 +117,7 @@ def _numbered_canvas(report_id: str):
                 self.setFont("Helvetica", 7)
                 self.setFillColor(MUTED)
                 draw_mark(self, 0.75 * inch, 0.5 * inch - 2.2, 9)
-                self.drawString(0.75 * inch + 13, 0.5 * inch,
-                                f"{PRODUCT} · {DOMAIN} — Page {self._pageNumber} of {total} — ID: {report_id}")
+                self.drawString(0.75 * inch + 13, 0.5 * inch, footer(self._pageNumber, total, report_id))
                 super().showPage()
             super().save()
     return NumberedCanvas
@@ -138,14 +141,15 @@ class Lockup(Flowable):
         c.drawString(self.size + 10, self.size / 2 - 6.5, self.title)
 
 
-def render(flowables: list, report_id: str, title: str) -> bytes:
+def render(flowables: list, report_id: str, title: str, pagesize=LETTER, footer=_footer_en,
+           author: str = PRODUCT) -> bytes:
     buf = BytesIO()
     # The frame pads its content by 6 pt; margins net that out so all content spans exactly 7 in from 0.75 in,
     # the same edge as the page footer.
-    doc = SimpleDocTemplate(buf, pagesize=LETTER, leftMargin=0.75 * inch - 6, rightMargin=0.75 * inch - 6,
+    doc = SimpleDocTemplate(buf, pagesize=pagesize, leftMargin=0.75 * inch - 6, rightMargin=0.75 * inch - 6,
                             topMargin=0.7 * inch, bottomMargin=0.8 * inch, title=title,
-                            author=PRODUCT, subject=report_id, creator="wxreport", producer="wxreport")
-    doc.build(list(flowables), canvasmaker=_numbered_canvas(report_id))
+                            author=author, subject=report_id, creator="wxreport", producer="wxreport")
+    doc.build(list(flowables), canvasmaker=_numbered_canvas(report_id, footer))
     return buf.getvalue()
 
 
