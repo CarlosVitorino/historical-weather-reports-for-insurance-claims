@@ -1,9 +1,12 @@
-"""The day hour by hour, in one figure: gusts, rain at the address, temperature (Paris time on the x axis).
+"""Hour-by-hour figures for the French report: stacked panels sharing a Paris-time axis.
 
-Three panels share the time axis. Gusts and temperature come from the nearest stations that measure them; rain is
-COMEPHORE's 1 km cell at the address, or the nearest rain gauge when COMEPHORE is not published yet. Each panel
-names its source. Missing hours stay gaps: nothing is drawn where nothing was measured.
+day_chart: the day (gusts, rain at the address, temperature) for the full report.
+week_chart: the week before the date (temperature, hours at or below 0 °C shaded) for frozen pipes.
+road_chart: the day (visibility, rain, air and road temperature) for road accidents.
+Each panel names its source. Missing hours stay gaps: nothing is drawn where nothing was measured.
 """
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from math import ceil
 
 from reportlab.lib import colors
@@ -16,8 +19,10 @@ from .fmt import PARIS, kmh
 STRONG = colors.HexColor("#a33a2b")
 RAIN = colors.HexColor("#3b7dd8")
 WARM = colors.HexColor("#c2571a")
+FROST = colors.HexColor("#d6e6f7")
+LIGHT = colors.HexColor("#8fa7c2")
 LEFT, RIGHT = 74, 10
-PANEL_H, GAP, AXIS_H = 56, 14, 16
+GAP, AXIS_H = 14, 16
 
 
 def _nice(v: float, steps=(1, 2, 2.5, 5, 10)) -> float:
@@ -38,27 +43,33 @@ def _axis(top: float, ticks: int) -> tuple[float, float]:
     return step * ceil(top / step - 1e-9), step
 
 
-class DayChart(Flowable):
-    def __init__(self, ctx, width: float):
+@dataclass
+class Series:
+    pts: list            # [(hour end, value or None)]
+    colour: object = ACCENT
+    bars: bool = False
+    width: float = 1.3
+    dots: bool = True
+
+
+@dataclass
+class Panel:
+    title: str
+    source: list[str]
+    series: list[Series]
+    floor_zero: bool = True       # axis starts at 0 (wind, rain); else fitted (temperature)
+    rules: list = field(default_factory=list)   # [(value, label, colour)]
+    shade_below: float | None = None            # shade where the first series is at or below this (frost)
+    empty: str = "Pas de mesure disponible"
+    height: float = 56
+    cap: float | None = None      # axis maximum; higher values are drawn at the top
+
+
+class HourChart(Flowable):
+    def __init__(self, panels: list[Panel], start: datetime, hours: int, width: float, day_ticks: bool = False):
         super().__init__()
-        self.ctx, self.w = ctx, width
-        day = ctx.day
-        self.x0, self.n = day.start_utc, day.hours
-        g = ctx.primary
-        self.gust = [(h.t, kmh(h.fxi), kmh(h.ff)) for h in ctx.day_hours(g)] if g else []
-        self.gust_src = g.station if g else None
-        r = ctx.rain
-        if r is not None and r.available and r.hours:
-            self.rain = [(h.t, h.mm) for h in r.hours]
-            self.rain_src = "à l'adresse|COMEPHORE 1 km"
-        else:
-            sd = ctx.nearest_with("rr1", 30)
-            self.rain = [(h.t, h.rr1) for h in ctx.day_hours(sd)] if sd else []
-            self.rain_src = f"{sd.station.name.title()[:22]}|{sd.station.where}" if sd else ""
-        t = ctx.nearest_with("temp", 30)
-        self.temp = [(h.t, h.temp) for h in ctx.day_hours(t)] if t else []
-        self.temp_src = t.station if t else None
-        self.h = 3 * PANEL_H + 2 * GAP + AXIS_H + 4
+        self.panels, self.x0, self.n, self.w, self.day_ticks = panels, start, hours, width, day_ticks
+        self.h = sum(p.height for p in panels) + GAP * (len(panels) - 1) + AXIS_H + 4
 
     def wrap(self, aw, ah):
         return self.w, self.h
@@ -66,113 +77,156 @@ class DayChart(Flowable):
     def _x(self, t) -> float:
         return LEFT + (t - self.x0).total_seconds() / 3600 / self.n * (self.w - LEFT - RIGHT)
 
-    def _panel(self, y, title, sub, lo, hi, unit, step):
-        c = self.canv
-        pw = self.w - LEFT - RIGHT
-        c.setFont("Helvetica-Bold", 7.2)
-        c.setFillColor(INK)
-        c.drawString(0, y + PANEL_H - 8, title)
-        c.setFont("Helvetica", 6)
-        c.setFillColor(MUTED)
-        for i, line in enumerate(sub[:3]):
-            c.drawString(0, y + PANEL_H - 17 - 7 * i, line)
-        c.setStrokeColor(RULE)
-        c.setLineWidth(0.4)
-        v = lo
-        while v <= hi + 1e-9:
-            yy = y + (v - lo) / (hi - lo) * PANEL_H
-            c.line(LEFT, yy, LEFT + pw, yy)
-            c.drawRightString(LEFT - 3, yy - 2, f"{v:g} {unit}".replace(".", ","))
-            v += step
-        for hh in range(0, self.n + 1, 3):
-            xx = LEFT + hh / self.n * pw
-            c.line(xx, y, xx, y + PANEL_H)
-
-    def _y(self, y, v, lo, hi):
-        return y + (v - lo) / (hi - lo) * PANEL_H
-
-    def _line(self, y, pts, lo, hi, colour, width=1.3, dots=True):
-        c = self.canv
-        c.setStrokeColor(colour)
-        c.setFillColor(colour)
-        c.setLineWidth(width)
-        prev = None
-        for t, v in pts:
-            if v is None:
-                prev = None
-                continue
-            p = (self._x(t), self._y(y, v, lo, hi))
-            if prev and (t - prev[2]).total_seconds() <= 3600:
-                c.line(prev[0], prev[1], *p)
-            if dots:
-                c.circle(*p, 1.3, stroke=0, fill=1)
-            prev = (*p, t)
+    def _range(self, p: Panel) -> tuple[float, float, float]:
+        vals = [v for s in p.series for _, v in s.pts if v is not None] + [r[0] for r in p.rules]
+        if p.cap is not None:
+            return 0.0, p.cap, p.cap / 4
+        if p.floor_zero:
+            hi, step = _axis(max(vals + [1.0]) * 1.08, 4 if p.height > 50 else 3)
+            return 0.0, hi, step
+        if not vals:
+            return 0.0, 10.0, 5.0
+        lo, hi = min(vals), max(vals)
+        if p.shade_below is not None:
+            lo, hi = min(lo, p.shade_below), max(hi, p.shade_below)
+        step = _nice(max(hi - lo, 4) / 4)
+        return step * ((lo // step) - (1 if lo % step == 0 else 0)), step * (hi // step + 1), step
 
     def draw(self):
         c = self.canv
         pw = self.w - LEFT - RIGHT
         bar = pw / self.n
-
-        # wind (top)
-        y = AXIS_H + 2 * (PANEL_H + GAP)
-        vals = [v for _, g, f in self.gust for v in (g, f) if v is not None]
-        hi, step = _axis(max(vals + [THRESHOLDS_KMH[0] if max(vals, default=0) > 70 else 20]) * 1.05, 4)
-        src = [f"{self.gust_src.name.title()[:22]}", f"{self.gust_src.where}"] if self.gust_src else ["non mesurées"]
-        self._panel(y, "Rafales, km/h", src, 0, hi, "", step)
-        if hi >= THRESHOLDS_KMH[0]:
-            c.setDash(3, 2)
-            c.setStrokeColor(STRONG)
-            c.setLineWidth(0.6)
-            yy = self._y(y, THRESHOLDS_KMH[0], 0, hi)
-            c.line(LEFT, yy, LEFT + pw, yy)
-            c.setDash()
-            c.setFont("Helvetica", 5.8)
-            c.setFillColor(STRONG)
-            c.drawRightString(LEFT + pw - 2, yy + 2, f"{THRESHOLDS_KMH[0]} km/h")
-        self._line(y, [(t, f) for t, _, f in self.gust], 0, hi, colors.HexColor("#8fa7c2"), 0.8, dots=False)
-        self._line(y, [(t, g) for t, g, _ in self.gust], 0, hi, ACCENT)
-
-        # rain (middle)
-        y = AXIS_H + PANEL_H + GAP
-        top = max((v for _, v in self.rain if v is not None), default=0)
-        hi, step = _axis(max(2.0, top * 1.1), 3)
-        self._panel(y, "Pluie, mm par heure", self.rain_src.split("|") if self.rain_src
-                    else ["non mesurée"], 0, hi, "", step)
-        c.setFillColor(RAIN)
-        for t, v in self.rain:
-            if v:
-                x = self._x(t) - bar
-                c.rect(x + 0.6, y, bar - 1.2, v / hi * PANEL_H, stroke=0, fill=1)
-        if not any(v is not None for _, v in self.rain):
-            c.setFont("Helvetica", 7)
+        y = self.h - 4
+        tick = 24 if self.day_ticks else 3
+        for p in self.panels:
+            y -= p.height
+            lo, hi, step = self._range(p)
+            Y = lambda v: y + (v - lo) / (hi - lo) * p.height  # noqa: E731
+            c.setFont("Helvetica-Bold", 7.2)
+            c.setFillColor(INK)
+            c.drawString(0, y + p.height - 8, p.title)
+            c.setFont("Helvetica", 6)
             c.setFillColor(MUTED)
-            c.drawCentredString(LEFT + pw / 2, y + PANEL_H / 2, "Pas de mesure de pluie disponible")
-
-        # temperature (bottom)
-        y = AXIS_H
-        tv = [v for _, v in self.temp if v is not None]
-        if tv:
-            lo, hi = min(tv + [0 if min(tv) < 4 else min(tv)]), max(tv)
-            step = _nice(max(hi - lo, 4) / 4)
-            lo, hi = step * ((lo // step) - (1 if lo % step == 0 else 0)), step * (hi // step + 1)
-        else:
-            lo, hi, step = 0, 10, 5
-        src = [f"{self.temp_src.name.title()[:22]}", f"{self.temp_src.where}"] if self.temp_src else ["non mesurée"]
-        self._panel(y, "Température, °C", src, lo, hi, "", step)
-        if lo < 0 < hi:
-            c.setDash(3, 2)
-            c.setStrokeColor(RAIN)
-            c.setLineWidth(0.6)
-            yy = self._y(y, 0, lo, hi)
-            c.line(LEFT, yy, LEFT + pw, yy)
-            c.setDash()
-        self._line(y, self.temp, lo, hi, WARM)
-
-        # time axis
+            for i, line in enumerate(p.source[:3]):
+                c.drawString(0, y + p.height - 17 - 7 * i, line[:26])
+            c.setStrokeColor(RULE)
+            c.setLineWidth(0.4)
+            v = lo
+            while v <= hi + 1e-9:
+                c.line(LEFT, Y(v), LEFT + pw, Y(v))
+                c.drawRightString(LEFT - 3, Y(v) - 2, f"{v:g}".replace(".", ","))
+                v += step
+            for hh in range(0, self.n + 1, tick):
+                c.line(LEFT + hh / self.n * pw, y, LEFT + hh / self.n * pw, y + p.height)
+            first = p.series[0] if p.series else None
+            if p.shade_below is not None and first:
+                c.setFillColor(FROST)
+                for t, v in first.pts:
+                    if v is not None and v <= p.shade_below:
+                        c.rect(self._x(t) - bar, y, bar, p.height, stroke=0, fill=1)
+            for value, label, colour in p.rules:
+                if lo < value < hi:
+                    c.setDash(3, 2)
+                    c.setStrokeColor(colour)
+                    c.setLineWidth(0.6)
+                    c.line(LEFT, Y(value), LEFT + pw, Y(value))
+                    c.setDash()
+                    if label:
+                        c.setFont("Helvetica", 5.8)
+                        c.setFillColor(colour)
+                        c.drawRightString(LEFT + pw - 2, Y(value) + 2, label)
+            drawn = False
+            for s in p.series:
+                c.setStrokeColor(s.colour)
+                c.setFillColor(s.colour)
+                c.setLineWidth(s.width)
+                prev = None
+                for t, v in s.pts:
+                    if v is None:
+                        prev = None
+                        continue
+                    if p.cap is not None:
+                        v = min(v, p.cap)
+                    drawn = True
+                    if s.bars:
+                        if v:
+                            c.rect(self._x(t) - bar + 0.6, Y(0), max(bar - 1.2, 0.4), Y(v) - Y(0), stroke=0, fill=1)
+                        continue
+                    pt = (self._x(t), Y(v))
+                    if prev and (t - prev[2]).total_seconds() <= 3600:
+                        c.line(prev[0], prev[1], *pt)
+                    if s.dots and self.n <= 26:
+                        c.circle(*pt, 1.3, stroke=0, fill=1)
+                    prev = (*pt, t)
+            if not drawn:
+                c.setFont("Helvetica", 7)
+                c.setFillColor(MUTED)
+                c.drawCentredString(LEFT + pw / 2, y + p.height / 2, p.empty)
+            y -= GAP
         c.setFont("Helvetica", 6.2)
         c.setFillColor(MUTED)
-        from datetime import timedelta
-        for hh in range(0, self.n + 1, 3):
-            t = self.x0 + timedelta(hours=hh)
-            c.drawCentredString(LEFT + hh / self.n * pw, AXIS_H - 9, f"{24 if hh == self.n else t.astimezone(PARIS).hour}h")
+        y0 = AXIS_H
+        for hh in range(0, self.n + 1, tick):
+            t = (self.x0 + timedelta(hours=hh)).astimezone(PARIS)
+            if self.day_ticks:
+                label = "" if hh == self.n else f"{t:%d/%m}"
+                c.drawString(LEFT + hh / self.n * pw + 3, y0 - 9, label)
+            else:
+                c.drawCentredString(LEFT + hh / self.n * pw, y0 - 9, f"{24 if hh == self.n else t.hour}h")
         c.drawRightString(LEFT + pw, 0, "Heure de Paris. Chaque point ou barre couvre l'heure qui se termine.")
+
+
+def _src(sd) -> list[str]:
+    return [sd.station.name.title(), sd.station.where] if sd else ["non mesuré"]
+
+
+def _rain_panel(ctx, height=56) -> Panel:
+    r = ctx.rain
+    if r is not None and r.available and r.hours:
+        return Panel("Pluie, mm par heure", ["à l'adresse", "COMEPHORE 1 km"],
+                     [Series([(h.t, h.mm) for h in r.hours], RAIN, bars=True)], height=height)
+    sd = ctx.nearest_with("rr1", 30)
+    return Panel("Pluie, mm par heure", _src(sd),
+                 [Series([(h.t, h.rr1) for h in ctx.day_hours(sd)] if sd else [], RAIN, bars=True)], height=height)
+
+
+def _temp_panel(ctx, offsets=(0,), road: bool = False, height=56, shade: bool = False) -> Panel:
+    sd = ctx.nearest_with("temp", 30)
+    hours = [h for o in offsets for h in ctx.day_hours(sd, o)] if sd else []
+    series = [Series([(h.t, h.temp) for h in hours], WARM, dots=len(offsets) == 1)]
+    src = _src(sd)
+    if road:
+        rd = next((s for s in ctx.stations if any(h.road is not None for h in ctx.day_hours(s))), None)
+        if rd:
+            series.append(Series([(h.t, h.road) for h in ctx.day_hours(rd)], colors.HexColor("#6b4fa0"), width=1,
+                                 dots=False))
+            src = src + ["violet : chaussée"]
+    return Panel("Température, °C", src, series, floor_zero=False, rules=[(0, "0 °C", RAIN)],
+                 shade_below=0 if shade else None, height=height)
+
+
+def day_chart(ctx, width: float) -> HourChart:
+    g = ctx.primary
+    gusts = [(h.t, kmh(h.fxi)) for h in ctx.day_hours(g)] if g else []
+    mean = [(h.t, kmh(h.ff)) for h in ctx.day_hours(g)] if g else []
+    top = max([v for _, v in gusts if v is not None] + [0])
+    wind = Panel("Rafales, km/h", _src(g), [Series(mean, LIGHT, width=0.8, dots=False), Series(gusts, ACCENT)],
+                 rules=[(THRESHOLDS_KMH[0], f"{THRESHOLDS_KMH[0]} km/h", STRONG)] if top > 70 else [])
+    return HourChart([wind, _rain_panel(ctx), _temp_panel(ctx)], ctx.day.start_utc, ctx.day.hours, width)
+
+
+def week_chart(ctx, width: float) -> HourChart:
+    from .perils import OFFSETS_WEEK
+    from ..timewin import local_day
+    from . import TZ
+    start = local_day(ctx.day.day + timedelta(days=OFFSETS_WEEK[0]), TZ).start_utc
+    n = int((ctx.day.end_utc - start).total_seconds() // 3600)
+    return HourChart([_temp_panel(ctx, OFFSETS_WEEK, height=150, shade=True)], start, n, width, day_ticks=True)
+
+
+def road_chart(ctx, width: float) -> HourChart:
+    sd = ctx.nearest_with("vv", 50)
+    vis = Panel("Visibilité, km", _src(sd) + ["10 = 10 km ou plus"], [Series([(h.t, None if h.vv is None else h.vv / 1000)
+                                                     for h in ctx.day_hours(sd)] if sd else [], ACCENT)],
+                rules=[(1, "1 km", STRONG)], empty="Visibilité non mesurée à moins de 50 km", cap=10)
+    return HourChart([vis, _rain_panel(ctx), _temp_panel(ctx, road=True)], ctx.day.start_utc, ctx.day.hours, width)

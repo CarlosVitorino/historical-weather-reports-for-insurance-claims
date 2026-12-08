@@ -4,6 +4,7 @@
     .venv/bin/python scripts/fr_sample.py [--refresh]
       → wxreport/static/fr/exemple-releve.pdf      linked from /fr ("Voir un exemple") and listed in the sitemap
       → wxreport/static/fr/site-map.json           the live map and page-1 facts on the /fr landing (static/hero.js)
+      → wxreport/static/fr/exemple-gel.pdf, exemple-route.pdf   the short reports (frozen pipes, road accident)
 
 Replays the snapshot under data/snapshots once retrieved; --refresh retrieves the sources again. The address is a
 public shopping street in the centre of Brest.
@@ -14,9 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from wxreport.fr import THRESHOLDS_KMH, meteofrance as mf, perils, vigilance as vg  # noqa: E402
+from wxreport.fr import THRESHOLDS_KMH, meteofrance as mf, perils  # noqa: E402
 from wxreport.fr.report import build_pdf, gather  # noqa: E402
-from wxreport.fr.fmt import day_fr, hm, kmh, num  # noqa: E402
+from wxreport.fr.fmt import day_fr, kmh  # noqa: E402
 
 ADDRESS, DAY = "10 Rue de Siam, 29200 Brest", "2023-11-02"
 OUT = ROOT / "wxreport/static/fr/exemple-releve.pdf"
@@ -34,37 +35,29 @@ def site_map(ctx) -> dict:
         stations.append({"at": [round(sd.station.lat, 5), round(sd.station.lon, 5)],
                          "name": f"{sd.station.name.title()} {kmh(g.fxi)}",
                          "strong": kmh(g.fxi) >= THRESHOLDS_KMH[0]})
-    p = ctx.primary
-    g = mf.max_gust(ctx.day_hours(p))
-    facts = [["Vent", f"{kmh(g.fxi)} km/h", f"rafale max à {p.station.name.title()}, {p.station.where}, à "
-                                            f"{hm(g.gust_at or g.t)}"]]
-    r = ctx.rain
-    if r and r.available and r.total is not None:
-        w = r.wettest
-        facts.append(["Pluie à l'adresse", f"{num(r.total)} mm", f"dans la journée, dont {num(w.mm)} mm en une heure"])
-    orag, _ = perils._observed(ctx, ("ORAG", "ECLAIR"))
-    hail, watch = perils._observed(ctx, ("GRELE", "GRESIL"))
-    if orag or hail:
-        s0 = (hail or orag)[0].station
-        facts.append(["Orage, grêle", "Grêle observée" if hail else "Orage observé", f"{s0.name.title()}, {s0.where}"])
-    v = ctx.vigilance
-    if v and v.available and v.max_colour >= 2:
-        top = v.phenomena[0]
-        others = [ph.name for ph in v.phenomena[1:] if ph.max_colour >= 3]
-        facts.append(["Vigilance Météo-France", f"{vg.COLOURS[top.max_colour].capitalize()} « {top.name} »",
-                      ("aussi orange : " + ", ".join(others)) if others else "dans le département ce jour-là"])
+    facts = [list(t) for t in perils.tiles(ctx)]      # exactly the PDF's page-1 tiles
     return {"unit": "km", "site": [round(ctx.loc.lat, 5), round(ctx.loc.lon, 5)], "radius": e.radius_mi,
             "ring_step": e.ring_step, "site_label": "Adresse", "stations": stations,
             "address": ctx.loc.matched_address, "date": day_fr(ctx.day.day), "pdf": "/static/fr/exemple-releve.pdf",
-            "facts": facts[:4]}
+            "facts": facts}
+
+
+# The short reports' samples, linked from their cards on /fr: real days at the same public address.
+EXTRA = [("gel", "2021-02-11", "exemple-gel.pdf"),          # the February 2021 cold spell in Brittany
+         ("route", "2026-11-20", "exemple-route.pdf")]      # a foggy evening in Brest
 
 
 def main():
-    ctx = gather(ADDRESS, DAY, refresh="--refresh" in sys.argv, report_type="fr-autre")
+    refresh = "--refresh" in sys.argv
+    ctx = gather(ADDRESS, DAY, refresh=refresh, report_type="fr-autre")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_bytes(build_pdf(ctx))
     MAP.write_text(json.dumps(site_map(ctx), ensure_ascii=False, separators=(",", ":")))
     print(ctx.report_id, OUT, MAP)
+    for kind, day, name in EXTRA:
+        c = gather(ADDRESS, day, refresh=refresh, report_type=f"fr-{kind}")
+        (OUT.parent / name).write_bytes(build_pdf(c))
+        print(c.report_id, OUT.parent / name)
 
 
 if __name__ == "__main__":

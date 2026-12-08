@@ -97,14 +97,15 @@ def gather(address: str, day_str: str, lat: float | None = None, lon: float | No
     loc = locate(snap, request["address"], lat, lon)
     ctx = ReportContext(loc, window, snap, kind=kind_of(report_type))
     # The day before and after too: a storm often spans midnight, and the claim date is not always exact.
-    start = local_day(day - timedelta(days=1), TZ).start_utc
+    before = 7 if ctx.kind == "gel" else 1          # frozen pipes: the week of cold before the date
+    start = local_day(day - timedelta(days=before), TZ).start_utc
     end = local_day(day + timedelta(days=1), TZ).end_utc
     ctx.stations, ctx.station_notes = meteofrance.collect(snap, loc.lat, loc.lon, near(loc.lat, loc.lon, loc.dep),
                                                           start, end)
     ctx.catnat, ctx.catnat_note = catnat_src.collect(snap, loc.citycode, day)
     deps = near(loc.lat, loc.lon, loc.dep)
     ctx.daily, ctx.daily_notes = quotidien.collect(snap, loc.lat, loc.lon, deps,
-                                                   [day - timedelta(days=1), day, day + timedelta(days=1)])
+                                                   [day + timedelta(days=o) for o in range(-before, 2)])
     ctx.vigilance = vigilance_src.collect(snap, loc.dep, window)
     ctx.rain = comephore.collect(snap, loc.lat, loc.lon, window)
     p = ctx.primary

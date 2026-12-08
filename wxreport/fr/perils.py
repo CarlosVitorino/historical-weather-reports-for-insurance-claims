@@ -1,125 +1,77 @@
-"""Page 1's short answer, phenomenon by phenomenon: what was measured or observed, where, and how sure it is.
+"""What the weather did, in short lines: the four tiles of page 1 and the "Constatations" table of page 2.
 
-Each function returns a Finding: a label, one or two sentences (ReportLab markup, French) and whether anything
-notable happened. The claim type (KINDS) decides the order; every report shows every phenomenon, because a claim
-often turns on one the buyer did not expect (a "dégât des eaux" that was really a hailstorm).
+Same shape as the US report (summary.key_facts, sections.findings): each line names the record it comes from, the
+station, its distance and direction. The claim type (KINDS) picks the tiles and orders the lines; every full report
+shows every phenomenon, because a claim often turns on one the buyer did not expect.
 
 Built-in PDF fonts only cover WinAnsi: no "≥" or "→" in the text.
 """
-from dataclasses import dataclass
 from datetime import date, timedelta
 
 from ..pdf import esc
 from . import KINDS, NEAR_KM_DEFAULT, THRESHOLDS_KMH, meteofrance as mf, vigilance as vg
-from .fmt import hm, kmh, num
+from .fmt import PARIS, hm, kmh, num
 
-# Vigilance phenomena that belong with each finding.
-VIGILANCE_FOR = {"vent": ("1",), "pluie": ("2", "4"), "orage": ("3",), "froid": ("5", "7"),
-                 "visibilite": ("5",)}
+# Vigilance phenomena that belong with each phenomenon.
+VIGILANCE_FOR = {"vent": ("1",), "pluie": ("2", "4"), "orage": ("3",), "froid": ("5", "7"), "visibilite": ("5",)}
 FOG_M = 1000           # visibility below 1 km: fog (WMO definition)
-LABELS = {"vent": "Vent", "pluie": "Pluie", "orage": "Orage, grêle", "froid": "Gel, neige, verglas",
-          "visibilite": "Brouillard, visibilité", "vigilance": "Vigilance Météo-France",
-          "catnat": "Catastrophe naturelle"}
 
 
-@dataclass
-class Finding:
-    key: str
-    text: str
-    notable: bool = False
-
-    @property
-    def label(self) -> str:
-        return LABELS[self.key]
+def _st(s: mf.Station) -> str:
+    return f"{s.name.title()}, {s.where}"
 
 
-def _name(s: mf.Station) -> str:
-    return esc(s.name.title())
+def _list(stations: list, limit: int = 2) -> str:
+    out = " ; ".join(_st(s.station) for s in stations[:limit])
+    return out + (f" et {len(stations) - limit} autre(s)" if len(stations) > limit else "")
 
 
-def _at(s: mf.Station) -> str:
-    return f"{_name(s)} ({s.where})"
+# -- what was measured ------------------------------------------------------------------------------------------------
+def gust(ctx, sd=None):
+    """(station, hour of the max gust, hours without a gust) at sd or the nearest gust station."""
+    sd = sd or ctx.primary
+    if sd is None:
+        return None
+    return sd, mf.max_gust(ctx.day_hours(sd)), ctx.gust_gap(sd)
 
 
-def _vig(ctx, key: str) -> str:
-    v = ctx.vigilance
-    if v is None or not v.available:
-        return ""
-    parts = []
-    for ph in v.phenomena:
-        if ph.pid in VIGILANCE_FOR.get(key, ()) and ph.max_colour >= 2:
-            parts.append(f"vigilance <b>{vg.COLOURS[ph.max_colour]}</b> « {ph.name} »")
-    return (" Météo-France avait émis une " + " et une ".join(parts) + " pour le département ce jour-là.") if parts \
-        else ""
+def near_gusts(ctx) -> list:
+    return [s for s in ctx.gust_stations if s.station.distance_km <= NEAR_KM_DEFAULT]
 
 
-# -- wind ----------------------------------------------------------------------------------------------------------
-def wind(ctx) -> Finding:
-    t1, t2 = THRESHOLDS_KMH
-    p = ctx.primary
-    if p is None:
-        return Finding("vent", f"Aucune station mesurant les rafales n'a transmis de données à moins de "
-                               f"{mf.RADIUS_KM} km.")
-    g = mf.max_gust(ctx.day_hours(p))
-    v = kmh(g.fxi)
-    gap = ctx.gust_gap(p)
-    text = (f"Rafale maximale à la station la plus proche : <b>{'au moins ' if gap else ''}{v} km/h</b> à "
-            f"{hm(g.gust_at or g.t)}, {_at(p.station)}.")
-    near = [s for s in ctx.gust_stations if s.station.distance_km <= NEAR_KM_DEFAULT]
-    if near:
-        best = max(near, key=lambda s: mf.max_gust(ctx.day_hours(s)).fxi)
-        bg = mf.max_gust(ctx.day_hours(best))
-        over = sum(1 for s in near if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= t1)
-        if best is not p:
-            text += f" La plus forte à moins de {NEAR_KM_DEFAULT} km : {kmh(bg.fxi)} km/h, {_at(best.station)}."
-        text += f" {over} station(s) sur {len(near)} à moins de {NEAR_KM_DEFAULT} km ont dépassé {t1} km/h."
-    if gap:
-        text += f" La station n'a rien transmis pendant {gap} h : la rafale réelle a pu être plus forte."
-    if ctx.kind == "tempete":
-        text += (f" Seuil de {t1} km/h à la station la plus proche : <b>{'atteint' if v >= t1 else 'non atteint'}"
-                 f"</b> (certains contrats retiennent {t2} km/h : c'est votre contrat qui fait foi).")
-    return Finding("vent", text + _vig(ctx, "vent"), v >= t2)
+def strongest_near(ctx):
+    near = near_gusts(ctx)
+    return max(near, key=lambda s: mf.max_gust(ctx.day_hours(s)).fxi) if near else None
 
 
-# -- rain ----------------------------------------------------------------------------------------------------------
-def rain(ctx) -> Finding:
+def over(ctx, kmh_min: int) -> int:
+    return sum(1 for s in near_gusts(ctx) if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= kmh_min)
+
+
+def rain_at_address(ctx):
     r = ctx.rain
-    parts, notable = [], False
-    if r is not None and r.available and r.total is not None:
-        w = r.wettest
-        start = w.t - timedelta(hours=1)
-        parts.append(f"À l'adresse même (réanalyse radar et pluviomètres, maille de 1 km) : <b>{num(r.total)} mm</b> "
-                     f"sur la journée" + (f", dont {num(w.mm)} mm entre {hm(start)} et {hm(w.t)}" if w.mm else "")
-                     + (f" ({r.missing} h manquantes : au moins)" if r.missing else "") + ".")
-        notable = r.total >= 20 or (w.mm or 0) >= 10
-        around = max((h.max_around_mm for h in r.hours if h.max_around_mm is not None), default=None)
-        if around is not None and w.mm is not None and around >= w.mm + 2:
-            parts.append(f"Jusqu'à {num(around)} mm en une heure à moins de 3 km.")
-    elif r is not None and r.note:
-        parts.append(esc(r.note))
+    return r if r is not None and r.available and r.total is not None else None
+
+
+def gauge(ctx):
+    """(station, total, missing hours, wettest hour) at the nearest hourly rain gauge."""
     sd = ctx.nearest_with("rr1", NEAR_KM_DEFAULT)
-    if sd:
-        total, missing = mf.rain_total(ctx.day_hours(sd), ctx.day.hours)
-        wet = max((h for h in ctx.day_hours(sd) if h.rr1 is not None), key=lambda h: h.rr1, default=None)
-        parts.append(f"Pluviomètre horaire le plus proche, {_at(sd.station)} : {num(total)} mm"
-                     + (" (au moins)" if missing else "")
-                     + (f", au plus {num(wet.rr1)} mm en une heure (fin à {hm(wet.t, True)})" if wet and wet.rr1 else "")
-                     + ".")
-        notable = notable or (total or 0) >= 20
-    day_rr = [(s, s.days[ctx.day.day].rr) for s in ctx.daily if s.station.distance_km <= NEAR_KM_DEFAULT
-              and ctx.day.day in s.days and s.days[ctx.day.day].rr is not None]
-    if day_rr:
-        s, v = max(day_rr, key=lambda x: x[1])
-        parts.append(f"Le plus arrosé des {len(day_rr)} pluviomètres à moins de {NEAR_KM_DEFAULT} km : "
-                     f"{num(v)} mm, {_at(s.station)} (relevé de 24 h de 7h ce jour-là à 7h le lendemain, 8h en "
-                     f"été).")
-    if not parts:
-        parts.append("Aucune mesure de pluie disponible près de l'adresse.")
-    return Finding("pluie", " ".join(parts) + _vig(ctx, "pluie"), notable)
+    if sd is None:
+        return None
+    hours = ctx.day_hours(sd)
+    total, missing = mf.rain_total(hours, ctx.day.hours)
+    wet = max((h for h in hours if h.rr1 is not None), key=lambda h: (h.rr1, -h.t.timestamp()), default=None)
+    return sd, total, missing, wet
 
 
-# -- thunderstorm, hail --------------------------------------------------------------------------------------------
-def _observed(ctx, flags: tuple[str, ...], day: date | None = None) -> tuple[list, list]:
+def wettest_daily(ctx, day: date | None = None):
+    day = day or ctx.day.day
+    vals = [(s, s.days[day].rr) for s in ctx.daily if s.station.distance_km <= NEAR_KM_DEFAULT
+            and day in s.days and s.days[day].rr is not None]
+    return (max(vals, key=lambda x: x[1]), len(vals)) if vals else (None, 0)
+
+
+def observed(ctx, flags: tuple[str, ...], day: date | None = None) -> tuple[list, list]:
     """(stations that reported one of the flags that day, stations that report those flags at all)."""
     day = day or ctx.day.day
     watch = [s for s in ctx.daily if any(s.observes(f) for f in flags)]
@@ -127,131 +79,382 @@ def _observed(ctx, flags: tuple[str, ...], day: date | None = None) -> tuple[lis
     return seen, watch
 
 
-def _list(stations: list, limit: int = 3) -> str:
-    out = ", ".join(_at(s.station) for s in stations[:limit])
-    return out + (f" et {len(stations) - limit} autre(s)" if len(stations) > limit else "")
-
-
-def storm(ctx) -> Finding:
-    parts = []
-    orag, watch_o = _observed(ctx, ("ORAG", "ECLAIR"))
-    hail, watch_h = _observed(ctx, ("GRELE", "GRESIL"))
-    if hail:
-        parts.append(f"<b>Grêle observée</b> ce jour-là à {_list(hail)}.")
-    if orag:
-        parts.append(f"<b>Orage observé</b> à {_list(orag)}.")
-    if not watch_o and not watch_h:
-        parts.append(f"Aucune station à moins de {mf.RADIUS_KM} km ne signale les orages et la grêle.")
-    elif not orag and not hail:
-        parts.append(f"Ni orage ni grêle signalé par les {len({id(s) for s in watch_o + watch_h})} station(s) "
-                     f"principales à moins de {mf.RADIUS_KM} km qui les observent (la plus proche : "
-                     f"{_at((watch_h or watch_o)[0].station)}).")
-    else:
-        if not hail and watch_h:
-            parts.append(f"Pas de grêle signalée par les {len(watch_h)} station(s) qui l'observent.")
-    if watch_h or hail:
-        parts.append("La grêle tombe en couloirs étroits : son absence aux stations ne prouve pas son absence à "
-                     "l'adresse.")
-    return Finding("orage", " ".join(parts) + _vig(ctx, "orage"), bool(orag or hail))
-
-
-# -- frost, snow, ice ----------------------------------------------------------------------------------------------
-def cold(ctx) -> Finding:
-    parts, notable = [], False
+def temps(ctx, offsets=(0,)):
+    """(station, lowest hour, its value, highest, hours at or below 0 °C, hours at or below -5 °C, hours) at the
+    nearest thermometer over the given days."""
     sd = ctx.nearest_with("temp", NEAR_KM_DEFAULT)
-    if sd:
-        hours = ctx.day_hours(sd)
-        low = min((h for h in hours if (h.tn if h.tn is not None else h.temp) is not None),
-                  key=lambda h: h.tn if h.tn is not None else h.temp)
-        lo = low.tn if low.tn is not None else low.temp
-        high = max((h.temp for h in hours if h.temp is not None), default=None)
-        below = sum(1 for h in hours if h.temp is not None and h.temp <= 0)
-        parts.append(f"Température à la station la plus proche, {_at(sd.station)} : minimum <b>{num(lo)} °C</b> "
-                     f"(heure finissant à {hm(low.t, True)}), maximum {num(high)} °C"
-                     + (f" ; {below} heure(s) à 0 °C ou moins" if below else " ; pas de gel sous abri") + ".")
-        notable = lo <= 0
-    lows = [(s, s.days[ctx.day.day].tn) for s in ctx.daily if s.station.distance_km <= NEAR_KM_DEFAULT
-            and ctx.day.day in s.days and s.days[ctx.day.day].tn is not None]
-    if lows:
-        s, v = min(lows, key=lambda x: x[1])
-        if not sd or s.station.num != sd.station.num:
-            parts.append(f"Le plus froid des {len(lows)} thermomètres à moins de {NEAR_KM_DEFAULT} km : "
-                         f"{num(v)} °C, {_at(s.station)}.")
-        notable = notable or v <= 0
-    road = [(s, min(h.road for h in ctx.day_hours(s) if h.road is not None)) for s in ctx.stations
-            if s.station.distance_km <= mf.RADIUS_KM and any(h.road is not None for h in ctx.day_hours(s))]
-    if road:
-        s, v = road[0]
-        parts.append(f"Température de la chaussée la plus basse à {_at(s.station)} : {num(v)} °C.")
-    for flag, what in (("VERGLAS", "Verglas"), ("NEIG", "Chute de neige"), ("GELEE", "Gelée")):
-        seen, watch = _observed(ctx, (flag,))
-        if seen:
-            parts.append(f"<b>{what} observé{'e' if what != 'Verglas' else ''}</b> à {_list(seen, 2)}.")
-            notable = True
-    snow = [(s, d.snow_cm) for s in ctx.daily if (d := s.days.get(ctx.day.day)) and d.snow_cm]
-    if snow:
-        s, v = max(snow, key=lambda x: x[1])
-        parts.append(f"Neige au sol : jusqu'à {num(v, 0)} cm, {_at(s.station)}.")
-        notable = True
-    if not parts:
-        parts.append("Aucune mesure de température disponible près de l'adresse.")
-    return Finding("froid", " ".join(parts) + _vig(ctx, "froid"), notable)
+    if sd is None:
+        return None
+    hours = [h for o in offsets for h in ctx.day_hours(sd, o)]
+    low_of = lambda h: h.tn if h.tn is not None else h.temp  # noqa: E731
+    known = [h for h in hours if low_of(h) is not None]
+    if not known:
+        return None
+    low = min(known, key=lambda h: (low_of(h), h.t))
+    high = max((h.temp for h in hours if h.temp is not None), default=None)
+    return (sd, low, low_of(low), high, sum(1 for h in hours if (low_of(h) is not None and low_of(h) <= 0)),
+            sum(1 for h in hours if low_of(h) is not None and low_of(h) <= -5), hours)
 
 
-# -- fog, visibility -----------------------------------------------------------------------------------------------
-def visibility(ctx) -> Finding:
-    parts, notable = [], False
+def longest_run(hours, limit: float = 0) -> int:
+    best = run = 0
+    prev = None
+    for h in hours:
+        v = h.tn if h.tn is not None else h.temp
+        cold = v is not None and v <= limit
+        run = run + 1 if cold and prev is not None and (h.t - prev).total_seconds() <= 3600 else (1 if cold else 0)
+        prev = h.t
+        best = max(best, run)
+    return best
+
+
+def coldest_daily(ctx):
+    d = ctx.day.day
+    vals = [(s, s.days[d].tn) for s in ctx.daily if s.station.distance_km <= NEAR_KM_DEFAULT
+            and d in s.days and s.days[d].tn is not None]
+    return (min(vals, key=lambda x: x[1]), len(vals)) if vals else (None, 0)
+
+
+def road(ctx):
+    for s in ctx.stations:
+        if s.station.distance_km > mf.RADIUS_KM:
+            break
+        vals = [h for h in ctx.day_hours(s) if h.road is not None]
+        if vals:
+            low = min(vals, key=lambda h: (h.road, h.t))
+            return s, low
+    return None
+
+
+def snow(ctx):
+    vals = [(s, d.snow_cm) for s in ctx.daily if (d := s.days.get(ctx.day.day)) and d.snow_cm]
+    return max(vals, key=lambda x: x[1]) if vals else None
+
+
+def visibility(ctx):
     sd = ctx.nearest_with("vv", mf.RADIUS_KM)
-    if sd:
-        hours = [h for h in ctx.day_hours(sd) if h.vv is not None]
-        low = min(hours, key=lambda h: (h.vv, h.t))
-        fog = sum(1 for h in hours if h.vv < FOG_M)
-        v = f"{int(low.vv)} m" if low.vv < 1000 else f"{num(low.vv / 1000)} km"
-        parts.append(f"Visibilité la plus faible à la station la plus proche qui la mesure, {_at(sd.station)} : "
-                     f"<b>{v}</b> (heure finissant à {hm(low.t, True)})"
-                     + (f" ; {fog} heure(s) sous 1 km" if fog else " ; jamais sous 1 km") + ".")
-        notable = fog > 0
-    seen, watch = _observed(ctx, ("BROU",))
-    if seen:
-        parts.append(f"<b>Brouillard observé</b> à {_list(seen, 2)}.")
-        notable = True
-    if not parts:
-        parts.append(f"Aucune station à moins de {mf.RADIUS_KM} km ne mesure la visibilité.")
-    return Finding("visibilite", " ".join(parts), notable)
+    if sd is None:
+        return None
+    hours = [h for h in ctx.day_hours(sd) if h.vv is not None]
+    low = min(hours, key=lambda h: (h.vv, h.t))
+    return sd, low, sum(1 for h in hours if h.vv < FOG_M)
 
 
-# -- warnings, catnat ----------------------------------------------------------------------------------------------
-def warnings(ctx) -> Finding:
+def vis_s(v: float) -> str:
+    return f"{int(v)} m" if v < 1000 else f"{num(v / 1000)} km"
+
+
+def warnings_for(ctx, key: str | None = None) -> list:
+    """Phenomena yellow or above that day, all or those belonging to key; highest first."""
     v = ctx.vigilance
     if v is None or not v.available:
-        return Finding("vigilance", esc(v.note if v else "Non disponible."))
-    on = [p for p in v.phenomena if p.max_colour >= 2]
+        return []
+    return [p for p in v.phenomena if p.max_colour >= 2 and (key is None or p.pid in VIGILANCE_FOR[key])]
+
+
+def _spells(p) -> str:
+    spells = [s for s in p.spells if s.colour == p.max_colour]
+    return ", ".join(f"{hm(s.start)}-{hm(s.end, True)}" for s in spells)
+
+
+def warning_text(ctx, key: str | None = None) -> str:
+    v = ctx.vigilance
+    if v is None or not v.available:
+        return esc(v.note if v else "Non disponible.")
+    on = warnings_for(ctx, key)
     if not on:
-        return Finding("vigilance", f"Aucune vigilance jaune, orange ou rouge pour le département ({v.dep}) ce "
-                                    "jour-là : vigilance verte.")
-    items = []
-    for p in on:
-        spells = [s for s in p.spells if s.colour == p.max_colour]
-        hours = ", ".join(f"{hm(s.start)}–{hm(s.end, True)}" for s in spells)
-        items.append(f"<b>{vg.COLOURS[p.max_colour]}</b> « {p.name} » ({hours})")
-    return Finding("vigilance", f"En vigueur dans le département ({v.dep}) ce jour-là, heure de Paris : "
-                                + " ; ".join(items) + ".", v.max_colour >= 3)
+        return "Aucune (vigilance verte)" if key is None else "Aucune pour ces phénomènes"
+    return " ; ".join(f"<b>{vg.COLOURS[p.max_colour]}</b> « {p.name} » ({_spells(p)})" for p in on)
 
 
-def catnat(ctx) -> Finding:
+# -- the "Constatations" rows ---------------------------------------------------------------------------------------
+def _rows_vent(ctx) -> list:
+    g = gust(ctx)
+    if g is None:
+        return [("Rafale maximale", f"Aucune station mesurant les rafales à moins de {mf.RADIUS_KM} km")]
+    sd, h, gap = g
+    out = [("Rafale maximale, station la plus proche",
+            f"<b>{'au moins ' if gap else ''}{kmh(h.fxi)} km/h</b> à {hm(h.gust_at or h.t)} — {esc(_st(sd.station))}"
+            + (f" ({gap} h sans mesure)" if gap else ""))]
+    best = strongest_near(ctx)
+    if best is not None and best is not sd:
+        bg, bgap = mf.max_gust(ctx.day_hours(best)), ctx.gust_gap(best)
+        out.append((f"Rafale maximale à moins de {NEAR_KM_DEFAULT} km",
+                    f"<b>{'au moins ' if bgap else ''}{kmh(bg.fxi)} km/h</b> à {hm(bg.gust_at or bg.t)} — "
+                    f"{esc(_st(best.station))}"))
+    n = len(near_gusts(ctx))
+    if n:
+        t1, t2 = THRESHOLDS_KMH
+        out.append((f"Stations à moins de {NEAR_KM_DEFAULT} km au-dessus des seuils",
+                    f"{over(ctx, t1)} sur {n} à {t1} km/h ou plus ; {over(ctx, t2)} sur {n} à {t2} km/h ou plus"))
+    if ctx.kind == "tempete":
+        out.append((f"Seuil de {THRESHOLDS_KMH[0]} km/h à la station la plus proche",
+                    f"<b>{'atteint' if kmh(h.fxi) >= THRESHOLDS_KMH[0] else 'non atteint'}</b> (la définition de "
+                    "votre contrat s'applique)"))
+    return out
+
+
+def _rows_pluie(ctx) -> list:
+    out = []
+    r = rain_at_address(ctx)
+    if r:
+        w = r.wettest
+        out.append(("Pluie à l'adresse (radar et pluviomètres, 1 km)",
+                    f"<b>{num(r.total)} mm</b> dans la journée" + (" (au moins)" if r.missing else "")
+                    + (f" ; heure la plus pluvieuse : {num(w.mm)} mm, {hm(w.t - timedelta(hours=1))}-"
+                       f"{hm(w.t, True)}" if w.mm else "")))
+    elif ctx.rain is not None and ctx.rain.note:
+        out.append(("Pluie à l'adresse", esc(ctx.rain.note)))
+    g = gauge(ctx)
+    if g:
+        sd, total, missing, wet = g
+        out.append(("Pluviomètre horaire le plus proche",
+                    f"<b>{num(total)} mm</b>" + (" (au moins)" if missing else "")
+                    + (f", au plus {num(wet.rr1)} mm en une heure" if wet and wet.rr1 else "")
+                    + f" — {esc(_st(sd.station))}"))
+    (best, n) = wettest_daily(ctx)
+    if best:
+        s, v = best
+        out.append((f"Pluviomètre le plus arrosé à moins de {NEAR_KM_DEFAULT} km (24 h, de 7h à 7h)",
+                    f"<b>{num(v)} mm</b> — {esc(_st(s.station))} ({n} pluviomètres)"))
+    return out or [("Pluie", "Aucune mesure disponible près de l'adresse")]
+
+
+def _rows_orage(ctx) -> list:
+    out = []
+    for flags, label, what in ((("GRELE", "GRESIL"), "Grêle observée", "la grêle"),
+                               (("ORAG", "ECLAIR"), "Orage observé", "les orages")):
+        seen, watch = observed(ctx, flags)
+        if seen:
+            out.append((label, f"<b>Oui</b> — {esc(_list(seen))}"))
+        elif watch:
+            out.append((label, f"Non, aux {len(watch)} station(s) qui observent {what} (la plus proche : "
+                               f"{esc(_st(watch[0].station))})"))
+        else:
+            out.append((label, f"Aucune station à moins de {mf.RADIUS_KM} km n'observe {what}"))
+    return out
+
+
+def _rows_froid(ctx) -> list:
+    out = []
+    t = temps(ctx)
+    if t:
+        sd, low, lo, hi, below, _, _ = t
+        out.append(("Température min. / max., station la plus proche",
+                    f"<b>{num(lo)} °C</b> (heure finissant à {hm(low.t, True)}) / {num(hi)} °C — "
+                    f"{esc(_st(sd.station))}"))
+        out.append(("Heures descendues à 0 °C ou moins", f"<b>{below}</b> sur {ctx.day.hours}"))
+    (best, n) = coldest_daily(ctx)
+    if best and (not t or best[0].station.num != t[0].station.num):
+        out.append((f"Thermomètre le plus froid à moins de {NEAR_KM_DEFAULT} km",
+                    f"{num(best[1])} °C — {esc(_st(best[0].station))} ({n} thermomètres)"))
+    rd = road(ctx)
+    if rd:
+        out.append(("Chaussée, température la plus basse",
+                    f"{num(rd[1].road)} °C (heure finissant à {hm(rd[1].t, True)}) — {esc(_st(rd[0].station))}"))
+    seen = []
+    for flag, what in (("NEIG", "neige"), ("VERGLAS", "verglas"), ("GELEE", "gelée")):
+        s, _ = observed(ctx, (flag,))
+        if s:
+            seen.append(f"{what} : {esc(_list(s, 1))}")
+    _, watch = observed(ctx, ("NEIG", "VERGLAS", "GELEE"))
+    if watch:
+        out.append(("Neige, verglas, gelée observés", "<b>" + " ; ".join(seen) + "</b>" if seen
+                    else f"Non, aux {len(watch)} station(s) qui les observent"))
+    sn = snow(ctx)
+    if sn:
+        out.append(("Neige au sol", f"<b>{num(sn[1], 0)} cm</b> — {esc(_st(sn[0].station))}"))
+    return out or [("Température", "Aucune mesure disponible près de l'adresse")]
+
+
+def _rows_visibilite(ctx) -> list:
+    out = []
+    v = visibility(ctx)
+    if v:
+        sd, low, fog = v
+        out.append(("Visibilité la plus faible", f"<b>{vis_s(low.vv)}</b> (heure finissant à {hm(low.t, True)}) — "
+                                                 f"{esc(_st(sd.station))}"))
+        out.append(("Heures avec une visibilité sous 1 km", f"{fog} sur {ctx.day.hours}"))
+    seen, watch = observed(ctx, ("BROU",))
+    if seen:
+        out.append(("Brouillard observé", f"<b>Oui</b> — {esc(_list(seen))}"))
+    elif watch:
+        out.append(("Brouillard observé", f"Non, aux {len(watch)} station(s) qui l'observent"))
+    return out or [("Visibilité", f"Aucune station à moins de {mf.RADIUS_KM} km ne la mesure")]
+
+
+def _rows_vigilance(ctx) -> list:
+    dep = ctx.vigilance.dep if ctx.vigilance else ""
+    return [(f"Vigilance Météo-France ({dep})", warning_text(ctx))]
+
+
+def _rows_catnat(ctx) -> list:
     if ctx.catnat:
-        risks = sorted({a.risk for a in ctx.catnat})
-        return Finding("catnat", f"<b>{len(ctx.catnat)} arrêté(s)</b> reconnaissant l'état de catastrophe naturelle "
-                                 f"pour la commune autour de cette date : {esc(', '.join(risks))}.", True)
-    return Finding("catnat", esc(ctx.catnat_note) if ctx.catnat_note else
-                   "Aucun arrêté de catastrophe naturelle publié pour la commune autour de cette date (à ce jour).")
+        return [("Catastrophe naturelle (commune)", f"<b>{len(ctx.catnat)} arrêté(s)</b> : "
+                                                    + esc(", ".join(sorted({a.risk for a in ctx.catnat}))))]
+    return [("Catastrophe naturelle (commune)", esc(ctx.catnat_note or "Aucun arrêté autour de cette date"))]
 
 
-BUILD = {"vent": wind, "pluie": rain, "orage": storm, "froid": cold, "visibilite": visibility,
-         "vigilance": warnings, "catnat": catnat}
+ROWS = {"vent": _rows_vent, "pluie": _rows_pluie, "orage": _rows_orage, "froid": _rows_froid,
+        "visibilite": _rows_visibilite, "vigilance": _rows_vigilance, "catnat": _rows_catnat}
 
 
-def findings(ctx) -> list[Finding]:
-    """All phenomena, in the order the claim type puts them."""
-    return [BUILD[k](ctx) for k in KINDS[ctx.kind][1]]
+def rows(ctx) -> list[tuple[str, str]]:
+    """Every phenomenon, in the order the claim type puts them."""
+    return [r for k in KINDS[ctx.kind][1] for r in ROWS[k](ctx)]
 
+
+# -- the four tiles of page 1 ---------------------------------------------------------------------------------------
+def _t_gust(ctx):
+    g = gust(ctx)
+    if g is None:
+        return ("Rafale maximale", "Non mesurée", f"Aucune station à moins de {mf.RADIUS_KM} km")
+    sd, h, gap = g
+    return ("Rafale maximale", f"{kmh(h.fxi)} km/h" + (" au moins" if gap else ""),
+            f"{hm(h.gust_at or h.t)} · {_st(sd.station)}")
+
+
+def _t_over(ctx):
+    n = len(near_gusts(ctx))
+    return (f"Stations à {THRESHOLDS_KMH[0]} km/h", f"{over(ctx, THRESHOLDS_KMH[0])} sur {n}",
+            f"À moins de {NEAR_KM_DEFAULT} km de l'adresse" if n else "Aucune station proche ne mesure le vent")
+
+
+def _t_rain(ctx):
+    r = rain_at_address(ctx)
+    if r:
+        w = r.wettest
+        return ("Pluie à l'adresse", f"{num(r.total)} mm",
+                f"Dans la journée ; au plus {num(w.mm)} mm en une heure" if w.mm else "Dans la journée")
+    g = gauge(ctx)
+    if g:
+        return ("Pluie, pluviomètre proche", f"{num(g[1])} mm", _st(g[0].station))
+    return ("Pluie", "Non mesurée", "Aucun pluviomètre proche")
+
+
+def _t_rain_hour(ctx):
+    r = rain_at_address(ctx)
+    if r and r.wettest and r.wettest.mm:
+        w = r.wettest
+        return ("Heure la plus pluvieuse", f"{num(w.mm)} mm", f"{hm(w.t - timedelta(hours=1))}-{hm(w.t, True)} à "
+                                                               "l'adresse (maille de 1 km)")
+    g = gauge(ctx)
+    if g and g[3] and g[3].rr1:
+        return ("Heure la plus pluvieuse", f"{num(g[3].rr1)} mm", f"Fin à {hm(g[3].t, True)} · {_st(g[0].station)}")
+    return ("Heure la plus pluvieuse", "Non mesurée", "Aucun pluviomètre horaire proche")
+
+
+def _t_flag(label: str, flags: tuple[str, ...], what: str):
+    def tile(ctx):
+        seen, watch = observed(ctx, flags)
+        if seen:
+            return (label, "Oui", _st(seen[0].station))
+        if watch:
+            return (label, "Non signalé", f"Aux {len(watch)} station(s) qui observent {what}")
+        return (label, "Non observé", f"Aucune station proche n'observe {what}")
+    return tile
+
+
+def _t_storm(ctx):
+    for flags, what in ((("GRELE", "GRESIL"), "Grêle observée"), (("ORAG", "ECLAIR"), "Orage observé")):
+        seen, _ = observed(ctx, flags)
+        if seen:
+            return ("Orage, grêle", what, _st(seen[0].station))
+    _, watch = observed(ctx, ("ORAG", "GRELE"))
+    return ("Orage, grêle", "Non signalé", f"Aux {len(watch)} station(s) qui les observent" if watch
+            else "Aucune station proche ne les observe")
+
+
+def _t_warning(key: str | None, label: str = "Vigilance Météo-France"):
+    def tile(ctx):
+        v = ctx.vigilance
+        if v is None or not v.available:
+            return (label, "Non archivée", "Archive publique depuis le 28/11/2022")
+        on = warnings_for(ctx, key)
+        if not on:
+            return (label, "Verte", f"Département {v.dep}, ce jour-là")
+        p = on[0]
+        return (label, vg.COLOURS[p.max_colour].capitalize(), f"« {p.name} » · {_spells(p)}")
+    return tile
+
+
+def _t_catnat(ctx):
+    if ctx.catnat:
+        return ("Catastrophe naturelle", f"{len(ctx.catnat)} arrêté(s)", ", ".join(sorted({a.risk for a in ctx.catnat}))[:60])
+    return ("Catastrophe naturelle", "Aucun arrêté", "Pour la commune, autour de la date")
+
+
+def _t_low(ctx):
+    t = temps(ctx, OFFSETS_WEEK if ctx.kind == "gel" else (0,))
+    if t is None:
+        return ("Température la plus basse", "Non mesurée", "Aucun thermomètre proche")
+    sd, low, lo, *_ = t
+    d = low.t.astimezone(PARIS)
+    when = f"{d:%d/%m} " if ctx.kind == "gel" else ""
+    return ("Température la plus basse", f"{num(lo)} °C", f"{when}{hm(low.t, True)} · {_st(sd.station)}")
+
+
+OFFSETS_WEEK = tuple(range(-7, 1))     # the week before the date, and the date (frozen pipes)
+
+
+def _t_hours_below(limit: float, label: str):
+    def tile(ctx):
+        t = temps(ctx, OFFSETS_WEEK)
+        if t is None:
+            return (label, "—", "Aucun thermomètre proche")
+        hours = t[6]
+        n = sum(1 for h in hours if (v := h.tn if h.tn is not None else h.temp) is not None and v <= limit)
+        return (label, str(n), f"Sur {len(hours)} heures mesurées, en 8 jours")
+    return tile
+
+
+def _t_longest(ctx):
+    t = temps(ctx, OFFSETS_WEEK)
+    return ("Plus longue période à 0 °C ou moins", f"{longest_run(t[6]) if t else 0} h", "Heures consécutives")
+
+
+def _t_vis(ctx):
+    v = visibility(ctx)
+    if v is None:
+        return ("Visibilité la plus faible", "Non mesurée", f"Aucune station à moins de {mf.RADIUS_KM} km")
+    sd, low, fog = v
+    return ("Visibilité la plus faible", vis_s(low.vv), f"{hm(low.t, True)} · {_st(sd.station)}")
+
+
+def _t_air_road(ctx):
+    t, rd = temps(ctx), road(ctx)
+    if t is None:
+        return ("Température min.", "Non mesurée", "Aucun thermomètre proche")
+    if rd:
+        return ("Température min., air / chaussée", f"{num(t[2])} / {num(rd[1].road)} °C",
+                f"{_st(t[0].station)}")
+    return ("Température min. de l'air", f"{num(t[2])} °C", f"{hm(t[1].t, True)} · {_st(t[0].station)}")
+
+
+def _t_ice_fog(ctx):
+    found = []
+    for flag, what in (("VERGLAS", "Verglas"), ("BROU", "Brouillard"), ("NEIG", "Neige")):
+        s, _ = observed(ctx, (flag,))
+        if s:
+            found.append((what, s[0]))
+    if found:
+        return ("Verglas, brouillard, neige", " + ".join(w for w, _ in found[:2]), _st(found[0][1].station))
+    _, watch = observed(ctx, ("VERGLAS", "BROU", "NEIG"))
+    return ("Verglas, brouillard, neige", "Non signalés", f"Aux {len(watch)} station(s) qui les observent"
+            if watch else "Aucune station proche ne les observe")
+
+
+TILES = {
+    "tempete": (_t_gust, _t_over, _t_warning("vent", "Vigilance vent violent"), _t_rain),
+    "grele": (_t_flag("Grêle observée", ("GRELE", "GRESIL"), "la grêle"),
+              _t_flag("Orage observé", ("ORAG", "ECLAIR"), "les orages"), _t_gust, _t_rain_hour),
+    "eau": (_t_rain, _t_rain_hour, _t_warning("pluie", "Vigilance pluie, crues"), _t_catnat),
+    "gel": (_t_low, _t_hours_below(0, "Heures à 0 °C ou moins"), _t_hours_below(-5, "Heures à -5 °C ou moins"),
+            _t_longest),
+    "route": (_t_vis, _t_air_road, _t_rain, _t_ice_fog),
+    "autre": (_t_gust, _t_rain, _t_storm, _t_warning(None)),
+}
+
+
+def tiles(ctx) -> list[tuple[str, str, str]]:
+    return [f(ctx) for f in TILES[ctx.kind]]

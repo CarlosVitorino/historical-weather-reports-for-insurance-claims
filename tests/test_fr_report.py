@@ -180,29 +180,45 @@ def test_missing_gust_hours_make_the_maximum_a_minimum(ctx):
     assert ctx.gust_gap(p) == len(day) - 3
     pypdf = pytest.importorskip("pypdf")
     text = "".join(pg.extract_text() for pg in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
-    assert "la rafale réelle a pu être plus forte" in text.replace("\n", " ")
+    assert "h sans mesure" in text.replace("\n", " ")
     assert "au moins" in text
 
 
-def test_every_phenomenon_on_page_one_in_claim_type_order(ctx, tmp_path):
+def test_every_phenomenon_in_the_findings_in_claim_type_order(ctx):
     from io import BytesIO
     from wxreport.fr import perils
-    found = {f.key: f for f in perils.findings(ctx)}
-    assert [f.key for f in perils.findings(ctx)][0] == "vent"
-    assert "4,0 mm" not in found["pluie"].text and "<b>12,0 mm</b>" in found["pluie"].text    # 6 h x 2 mm
-    assert "27,0" not in found["pluie"].text and "31,5 mm" in found["pluie"].text           # wettest gauge
-    assert "Grêle observée" in found["orage"].text and "Brest-Guipavas" in found["orage"].text
-    assert "-1,5 °C" in found["froid"].text and found["froid"].notable
-    assert "<b>orange</b> « vent violent » (02h00–08h00)" in found["vigilance"].text
-    assert found["catnat"].notable
-    # The claim type only changes the order; the data is the same.
+    rows = perils.rows(ctx)
+    text = " | ".join(f"{k}: {v}" for k, v in rows)
+    assert rows[0][0] == "Rafale maximale, station la plus proche"
+    assert "<b>12,0 mm</b> dans la journée" in text                      # 6 h x 2 mm at the address
+    assert "<b>31,5 mm</b> — Brest-Guipavas" in text                     # wettest daily gauge
+    assert "Grêle observée: <b>Oui</b> — Brest-Guipavas" in text
+    assert "<b>orange</b> « vent violent » (02h00-08h00)" in text
+    assert [t[0] for t in perils.tiles(ctx)] == ["Rafale maximale", "Stations à 100 km/h",
+                                                 "Vigilance vent violent", "Pluie à l'adresse"]
+    # The claim type changes the tiles and the order; the data is the same.
     ctx.kind = "eau"
-    assert [f.key for f in perils.findings(ctx)][:3] == ["pluie", "vigilance", "catnat"]
+    assert perils.rows(ctx)[0][0].startswith("Pluie à l'adresse")
+    assert [t[1] for t in perils.tiles(ctx)][:2] == ["12,0 mm", "2,0 mm"]
     pypdf = pytest.importorskip("pypdf")
     text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
-    for s in ("Pluie, dégât des eaux", "Vigilance Météo-France pour le département", "Phénomènes observés",
-              "Pluie à l'adresse, heure par heure", "COMEPHORE"):
+    for s in ("Pluie, dégât des eaux", "Constatations", "Localisation", "Phénomènes observés",
+              "Pluie à l'adresse, heure par heure", "Annexe A", "AAAAMMJJHH"):
         assert s in text, s
+
+
+def test_short_reports_lead_with_their_chart(ctx):
+    from io import BytesIO
+    from wxreport.fr import perils
+    pypdf = pytest.importorskip("pypdf")
+    ctx.kind = "route"
+    assert [t[0] for t in perils.tiles(ctx)][0] == "Visibilité la plus faible"
+    text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    assert "Visibilité, km" in text and "Heure par heure" in text and "qui est responsable" in text
+    ctx.kind = "gel"
+    assert [t[0] for t in perils.tiles(ctx)][0] == "Température la plus basse"
+    text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    assert "Le froid avant la date" in text and "chauffage" in text
 
 
 def test_claim_types():
