@@ -120,6 +120,25 @@ def check(email_to: str | None) -> int:
                                 f"{cfg.price_cents}")
         except payments.PaymentError as e:
             problems.append(f"creem {mode}: {e}")
+        if not cfg.creem_product_id_fr:
+            notes.append("France (/fr): CREEM_PRODUCT_ID_FR not set, French orders cannot be paid")
+        else:
+            try:
+                fr = payments.get_product(cfg, cfg.creem_product_id_fr)
+                notes.append(f"creem {mode} France: product {fr.get('name')!r} {fr.get('price')} {fr.get('currency')} "
+                             f"({fr.get('billing_type')}, tax {fr.get('tax_mode')}, {fr.get('status')})")
+                if str(fr.get("currency", "")).upper() != "EUR":
+                    problems.append(f"the French creem product is in {fr.get('currency')}, not EUR")
+                if fr.get("price") != cfg.price_cents_fr:
+                    problems.append(f"the French creem product costs {fr.get('price')} but /fr shows "
+                                    f"PRICE_CENTS_FR={cfg.price_cents_fr}")
+                if fr.get("billing_type") not in (None, "onetime"):
+                    problems.append(f"the French creem product is {fr.get('billing_type')}, not a one-time payment")
+                if fr.get("tax_mode") not in (None, "inclusive"):
+                    problems.append("the French creem product adds tax on top: /fr shows 9,99 € TTC, so set its "
+                                    "tax to included in the price")
+            except payments.PaymentError as e:
+                problems.append(f"creem {mode} France: {e}")
     if not cfg.email_ready:
         problems.append("RESEND_API_KEY is not set: reports and alerts are not emailed")
     else:
