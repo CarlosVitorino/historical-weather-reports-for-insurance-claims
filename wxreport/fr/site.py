@@ -5,8 +5,10 @@ Wording rules: never call the report a "certificat" or "officiel", never imply M
 say what it contains and where each value comes from. Search terms like "certificat d'intempérie" appear where we
 explain what that document is and how ours differs.
 """
+import json
 from datetime import date, timedelta
 from html import escape
+from pathlib import Path
 
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..brand import mark_svg
@@ -14,6 +16,25 @@ from ..site import CHEVRON, LOGO, PIN_ICON
 from . import MIN_DATE, PREFIX, THRESHOLDS_KMH, price_label
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
+SAMPLE_MAP = Path(__file__).resolve().parent.parent / "static" / "fr" / "site-map.json"
+
+
+def _sample_card() -> str | None:
+    """The landing card: page 1 of the real sample report as a live map plus its key facts (like the US home)."""
+    if not SAMPLE_MAP.exists():
+        return None
+    d = json.loads(SAMPLE_MAP.read_text())
+    facts = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b>{escape(n)}</dd></div>" for k, v, n in d["facts"])
+    return f"""<div class="rp">
+<div class="rp-head">{mark_svg(24)}<div><div class="k">Exemple de relevé · page 1</div>
+<b>{escape(d["address"])}</b><span>Date du sinistre : {escape(d["date"])} (tempête Ciarán)</span></div></div>
+<div id="hero-map" data-src="/static/fr/site-map.json" role="img" aria-label="Carte des stations Météo-France autour de l'adresse"></div>
+<ul class="mc-legend"><li><i class="lg lg-site"></i>Adresse</li><li><i class="lg lg-strong"></i>Rafale de 100 km/h ou plus</li>
+<li><i class="lg lg-weak"></i>Rafale inférieure</li><li>Rafale max en km/h · cercles tous les {d["ring_step"]:g} km</li></ul>
+<dl class="facts">{facts}</dl>
+<div class="rp-foot"><span>Vraies mesures, vrai relevé</span><a href="{d["pdf"]}" target="_blank" rel="noopener">Ouvrir
+l'exemple complet →</a></div>
+</div>"""
 
 
 def nav(price: str) -> str:
@@ -82,14 +103,7 @@ def landing(price: str, has_sample: bool) -> str:
     t1, t2 = THRESHOLDS_KMH
     sample_btn = (f'<a class="btn btn-ghost-dark" href="{SAMPLE_PDF}" target="_blank" rel="noopener">Voir un exemple</a>'
                   if has_sample else f'<a class="btn btn-ghost-dark" href="#contenu">Ce que contient le relevé</a>')
-    hero = f"""<section class="hero"><div class="wrap hero-main">
-<div><p class="eyebrow">Relevé météo · toute adresse en France</p>
-<h1>Quelle était la force du vent chez vous ?</h1>
-<p class="lede">Les rafales mesurées par les stations Météo-France les plus proches de votre adresse, le jour du
-sinistre, avec la distance et la direction de chaque station. Pour votre déclaration de sinistre tempête.</p>
-<div class="cta-row"><a class="btn btn-amber" href="{PREFIX}/commande">Obtenir mon relevé — {price}</a>{sample_btn}</div>
-<ul class="assure"><li>France métropolitaine et Corse</li><li>PDF en une minute environ</li><li>Sans abonnement</li></ul></div>
-<div class="rp rp-auto"><div class="rp-head">{mark_svg(24)}<div><div class="k">Ce que dit la première page</div>
+    card = _sample_card() or f"""<div class="rp rp-auto"><div class="rp-head">{mark_svg(24)}<div><div class="k">Ce que dit la première page</div>
 <b>Votre adresse, la date du sinistre</b><span>Heure de Paris, de 0 h à 24 h</span></div></div>
 <dl class="facts">
 <div><dt>Station la plus proche qui mesure le vent</dt><dd><b>Nom, distance, direction</b>ex. 7,1 km au sud-ouest</dd></div>
@@ -97,7 +111,15 @@ sinistre, avec la distance et la direction de chaque station. Pour votre déclar
 <div><dt>Seuil de {t1} km/h</dt><dd><b>Atteint ou non</b>à la station la plus proche, et à combien de stations à moins de 30 km</dd></div>
 <div><dt>Catastrophe naturelle</dt><dd><b>Arrêtés pour la commune</b>autour de la date</dd></div></dl>
 <div class="rp-foot"><span>Données publiques Météo-France</span><a href="{PREFIX}/methodologie">Comment c'est fait →</a></div>
-</div></div>
+</div>"""
+    hero = f"""<section class="hero"><div class="wrap hero-main">
+<div><p class="eyebrow">Relevé météo · toute adresse en France</p>
+<h1>Quelle était la force du vent chez vous ?</h1>
+<p class="lede">Les rafales mesurées par les stations Météo-France les plus proches de votre adresse, le jour du
+sinistre, avec la distance et la direction de chaque station. Pour votre déclaration de sinistre tempête.</p>
+<div class="cta-row"><a class="btn btn-amber" href="{PREFIX}/commande">Obtenir mon relevé — {price}</a>{sample_btn}</div>
+<ul class="assure"><li>France métropolitaine et Corse</li><li>PDF en une minute environ</li><li>Sans abonnement</li></ul></div>
+{card}</div>
 <div class="hero-strip"><div class="wrap"><span>Construit à partir des données publiques de</span><b>Météo-France</b>
 <b>Base Adresse Nationale</b><b>Géorisques</b></div></div></section>"""
 

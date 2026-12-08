@@ -17,7 +17,7 @@ ID_PREFIX_FR = "WEF"                # report IDs: WEF-<date>-<12 hex>
 # Hourly station data on meteo.data.gouv.fr is complete for this period; earlier dates are not sold yet.
 MIN_DATE = date(2000, 1, 1)
 # Bump whenever the French report's content or layout changes (part of the report ID).
-RENDER_VERSION = "fr-2"
+RENDER_VERSION = "fr-3"
 
 # Contract thresholds most French home policies use for "tempête" (wind), in km/h. Policies differ: the report shows
 # the measured values against both and says that the policy's own definition decides.

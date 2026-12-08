@@ -101,7 +101,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     def fr_home(request: Request):
         log_view(request)
         return page(f"Relevé de vent à votre adresse pour l'assurance tempête — {price} — Weather Evidence",
-                    fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True,
+                    fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
                     alternates=home_alternates(base),
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",
                              "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents_fr)],

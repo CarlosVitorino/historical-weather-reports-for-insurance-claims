@@ -39,6 +39,7 @@ class Extent:
     basemap: object = None               # PIL image, or None
     note: str | None = None
     tiles: list = field(default_factory=list)
+    missing: int = 0                     # tiles that could not be fetched
 
     def to_pt(self, lat: float, lon: float, w: float = MAP_W_PT, h: float = MAP_H_PT) -> tuple[float, float]:
         x, y = _world(lat, lon, self.zoom)
@@ -63,7 +64,8 @@ def plan(lat: float, lon: float, nearest_station_mi: float | None) -> Extent:
                   cy + half_h_m / mpp)
 
 
-def collect(snap: Snapshot, ext: Extent) -> Extent:
+def collect(snap: Snapshot, ext: Extent, tile_url: str = TILE_URL, prefix: str = "basemap",
+            w_pt: float = MAP_W_PT, h_pt: float = MAP_H_PT) -> Extent:
     """Fetch the basemap tiles into the snapshot and compose a muted image. Never raises."""
     from PIL import Image, ImageOps
     tx0, ty0, tx1, ty1 = int(ext.x0 // 256), int(ext.y0 // 256), int(ext.x1 // 256), int(ext.y1 // 256)
@@ -72,14 +74,15 @@ def collect(snap: Snapshot, ext: Extent) -> Extent:
     missing = 0
     for ty in range(ty0, ty1 + 1):
         for tx in range(tx0, tx1 + 1):
-            name = f"basemap_z{ext.zoom}_{tx}_{ty}"
+            name = f"{prefix}_z{ext.zoom}_{tx}_{ty}"
             ext.tiles.append(name)
             try:
-                body = snap.fetch(name, TILE_URL.format(z=ext.zoom, x=tx, y=ty), timeout=30)
+                body = snap.fetch(name, tile_url.format(z=ext.zoom, x=tx, y=ty), timeout=30)
                 tile = Image.open(io.BytesIO(body)).convert("RGB")
                 mosaic.paste(tile, ((tx - tx0) * 256, (ty - ty0) * 256))
             except (SourceUnavailable, OSError, ValueError):
                 missing += 1
+    ext.missing = missing
     if missing == len(ext.tiles):
         ext.note = "Basemap unavailable when this report was made; records are shown without it."
         return ext
@@ -87,7 +90,7 @@ def collect(snap: Snapshot, ext: Extent) -> Extent:
         ext.note = f"{missing} basemap tile(s) were unavailable and appear blank."
     crop = mosaic.crop((round(ext.x0 - tx0 * 256), round(ext.y0 - ty0 * 256),
                         round(ext.x1 - tx0 * 256), round(ext.y1 - ty0 * 256)))
-    target = (TARGET_PX, round(TARGET_PX * MAP_H_PT / MAP_W_PT))
+    target = (TARGET_PX, round(TARGET_PX * h_pt / w_pt))
     crop = crop.resize(target, Image.LANCZOS)
     gray = ImageOps.grayscale(crop).convert("RGB")
     ext.basemap = Image.blend(gray, Image.new("RGB", target, (255, 255, 255)), 0.45)   # muted, so records stand out

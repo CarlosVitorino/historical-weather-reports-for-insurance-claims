@@ -11,13 +11,14 @@ from datetime import date, datetime
 from math import cos, radians, sin
 from zoneinfo import ZoneInfo
 
-from reportlab.graphics.shapes import Circle, Drawing, Line, String
 from reportlab.lib import colors
+from reportlab.lib.utils import ImageReader
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import CondPageBreak, KeepTogether, PageBreak, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, PageBreak, Spacer, Table, TableStyle
 
 from .. import DOMAIN
 from ..pdf import ACCENT, INK, MUTED, RULE, SHADE, Lockup, P, esc, render, table
+from . import areamap as fr_areamap
 from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, TZ, catnat as catnat_src, meteofrance as mf
 from .geocode import ATTRIBUTION as BAN_ATTRIBUTION
 
@@ -89,35 +90,125 @@ def _box(paragraphs: list) -> Table:
     return t
 
 
-def station_plot(ctx, size: float = 2.9 * 72) -> Drawing:
-    """The address at the centre, rings every 10 km, each station at its distance and direction."""
-    d = Drawing(W, size)
-    cx, cy, r = W / 2, size / 2, size / 2 - 12
-    reach = 40.0
-    for ring in (10, 20, 30, 40):
-        rr = r * ring / reach
-        d.add(Circle(cx, cy, rr, strokeColor=RULE, fillColor=None, strokeWidth=0.6))
-        d.add(String(cx + 2, cy + rr - 8, f"{ring} km", fontName="Helvetica", fontSize=6, fillColor=MUTED))
-    d.add(Line(cx, cy - r, cx, cy + r, strokeColor=RULE, strokeWidth=0.4))
-    d.add(Line(cx - r, cy, cx + r, cy, strokeColor=RULE, strokeWidth=0.4))
-    d.add(String(cx - 2.5, cy + r + 3, "N", fontName="Helvetica-Bold", fontSize=7, fillColor=MUTED))
-    labelled = 0
-    for sd in ctx.stations:
-        s = sd.station
-        if s.distance_km > reach:
-            continue
-        x = cx + r * s.distance_km / reach * sin(radians(s.bearing))
-        y = cy + r * s.distance_km / reach * cos(radians(s.bearing))
-        g = mf.max_gust(ctx.day_hours(sd))
-        strong = g is not None and kmh(g.fxi) >= THRESHOLDS_KMH[0]
-        fill = colors.HexColor("#a33a2b") if strong else (ACCENT if g else colors.HexColor("#9aa6b4"))
-        d.add(Circle(x, y, 3.2, fillColor=fill, strokeColor=colors.white, strokeWidth=0.6))
-        if g and labelled < 8:
-            labelled += 1
-            d.add(String(x + 5, y - 2.5, f"{s.name.title()[:22]} {kmh(g.fxi)}", fontName="Helvetica",
-                         fontSize=6.3, fillColor=INK))
-    d.add(Circle(cx, cy, 4.2, fillColor=colors.HexColor("#f2a93b"), strokeColor=INK, strokeWidth=0.8))
-    return d
+STRONG = colors.HexColor("#a33a2b")
+AMBER = colors.HexColor("#f2a93b")
+GREYDOT = colors.HexColor("#9aa6b4")
+
+
+class StationMap(Flowable):
+    """Page 1: the address and the stations around it on IGN's Plan IGN v2, with 10 km rings (cf. summary.AreaMap)."""
+
+    def __init__(self, ctx):
+        super().__init__()
+        self.ctx, self.ext = ctx, ctx.area
+
+    def wrap(self, aw, ah):
+        return fr_areamap.MAP_W_PT, fr_areamap.MAP_H_PT
+
+    def draw(self):
+        c, e, ctx = self.canv, self.ext, self.ctx
+        w, h = fr_areamap.MAP_W_PT, fr_areamap.MAP_H_PT
+        pt = lambda la, lo: e.to_pt(la, lo, w, h)        # noqa: E731
+        c.saveState()
+        clip = c.beginPath()
+        clip.rect(0, 0, w, h)
+        c.clipPath(clip, stroke=0, fill=0)
+        if e.basemap is not None:
+            c.drawImage(ImageReader(e.basemap), 0, 0, w, h)
+        else:
+            c.setFillColor(colors.HexColor("#f3f5f7"))
+            c.rect(0, 0, w, h, stroke=0, fill=1)
+
+        # distance rings, every 10 km
+        sx, sy = pt(e.lat, e.lon)
+        ppk = fr_areamap.pt_per_km(e)
+        r = e.ring_step
+        c.setStrokeColor(colors.HexColor("#4b5868"), alpha=0.55)
+        c.setLineWidth(0.6)
+        c.setFont("Helvetica", 6.5)
+        while r <= e.radius_mi + 1e-6:
+            c.circle(sx, sy, r * ppk, stroke=1, fill=0)
+            lx, ly = sx + r * ppk * cos(radians(60)), sy + r * ppk * sin(radians(60))
+            if 4 < lx < w - 24 and 4 < ly < h - 10:
+                c.setFillColor(colors.white, alpha=0.85)
+                c.rect(lx - 1, ly - 2, c.stringWidth(f"{r:g} km", "Helvetica", 6.5) + 2, 8.5, stroke=0, fill=1)
+                c.setFillColor(MUTED, alpha=1)
+                c.drawString(lx, ly, f"{r:g} km")
+            r += e.ring_step
+        c.setStrokeAlpha(1)
+
+        # stations: red at 100 km/h or more, blue below, grey without a gust; labels nearest first, never overlapping
+        taken = [(sx - 10, sy - 10, sx + 70, sy + 16)]           # the address and its label
+        c.setLineWidth(0.8)
+        for sd in ctx.stations:
+            s = sd.station
+            x, y = pt(s.lat, s.lon)
+            if not (2 <= x <= w - 2 and 2 <= y <= h - 2):
+                continue
+            g = mf.max_gust(ctx.day_hours(sd))
+            strong = g is not None and kmh(g.fxi) >= THRESHOLDS_KMH[0]
+            c.setFillColor(STRONG if strong else (ACCENT if g else GREYDOT))
+            c.setStrokeColor(colors.white)
+            c.circle(x, y, 3.6 if g else 2.6, stroke=1, fill=1)
+            if not g:
+                continue
+            label = f"{s.name.title()[:20]} {kmh(g.fxi)}" + (" *" if ctx.gust_gap(sd) else "")
+            tw = c.stringWidth(label, "Helvetica-Bold", 6.6)
+            box = (x + 5, y - 4.5, x + 10 + tw, y + 5)
+            if box[2] > w - 2:
+                box = (x - 10 - tw, y - 4.5, x - 5, y + 5)
+            if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
+                continue
+            taken.append(box)
+            c.setFillColor(colors.white, alpha=0.9)
+            c.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 2, stroke=0, fill=1)
+            c.setFillColor(INK, alpha=1)
+            c.setFont("Helvetica-Bold", 6.6)
+            c.drawString(box[0] + 2.5, box[1] + 2.6, label)
+
+        # the address
+        c.setFillColor(AMBER, alpha=0.3)
+        c.circle(sx, sy, 9, stroke=0, fill=1)
+        c.setFillColor(AMBER, alpha=1)
+        c.setStrokeColor(colors.HexColor("#0b1a2e"))
+        c.setLineWidth(1.8)
+        c.circle(sx, sy, 4.6, stroke=1, fill=1)
+        c.setFont("Helvetica-Bold", 7.5)
+        tw = c.stringWidth("Adresse", "Helvetica-Bold", 7.5)
+        c.setFillColor(colors.white, alpha=0.95)
+        c.roundRect(sx + 9, sy + 3, tw + 7, 11, 2.5, stroke=0, fill=1)
+        c.setFillColor(INK, alpha=1)
+        c.drawString(sx + 12.5, sy + 6, "Adresse")
+
+        # north arrow, scale bar, attribution
+        c.setFillColor(colors.white, alpha=0.9)
+        c.roundRect(w - 24, h - 32, 18, 26, 3, stroke=0, fill=1)
+        c.setFillColor(INK, alpha=1)
+        arrow = c.beginPath()
+        arrow.moveTo(w - 15, h - 10); arrow.lineTo(w - 11, h - 20); arrow.lineTo(w - 15, h - 17)  # noqa: E702
+        arrow.lineTo(w - 19, h - 20)
+        arrow.close()
+        c.drawPath(arrow, stroke=0, fill=1)
+        c.setFont("Helvetica-Bold", 6.5)
+        c.drawCentredString(w - 15, h - 29, "N")
+        bar = e.ring_step * ppk
+        c.setFillColor(colors.white, alpha=0.9)
+        c.roundRect(6, 6, bar + 34, 16, 3, stroke=0, fill=1)
+        c.setFillColor(INK, alpha=1)
+        c.rect(11, 11, bar, 2.4, stroke=0, fill=1)
+        c.setFont("Helvetica", 6.5)
+        c.drawString(14 + bar, 10, f"{e.ring_step:g} km")
+        note = fr_areamap.ATTRIBUTION if e.basemap is not None else "Fond de carte indisponible"
+        c.setFont("Helvetica", 5.8)
+        tw = c.stringWidth(note, "Helvetica", 5.8)
+        c.setFillColor(colors.white, alpha=0.85)
+        c.rect(w - tw - 8, 0, tw + 8, 9, stroke=0, fill=1)
+        c.setFillColor(MUTED, alpha=1)
+        c.drawString(w - tw - 4, 2.6, note)
+        c.restoreState()
+        c.setStrokeColor(RULE)
+        c.setLineWidth(0.6)
+        c.rect(0, 0, w, h, stroke=1, fill=0)
 
 
 def _gust_rows(ctx) -> list[list]:
@@ -177,11 +268,15 @@ def render_report(ctx) -> bytes:
     f.append(P("En bref", "h1"))
     f.extend(_short_answer(ctx))
     f.append(Spacer(1, 6))
-    f.append(P(f"Les stations Météo-France autour de l'adresse (rayon {mf.RADIUS_KM} km)", "h2"))
-    f.append(station_plot(ctx))
+    f.append(P("Les stations Météo-France autour de l'adresse", "h2"))
+    if ctx.area is not None:
+        f.append(StationMap(ctx))
+        f.append(Spacer(1, 3))
     f.append(P("Point orange : l'adresse. Rouge : rafale de 100 km/h ou plus mesurée ce jour-là. Bleu : rafale "
                "mesurée, inférieure à 100 km/h. Gris : la station ne mesure pas les rafales ou n'a rien transmis. "
-               "Le nombre après le nom est la rafale maximale du jour, en km/h.", "small"))
+               "Le nombre après le nom est la rafale maximale du jour, en km/h ; * : des heures manquent, la rafale "
+               f"réelle a pu être plus forte. Cercles tous les {int(ctx.area.ring_step) if ctx.area else 10} km."
+               + (f" {esc(ctx.area.note)}" if ctx.area is not None and ctx.area.note else ""), "small"))
     for n in ctx.station_notes:
         f.append(P(esc(n), "small"))
 
@@ -319,7 +414,16 @@ def _sources(ctx) -> list:
              "SHA-256. Le même jeu de données produit toujours le même fichier et la même référence.", "body"),
            Spacer(1, 4)]
     rows = [["Source", "Récupérée le (UTC)", "Statut / empreinte"]]
+    tiles = sorted(n for n in ctx.snap.sources if n.startswith(fr_areamap.PREFIX + "_"))
+    if tiles:
+        ok = sum(1 for n in tiles if ctx.snap.sources[n]["status"] == "ok")
+        last = max(ctx.snap.sources[n]["retrieved_at"] for n in tiles)
+        rows.append([P(f"IGN, Plan IGN v2 : {len(tiles)} tuile(s) du fond de carte<br/><font size=5.8 "
+                       f"color='#5b6675'>data.geopf.fr/wmts (empreintes dans le manifeste du relevé)</font>", "tiny"),
+                     last.replace("T", " ").replace("+00:00", ""), f"{ok} récupérée(s)"])
     for name in sorted(ctx.snap.sources):
+        if name in tiles:
+            continue
         s = ctx.snap.sources[name]
         label = name
         if name.startswith(mf.PREFIX):
@@ -337,7 +441,8 @@ def _sources(ctx) -> list:
                      s["retrieved_at"].replace("T", " ").replace("+00:00", ""), what])
     out.append(table(rows, [W * 0.58, W * 0.17, W * 0.25], small=True))
     out.append(Spacer(1, 6))
-    out.append(P(f"Données : {mf.LICENCE}. Adresses : {BAN_ATTRIBUTION}. Catastrophes naturelles : "
+    out.append(P(f"Données : {mf.LICENCE}. Adresses : {BAN_ATTRIBUTION}. Fond de carte : IGN, "
+                 f"Plan IGN v2, Licence Ouverte. Catastrophes naturelles : "
                  f"{catnat_src.ATTRIBUTION}. Les données Météo-France sont reproduites sans modification, sauf la "
                  "conversion des vitesses en km/h et des heures UTC en heure de Paris.", "small"))
     out.append(P("Codes qualité Météo-France : " + " ; ".join(f"{k} = {v}" for k, v in mf.QUALITY.items()) + ".",

@@ -280,6 +280,8 @@ section.alt{background:#fff;border-top:1px solid var(--rule);border-bottom:1px s
 .lg{display:inline-block;flex:none}
 .lg-site{width:11px;height:11px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 2px var(--navy-900) inset}
 .lg-station{width:10px;height:10px;border-radius:2px;background:var(--navy-800)}
+.lg-strong{width:10px;height:10px;border-radius:50%;background:#a33a2b}
+.lg-weak{width:10px;height:10px;border-radius:50%;background:#1f4e79}
 .lg-path{width:18px;height:4px;border-radius:2px;background:#d9442e}
 .lg-warn{width:16px;height:11px;border:1.4px dashed #d68f1f;background:rgba(242,169,59,.15)}
 .lg-hail{width:11px;height:11px;border-radius:50%;background:rgba(61,127,194,.25);border:1px solid var(--sky)}

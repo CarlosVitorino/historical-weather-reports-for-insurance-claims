@@ -11,6 +11,7 @@ from pathlib import Path
 from ..snapshot import DEFAULT_ROOT, Snapshot, report_id
 from ..timewin import LocalDay, local_day
 from . import ID_PREFIX_FR, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, meteofrance
+from . import areamap as fr_areamap
 from . import catnat as catnat_src
 from .departements import near
 from .geocode import Location, locate
@@ -30,6 +31,7 @@ class ReportContext:
     station_notes: list[str] = field(default_factory=list)
     catnat: list[catnat_src.Arrete] = field(default_factory=list)
     catnat_note: str | None = None
+    area: object = None              # areamap.Extent: the page-1 map (IGN basemap), or None
 
     @property
     def gust_stations(self) -> list[meteofrance.StationDay]:
@@ -80,6 +82,8 @@ def gather(address: str, day_str: str, lat: float | None = None, lon: float | No
     ctx.stations, ctx.station_notes = meteofrance.collect(snap, loc.lat, loc.lon, near(loc.lat, loc.lon, loc.dep),
                                                           start, end)
     ctx.catnat, ctx.catnat_note = catnat_src.collect(snap, loc.citycode, day)
+    p = ctx.primary
+    ctx.area = fr_areamap.collect(snap, fr_areamap.plan(loc.lat, loc.lon, p.station.distance_km if p else None))
     snap.freeze()
     ctx.report_id = report_id(day.isoformat(), snap, RENDER_VERSION, prefix=ID_PREFIX_FR)
     return ctx

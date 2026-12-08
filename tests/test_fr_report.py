@@ -65,6 +65,18 @@ def make_snapshot(root, request):
     return snap
 
 
+@pytest.fixture(autouse=True)
+def no_map_tiles(monkeypatch):
+    """No network in tests: the IGN basemap is a plain synthetic image, so the map is still drawn."""
+    from PIL import Image
+    from wxreport.fr import areamap as fr_areamap
+
+    def collect(snap, ext):
+        ext.basemap = Image.new("RGB", (220, 122), (236, 240, 232))
+        return ext
+    monkeypatch.setattr(fr_areamap, "collect", collect)
+
+
 @pytest.fixture
 def ctx(tmp_path):
     request = {"address": ADDRESS, "date": DAY, "lat": None, "lon": None, "report_type": "fr-tempete",

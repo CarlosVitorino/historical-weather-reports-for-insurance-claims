@@ -7,7 +7,7 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
-from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot
+from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot, no_map_tiles  # noqa: F401 (autouse)
 from wxreport import config, web
 from wxreport.fr import geocode, report as fr_report, wind
 
@@ -39,6 +39,8 @@ def test_home_is_french_with_hreflang(env):
     assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
     assert 'hreflang="en-US" href="https://reports.test/"' in r.text
     assert '"priceCurrency": "EUR"' in r.text or '"priceCurrency":"EUR"' in r.text
+    assert 'id="hero-map" data-src="/static/fr/site-map.json"' in r.text and "Brest-Guipavas" in r.text
+    assert client.get("/static/fr/site-map.json").json()["unit"] == "km"
     us = client.get("/")
     assert 'hreflang="fr-FR"' in us.text and 'href="/fr"' in us.text
 
