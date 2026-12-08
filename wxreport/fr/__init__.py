@@ -29,7 +29,7 @@ NEAR_KM_DEFAULT = 30     # "stations near the address" in the short answer
 # (slug, label on the order form, the phenomena in the order page 1 shows them)
 KINDS = {
     "tempete": ("Tempête, coup de vent", ("vent", "orage", "pluie", "vigilance", "froid", "visibilite", "catnat")),
-    "grele": ("Grêle, orage, foudre", ("orage", "vent", "pluie", "vigilance", "froid", "visibilite", "catnat")),
+    "grele": ("Grêle, orage", ("orage", "vent", "pluie", "vigilance", "froid", "visibilite", "catnat")),
     "eau": ("Pluie, dégât des eaux, inondation", ("pluie", "vigilance", "catnat", "orage", "vent", "froid",
                                                   "visibilite")),
     "gel": ("Gel, neige, canalisations gelées", ("froid", "vigilance", "pluie", "vent", "orage", "visibilite",

@@ -1,4 +1,5 @@
-"""Build the public French sample report: Storm Ciarán in Brest, 2 November 2023, from real Météo-France data.
+"""Build the public French sample report: Storm Ciarán in Brest, 2 November 2023, from real Météo-France data
+(claim type "autre": every phenomenon, wind first).
 
     .venv/bin/python scripts/fr_sample.py [--refresh]
       → wxreport/static/fr/exemple-releve.pdf      linked from /fr ("Voir un exemple") and listed in the sitemap
@@ -13,9 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from wxreport.fr import THRESHOLDS_KMH, meteofrance as mf  # noqa: E402
+from wxreport.fr import THRESHOLDS_KMH, meteofrance as mf, perils, vigilance as vg  # noqa: E402
 from wxreport.fr.report import build_pdf, gather  # noqa: E402
-from wxreport.fr.sections import day_fr, hm, kmh  # noqa: E402
+from wxreport.fr.fmt import day_fr, hm, kmh, num  # noqa: E402
 
 ADDRESS, DAY = "10 Rue de Siam, 29200 Brest", "2023-11-02"
 OUT = ROOT / "wxreport/static/fr/exemple-releve.pdf"
@@ -35,21 +36,31 @@ def site_map(ctx) -> dict:
                          "strong": kmh(g.fxi) >= THRESHOLDS_KMH[0]})
     p = ctx.primary
     g = mf.max_gust(ctx.day_hours(p))
-    near = [s for s in ctx.gust_stations if s.station.distance_km <= 30]
-    over = sum(1 for s in near if kmh(mf.max_gust(ctx.day_hours(s)).fxi) >= THRESHOLDS_KMH[0])
+    facts = [["Vent", f"{kmh(g.fxi)} km/h", f"rafale max à {p.station.name.title()}, {p.station.where}, à "
+                                            f"{hm(g.gust_at or g.t)}"]]
+    r = ctx.rain
+    if r and r.available and r.total is not None:
+        w = r.wettest
+        facts.append(["Pluie à l'adresse", f"{num(r.total)} mm", f"dans la journée, dont {num(w.mm)} mm en une heure"])
+    orag, _ = perils._observed(ctx, ("ORAG", "ECLAIR"))
+    hail, watch = perils._observed(ctx, ("GRELE", "GRESIL"))
+    if orag or hail:
+        s0 = (hail or orag)[0].station
+        facts.append(["Orage, grêle", "Grêle observée" if hail else "Orage observé", f"{s0.name.title()}, {s0.where}"])
+    v = ctx.vigilance
+    if v and v.available and v.max_colour >= 2:
+        top = v.phenomena[0]
+        others = [ph.name for ph in v.phenomena[1:] if ph.max_colour >= 3]
+        facts.append(["Vigilance Météo-France", f"{vg.COLOURS[top.max_colour].capitalize()} « {top.name} »",
+                      ("aussi orange : " + ", ".join(others)) if others else "dans le département ce jour-là"])
     return {"unit": "km", "site": [round(ctx.loc.lat, 5), round(ctx.loc.lon, 5)], "radius": e.radius_mi,
             "ring_step": e.ring_step, "site_label": "Adresse", "stations": stations,
             "address": ctx.loc.matched_address, "date": day_fr(ctx.day.day), "pdf": "/static/fr/exemple-releve.pdf",
-            "facts": [["Station la plus proche", p.station.name.title(), f"{p.station.where} de l'adresse"],
-                      ["Rafale maximale", f"{kmh(g.fxi)} km/h", f"à {hm(g.gust_at or g.t)}, heure de Paris"],
-                      [f"Seuil de {THRESHOLDS_KMH[0]} km/h", "Atteint" if kmh(g.fxi) >= THRESHOLDS_KMH[0]
-                       else "Non atteint", f"{over} station(s) sur {len(near)} à moins de 30 km"],
-                      ["Catastrophe naturelle", f"{len(ctx.catnat)} arrêté(s)" if ctx.catnat else "Aucun arrêté",
-                       "le vent relève de la garantie tempête"]]}
+            "facts": facts[:4]}
 
 
 def main():
-    ctx = gather(ADDRESS, DAY, refresh="--refresh" in sys.argv)
+    ctx = gather(ADDRESS, DAY, refresh="--refresh" in sys.argv, report_type="fr-autre")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_bytes(build_pdf(ctx))
     MAP.write_text(json.dumps(site_map(ctx), ensure_ascii=False, separators=(",", ":")))

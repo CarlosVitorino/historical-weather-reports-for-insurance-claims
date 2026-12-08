@@ -4,6 +4,8 @@ Three panels share the time axis. Gusts and temperature come from the nearest st
 COMEPHORE's 1 km cell at the address, or the nearest rain gauge when COMEPHORE is not published yet. Each panel
 names its source. Missing hours stay gaps: nothing is drawn where nothing was measured.
 """
+from math import ceil
+
 from reportlab.lib import colors
 from reportlab.platypus import Flowable
 
@@ -28,6 +30,12 @@ def _nice(v: float, steps=(1, 2, 2.5, 5, 10)) -> float:
         if v <= s * m:
             return s * m
     return 10 * m
+
+
+def _axis(top: float, ticks: int) -> tuple[float, float]:
+    """(axis maximum, tick step): a round step, and the smallest multiple of it at or above top."""
+    step = _nice(top / ticks)
+    return step * ceil(top / step - 1e-9), step
 
 
 class DayChart(Flowable):
@@ -108,9 +116,7 @@ class DayChart(Flowable):
         # wind (top)
         y = AXIS_H + 2 * (PANEL_H + GAP)
         vals = [v for _, g, f in self.gust for v in (g, f) if v is not None]
-        hi = _nice(max(vals + [THRESHOLDS_KMH[0] if max(vals, default=0) > 70 else 20]) * 1.05)
-        step = _nice(hi / 4)
-        hi = step * round(hi / step + 0.49)
+        hi, step = _axis(max(vals + [THRESHOLDS_KMH[0] if max(vals, default=0) > 70 else 20]) * 1.05, 4)
         src = [f"{self.gust_src.name.title()[:22]}", f"{self.gust_src.where}"] if self.gust_src else ["non mesurées"]
         self._panel(y, "Rafales, km/h", src, 0, hi, "", step)
         if hi >= THRESHOLDS_KMH[0]:
@@ -129,9 +135,7 @@ class DayChart(Flowable):
         # rain (middle)
         y = AXIS_H + PANEL_H + GAP
         top = max((v for _, v in self.rain if v is not None), default=0)
-        hi = max(2.0, _nice(top * 1.1))
-        step = _nice(hi / 3)
-        hi = step * round(hi / step + 0.49)
+        hi, step = _axis(max(2.0, top * 1.1), 3)
         self._panel(y, "Pluie, mm par heure", self.rain_src.split("|") if self.rain_src
                     else ["non mesurée"], 0, hi, "", step)
         c.setFillColor(RAIN)

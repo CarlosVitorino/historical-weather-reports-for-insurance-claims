@@ -37,6 +37,8 @@ def test_home_is_french_with_hreflang(env):
     r = client.get("/fr")
     assert r.status_code == 200 and '<html lang="fr"' in r.text
     assert 'hreflang="fr-FR" href="https://reports.test/fr"' in r.text
+    for claim in ("Grêle, orage", "Gel, neige", "Accident de la route", "dégât des eaux"):
+        assert claim in r.text, claim
     assert 'hreflang="en-US" href="https://reports.test/"' in r.text
     assert '"priceCurrency": "EUR"' in r.text or '"priceCurrency":"EUR"' in r.text
     assert 'id="hero-map" data-src="/static/fr/site-map.json?v=' in r.text and "Brest-Guipavas" in r.text
@@ -49,6 +51,9 @@ def test_home_is_french_with_hreflang(env):
 def test_content_and_legal_pages(env):
     _, client, _ = env
     for path in ("/fr/guides", "/fr/methodologie", "/fr/guides/tempete-100-km-h-assurance", "/fr/cgv",
+                 "/fr/guides/grele-assurance-preuve", "/fr/guides/gel-canalisations-assurance",
+                 "/fr/guides/pluie-degat-des-eaux-inondation", "/fr/guides/vigilance-orange-rouge-assurance",
+                 "/fr/guides/accident-verglas-brouillard-meteo",
                  "/fr/confidentialite", "/fr/mentions-legales", "/fr/commande"):
         r = client.get(path)
         assert r.status_code == 200, path
@@ -94,12 +99,15 @@ def test_storm_pages_need_data(env, tmp_path):
 
 def test_order_needs_consent_then_delivers(env):
     app, client, _ = env
-    r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": DAY, "email": "client@example.com"},
-                    follow_redirects=False)
+    assert '<option value="grele" selected>' in client.get("/fr/commande?type=grele").text
+    r = client.post("/fr/commande", data={"address": ADDRESS, "loss_date": DAY, "email": "client@example.com",
+                                          "type": "grele"}, follow_redirects=False)
     assert r.status_code == 303
     oid, token = re.match(r"/fr/commande/(ord_\w+)/([\w-]+)", r.headers["location"]).groups()
+    assert app.state.store.get(oid)["report_type"] == "fr-grele"
     r = client.get(f"/fr/commande/{oid}/{token}")
     assert "10 Rue de Siam 29200 Brest" in r.text and "Commander et payer 9,99" in r.text and 'name="consent"' in r.text
+    assert "en premier : Grêle, orage" in r.text and "type=grele" in r.text
     r = client.post(f"/fr/commande/{oid}/{token}/paiement", follow_redirects=False)
     assert r.status_code == 200 and "cochez la case" in r.text
     assert app.state.store.get(oid)["status"] == "draft"

@@ -319,6 +319,9 @@ form label{display:block;margin-top:16px;font-weight:550;color:var(--ink);font-s
 form input{width:100%;padding:12px 14px;font:inherit;font-size:1rem;color:var(--ink);border:1px solid #c3ccd7;
   border-radius:9px;margin-top:6px;background:#fff;transition:border-color .15s,box-shadow .15s}
 form input:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px rgba(28,53,84,.14)}
+form select{width:100%;padding:12px 34px 12px 14px;font:inherit;font-size:1rem;color:var(--ink);border:1px solid #c3ccd7;
+  border-radius:9px;margin-top:6px;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235d6b7c' stroke-width='1.5'/%3E%3C/svg%3E") right 14px center no-repeat}
+form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px rgba(28,53,84,.14)}
 /* map view toggle (replaces Leaflet's layer control) */
 .mapview{display:inline-flex;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);overflow:hidden}
 .mapview button{border:0;background:#fff;font:500 .78rem var(--sans);color:var(--ink);padding:7px 11px;cursor:pointer}

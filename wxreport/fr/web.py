@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from .. import site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
-from . import MIN_DATE, PREFIX, REPORT_TYPE, TZ, content, geocode, legal, price_label, wind
+from . import MIN_DATE, PREFIX, TZ, content, geocode, kind_of, legal, price_label, wind
 from . import site as fr_site
 from ..timewin import local_day
 
@@ -26,9 +26,9 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 def seo_product(base: str, cents: int) -> dict:
     return {"@context": "https://schema.org", "@type": "Product", "@id": f"{base}{PREFIX}#releve",
             "name": "Relevé météo à l'adresse", "brand": {"@type": "Brand", "name": "Weather Evidence"},
-            "description": "Rafales et pluie mesurées par les stations Météo-France les plus proches d'une adresse en "
-                           "France, pour une date : distance et direction de chaque station, seuils de 100 et 80 km/h, "
-                           "heure par heure. PDF.",
+            "description": "Le temps qu'il a fait à une adresse en France à une date : rafales, pluie à l'adresse "
+                           "heure par heure, orage et grêle observés, gel, neige, verglas, brouillard et vigilances "
+                           "Météo-France, avec la distance et la direction de chaque station. PDF.",
             "offers": {"@type": "Offer", "price": f"{cents / 100:.2f}", "priceCurrency": "EUR",
                        "availability": "https://schema.org/InStock", "url": f"{base}{PREFIX}/commande",
                        "areaServed": "FR", "seller": {"@id": f"{base}/#org"}}}
@@ -100,19 +100,19 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     @app.get(PREFIX, response_class=HTMLResponse)
     def fr_home(request: Request):
         log_view(request)
-        return page(f"Relevé de vent à votre adresse pour l'assurance tempête — {price} — Weather Evidence",
+        return page(f"Relevé météo à votre adresse pour l'assurance : tempête, grêle, pluie, gel — {price}",
                     fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
                     alternates=home_alternates(base),
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",
                              "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents_fr)],
-                    description=f"Rafales mesurées par les stations Météo-France les plus proches de votre adresse le "
-                                f"jour du sinistre, distance et seuil de 100 km/h. Alternative au certificat "
+                    description=f"Vent, pluie, grêle, gel, neige, brouillard et vigilances Météo-France à votre "
+                                f"adresse le jour du sinistre, station par station. Alternative au certificat "
                                 f"d'intempérie : {price}, PDF en une minute.")
 
     @app.get(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order_page(request: Request):
         log_view(request, "order_view")
-        prefill = {k: request.query_params.get(k) for k in ("address", "loss_date", "email", "lat", "lon")}
+        prefill = {k: request.query_params.get(k) for k in ("address", "loss_date", "email", "lat", "lon", "type")}
         return page(f"Commander un relevé météo à l'adresse — Weather Evidence",
                     fr_site.order_page(fr_site.order_form(prefill), price), url=f"{base}{PREFIX}/commande",
                     index=True, map_assets=True,
@@ -212,8 +212,10 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     # -- order flow -------------------------------------------------------------------------------------------
     @app.post(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
-                 lat: str = Form(None), lon: str = Form(None)):
-        v = {"address": address.strip(), "loss_date": loss_date, "email": email.strip(), "lat": lat, "lon": lon}
+                 lat: str = Form(None), lon: str = Form(None), type: str = Form("")):
+        kind = kind_of("fr-" + type)
+        v = {"address": address.strip(), "loss_date": loss_date, "email": email.strip(), "lat": lat, "lon": lon,
+             "type": kind}
         created: list[str] = []
 
         def fail(reason: str, msg: str, ask_coords: bool = False):
@@ -246,10 +248,11 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                 return fail("no_address", "Indiquez l'adresse du bien, ou placez un point sur la carte.")
             v["address"] = f"Point sur la carte {flat:.5f}, {flon:.5f}"
         o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
-                               loss_date=day.isoformat(), lat=flat, lon=flon, report_type=REPORT_TYPE, event_time=None)
+                               loss_date=day.isoformat(), lat=flat, lon=flon, report_type=f"fr-{kind}",
+                               event_time=None)
         created.append(o["id"])
         req = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon,
-               "report_type": REPORT_TYPE, "event_time": None}
+               "report_type": f"fr-{kind}", "event_time": None}
         snap = Snapshot.open(req, root=order_dir(cfg, o["id"]) / "snapshots")
         try:
             loc = geocode.locate(snap, v["address"], flat, flon)
@@ -269,7 +272,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return RedirectResponse(f"{PREFIX}/commande/{o['id']}/{o['token']}", status_code=303)
 
     def back_link(o: dict) -> str:
-        q = {k: o[k] for k in ("address", "loss_date", "email") if o[k]}
+        q = {k: o[k] for k in ("address", "loss_date", "email") if o[k]} | {"type": kind_of(o["report_type"])}
         if o["lat"] is not None:
             q |= {"lat": o["lat"], "lon": o["lon"]}
         return f"{PREFIX}/commande?" + urlencode(q)

@@ -1,4 +1,5 @@
-"""French search pages: the method, and guides for the questions people ask after a storm.
+"""French search pages: the method, and guides for the questions people ask after a storm, hail, frost, rain or a
+road accident.
 
 Each guide answers one search intent in plain French and links to its sources. Facts used here come from the
 research in docs/reports/France check - demand, competitors and data.md; keep them sourced and dated.
@@ -23,11 +24,13 @@ LEGIFRANCE_L122_7 = "article L122-7 du Code des assurances"
 MEDIATION = _a("https://www.mediation-assurance.org", "La Médiation de l'Assurance")
 
 
-def cta(price: str) -> str:
-    return (f'<div class="cta-box"><div><b>Les rafales mesurées près de votre adresse, le jour du sinistre</b>'
-            f'<span>Chaque station Météo-France à moins de 50 km, sa distance, sa direction, la rafale maximale et '
-            f'l\'heure, avec les seuils de {T1} et {T2} km/h. {price}.</span></div>'
-            f'<a class="btn btn-amber" href="{PREFIX}/commande">Obtenir mon relevé</a></div>')
+def cta(price: str, kind: str = "") -> str:
+    href = f"{PREFIX}/commande" + (f"?type={kind}" if kind else "")
+    return (f'<div class="cta-box"><div><b>Le temps qu\'il faisait à votre adresse, le jour du sinistre</b>'
+            f'<span>Vent, pluie à l\'adresse heure par heure, orage et grêle observés, gel, neige, verglas, '
+            f'brouillard et vigilances Météo-France, station par station, avec distance et direction. '
+            f'{price}.</span></div>'
+            f'<a class="btn btn-amber" href="{href}">Obtenir mon relevé</a></div>')
 
 
 def pages(price: str) -> tuple[list[Page], dict[str, Page]]:
@@ -35,14 +38,24 @@ def pages(price: str) -> tuple[list[Page], dict[str, Page]]:
     methodology = Page(
         path=f"{PREFIX}/methodologie", title="Méthode : d'où viennent les mesures du relevé — Weather Evidence",
         h1="Comment le relevé est construit", eyebrow="Méthode", updated=UPDATED,
-        description="Les sources et la méthode du relevé météo à l'adresse : stations Météo-France, distance et "
-                    "direction, rafales, codes qualité, heure de Paris et empreintes des fichiers.",
-        body=f"""<p>Le relevé répond à une question : <b>qu'ont mesuré les stations météo les plus proches de cette
-adresse, ce jour-là ?</b> Il n'estime rien et ne mélange rien : chaque valeur vient d'une station nommée.</p>
+        description="Les sources et la méthode du relevé météo à l'adresse : stations Météo-France, pluie radar à "
+                    "1 km, phénomènes observés, vigilances, distance et direction, codes qualité et empreintes.",
+        body=f"""<p>Le relevé répond à une question : <b>quel temps a-t-il fait à cette adresse, ce jour-là ?</b> Il
+n'invente rien : chaque valeur vient d'une source publique nommée, et chaque mesure de station indique sa station,
+sa distance et sa direction.</p>
 <h2>Les sources</h2>
 <ul><li><b>Météo-France, données climatologiques de base horaires</b>, publiées sur {METEO_DATA} sous Licence Ouverte
 (Etalab 2.0). Une ligne par station et par heure : vent moyen sur 10 minutes, rafale instantanée maximale et son
-heure, direction, pluie, température, et un code qualité pour chaque valeur.</li>
+heure, direction, pluie, température, visibilité, température de la chaussée, neige au sol, et un code qualité pour
+chaque valeur.</li>
+<li><b>Météo-France, données climatologiques quotidiennes</b> : la pluie et les températures de tous les postes,
+y compris ceux qui ne mesurent qu'une fois par jour, et les <b>phénomènes observés</b> par les stations principales :
+orage, grêle, grésil, neige, verglas, brouillard, gelée.</li>
+<li><b>Météo-France, réanalyse COMEPHORE</b> : la pluie de chaque heure sur une grille de 1 km, calculée à partir
+des radars et recalée sur les pluviomètres, depuis 1997. C'est la pluie à votre adresse même ; elle est publiée
+environ un à deux mois après chaque mois.</li>
+<li><b>Météo-France, archive des bulletins de vigilance</b> (depuis le 28 novembre 2022) : les couleurs en vigueur
+dans le département, phénomène par phénomène, heure par heure.</li>
 <li><b>Base Adresse Nationale</b> (Géoplateforme de l'IGN) pour placer l'adresse, ou le point que vous placez sur la
 carte.</li>
 <li><b>Géorisques</b> pour les arrêtés de catastrophe naturelle de la commune.</li></ul>
@@ -52,14 +65,19 @@ carte.</li>
 l'adresse.</li>
 <li>La journée est celle de l'heure de Paris, de 0 h à 24 h (23 ou 25 heures aux changements d'heure). La veille et
 le lendemain sont ajoutés.</li>
-<li>Pour chaque station : rafale maximale, heure, direction, vent moyen maximal et pluie. Les vitesses publiées en
-m/s sont converties en km/h (x 3,6). Rien d'autre n'est recalculé.</li>
+<li>Pour chaque phénomène (vent, pluie, orage et grêle, gel et neige, brouillard), la première page donne la valeur
+clé, sa station et sa distance ; les pages suivantes donnent tout, station par station et heure par heure. Les
+vitesses publiées en m/s sont converties en km/h (x 3,6). Rien d'autre n'est recalculé.</li>
+<li>Le type de sinistre choisi à la commande décide seulement de l'ordre de la première page : chaque relevé contient
+toutes les données.</li>
 <li>Les seuils de {T1} et {T2} km/h, les plus courants dans les contrats, sont vérifiés station par station.</li>
 <li>Chaque fichier utilisé est conservé avec son adresse, l'heure de récupération et son empreinte SHA-256 : le même
 jeu de données produit toujours le même PDF et la même référence.</li></ol>
 <h2>Les limites</h2>
-<p>Aucune station n'est exactement à votre adresse : le vent peut y avoir été plus fort ou plus faible. Les données
-récentes sont « brutes » jusqu'à leur validation par Météo-France, et le relevé l'indique. Le relevé n'est pas un
+<p>Aucune station n'est exactement à votre adresse : le vent peut y avoir été plus fort ou plus faible. La grêle et
+les orages ne sont notés que par quelques stations principales : leur absence aux stations ne prouve pas leur absence
+chez vous. Les données de foudre et de radar grêle détaillées sont commerciales et ne sont pas dans le relevé. Les
+données récentes sont « brutes » jusqu'à leur validation par Météo-France, et le relevé l'indique. Le relevé n'est pas un
 certificat délivré par Météo-France, ni une expertise ; Weather Evidence n'est pas affilié à Météo-France.</p>{c}""")
 
     certificat = Page(
@@ -86,9 +104,10 @@ et gratuites sur {METEO_DATA}.</p>
 <li>La rafale maximale (vent instantané), pas seulement le vent moyen.</li>
 <li>Pour la pluie : les cumuls horaires.</li></ul>
 <h2>L'alternative : notre relevé à l'adresse</h2>
-<p>Notre relevé n'est pas un certificat délivré par Météo-France. Il reprend les mesures officielles de toutes les
-stations Météo-France à moins de 50 km de votre adresse, avec leur distance et leur direction, la rafale maximale,
-son heure et les seuils de {T1} et {T2} km/h, pour {price}, en une minute environ. Il vous dit tout de suite si les
+<p>Notre relevé n'est pas un certificat délivré par Météo-France. Il reprend les données publiques de Météo-France
+autour de votre adresse : rafales de chaque station à moins de 50 km avec leur distance et leur direction et les
+seuils de {T1} et {T2} km/h, pluie à l'adresse heure par heure, températures, orage, grêle, neige ou brouillard
+observés, vigilances du jour, pour {price}, en une minute environ. Il vous dit tout de suite si les
 stations proches ont mesuré des vents de tempête, avant de commander un certificat ou de contester un refus.</p>{c}""")
 
     seuil = Page(
@@ -178,9 +197,126 @@ rouge.</li>
 <h2>Pour une déclaration de sinistre</h2>
 <p>L'assureur s'intéresse à une mesure précise : la rafale maximale près du bien, le jour des dégâts. Un historique
 « de la ville » ne suffit pas toujours : il faut savoir quelle station a mesuré quoi, et à quelle distance.</p>
-<p>Notre relevé couvre toute date depuis {MIN_DATE.year} pour toute adresse en France métropolitaine.</p>{c}""")
+<p>Notre relevé rassemble ces trois sources pour toute date depuis {MIN_DATE.year} et toute adresse en France
+métropolitaine : mesures des stations proches, pluie à l'adresse, phénomènes observés, vigilances et arrêtés.</p>{c}""")
 
-    guides = [certificat, seuil, refus, station, historique]
+
+    grele = Page(
+        path=f"{PREFIX}/guides/grele-assurance-preuve", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Grêle : prouver l'orage de grêle pour l'assurance habitation ou auto",
+        h1="Dégâts de grêle : comment prouver l'orage à votre adresse", eyebrow="Guide", updated=UPDATED,
+        description="Toiture, véranda ou voiture abîmées par la grêle : ce que couvre l'assurance, ce que "
+                    "Météo-France observe, et comment documenter l'orage du jour.",
+        body=f"""<p>La grêle est couverte par la garantie « tempête, grêle, neige » des contrats habitation qui
+couvrent l'incendie ({LEGIFRANCE_L122_7}, pour les toitures). Pour une voiture, c'est la garantie « événements
+climatiques » ou « tous risques » du contrat auto qui joue, selon votre formule.</p>
+<h2>Ce que l'assureur regarde</h2>
+<p>Pour la grêle, il n'y a pas de seuil comme les {T1} km/h du vent : l'assureur vérifie surtout que l'épisode a bien
+eu lieu ce jour-là, près du bien, et que les dégâts y correspondent. Un orage confirmé, des rafales et une pluie
+intense au même moment rendent la déclaration cohérente.</p>
+<h2>Ce que Météo-France publie gratuitement</h2>
+<ul><li>Les <b>phénomènes observés</b> chaque jour par les stations principales : grêle, grésil, orage, éclairs.
+Elles sont peu nombreuses (quelques-unes par département).</li>
+<li>Les <b>rafales et la pluie heure par heure</b> de toutes les stations, et la <b>pluie à votre adresse</b> sur une
+grille de 1 km (radar et pluviomètres).</li>
+<li>La <b>vigilance orages</b> du département, si elle était jaune, orange ou rouge.</li></ul>
+<p>La grêle tombe en couloirs de quelques kilomètres : une station voisine peut ne rien avoir vu. Les données de
+foudre et de grêle détaillées (radar, impacts) sont commerciales.</p>
+<h2>Que faire</h2>
+<ol><li>Photographiez les dégâts et les grêlons le jour même (avec une pièce ou une règle pour l'échelle).</li>
+<li>Déclarez le sinistre dans le délai du contrat : au moins 5 jours ouvrés (article L113-2 du Code des assurances).</li>
+<li>Joignez un relevé des conditions du jour : orage observé, rafales, pluie intense et vigilance.</li></ol>{cta(price, "grele")}""")
+
+    gel = Page(
+        path=f"{PREFIX}/guides/gel-canalisations-assurance", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Canalisations gelées, neige, verglas : prouver le gel pour l'assurance",
+        h1="Gel, neige et canalisations gelées : prouver les températures du jour", eyebrow="Guide",
+        updated=UPDATED,
+        description="Canalisation éclatée par le gel, toiture sous la neige : ce que couvre l'assurance, et comment "
+                    "retrouver les températures heure par heure près de chez vous.",
+        body=f"""<p>Une canalisation qui gèle puis éclate relève en général de la garantie <b>dégâts des eaux</b> ou
+d'une garantie « gel » du contrat habitation. Le poids de la neige sur la toiture relève de la garantie « tempête,
+grêle, neige » ({LEGIFRANCE_L122_7}).</p>
+<h2>Les conditions à vérifier dans votre contrat</h2>
+<p>Beaucoup de contrats excluent le gel si le logement n'était pas chauffé, ou s'il était inoccupé sans que l'eau ait
+été coupée et les canalisations vidées. Relisez ces clauses : ce sont elles que l'assureur appliquera.</p>
+<h2>Ce que montrent les données Météo-France</h2>
+<ul><li>La <b>température heure par heure</b> aux stations proches, le minimum de la nuit et le nombre d'heures à
+0 °C ou moins.</li>
+<li>Les minima de tous les thermomètres à moins de 30 km, y compris les postes qui ne relèvent qu'une fois par jour.</li>
+<li>La <b>neige au sol</b>, et la neige, le verglas et la gelée observés par les stations principales.</li>
+<li>La <b>vigilance</b> « neige-verglas » ou « grand froid » du département.</li></ul>
+<p>Une nuit à -6 °C après plusieurs jours de gel explique une canalisation éclatée ; un minimum de +3 °C appelle une
+autre explication. Les températures sont mesurées sous abri, à 1,5 m du sol : les surfaces exposées peuvent être plus
+froides.</p>{cta(price, "gel")}""")
+
+    eau = Page(
+        path=f"{PREFIX}/guides/pluie-degat-des-eaux-inondation", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Fortes pluies, dégât des eaux, inondation : combien de pluie est tombée chez vous ?",
+        h1="Fortes pluies et inondation : la pluie tombée à votre adresse", eyebrow="Guide", updated=UPDATED,
+        description="Infiltration, dégât des eaux, inondation ou coulée de boue : quelle garantie s'applique, la "
+                    "catastrophe naturelle, et la pluie mesurée heure par heure à votre adresse.",
+        body=f"""<p>Après de fortes pluies, trois garanties peuvent jouer, et la pluie tombée ce jour-là aide à
+savoir laquelle.</p>
+<h2>Quelle garantie ?</h2>
+<ul><li><b>Dégâts des eaux</b> : fuite, débordement, infiltration par la toiture selon les contrats. Les infiltrations
+par les murs ou les remontées sont souvent exclues.</li>
+<li><b>Tempête</b> : la pluie qui entre par un toit abîmé par le vent relève de la garantie tempête.</li>
+<li><b>Catastrophe naturelle</b> : inondation, ruissellement, coulée de boue d'une intensité anormale, lorsqu'un
+<b>arrêté</b> reconnaît l'état de catastrophe naturelle pour la commune. Vous avez alors 30 jours après la
+publication de l'arrêté au Journal officiel pour déclarer le sinistre, s'il n'est pas déjà déclaré ; la franchise
+légale est de 380 € pour les biens d'habitation.</li></ul>
+<h2>Combien a-t-il plu ?</h2>
+<p>Le pluviomètre le plus proche peut être à 10 km, et un orage peut déverser 40 mm sur un quartier et 5 mm sur le
+suivant. Météo-France publie la réanalyse <b>COMEPHORE</b> : la pluie de chaque heure sur une grille de 1 km, à partir
+des radars et des pluviomètres. C'est la meilleure estimation publique de la pluie tombée à une adresse précise. Elle
+est publiée environ un à deux mois après chaque mois ; en attendant, les pluviomètres proches donnent l'ordre de
+grandeur.</p>
+<p>Pour la catastrophe naturelle, la commune dépose la demande ; les arrêtés sont publiés sur {GEORISQUES}.</p>
+{cta(price, "eau")}""")
+
+    vigilance = Page(
+        path=f"{PREFIX}/guides/vigilance-orange-rouge-assurance", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Vigilance orange ou rouge le jour du sinistre : retrouver l'historique et ce qu'elle prouve",
+        h1="Vigilance orange ou rouge : retrouver celle du jour du sinistre", eyebrow="Guide", updated=UPDATED,
+        description="Votre département était-il en vigilance orange ou rouge ce jour-là ? Où retrouver l'historique "
+                    "des vigilances Météo-France, et ce qu'elles prouvent pour l'assurance.",
+        body=f"""<p>La carte de vigilance de Météo-France signale chaque jour, par département, les phénomènes
+dangereux : vent violent, pluie-inondation, orages, crues, neige-verglas, canicule, grand froid, avalanches,
+vagues-submersion. Jaune : soyez attentif ; orange : soyez très vigilant ; rouge : vigilance absolue.</p>
+<h2>Retrouver la vigilance d'un jour passé</h2>
+<p>Météo-France publie en données ouvertes tous ses bulletins de vigilance depuis le <b>28 novembre 2022</b>, avec
+les heures de début et de fin de chaque couleur. Plusieurs bulletins se succèdent dans la journée : la couleur en
+vigueur à une heure donnée est celle du dernier bulletin publié avant.</p>
+<h2>Ce qu'elle prouve, et ce qu'elle ne prouve pas</h2>
+<p>Une vigilance est une <b>prévision</b> pour tout un département : elle ne prouve pas qu'il y a eu des vents de
+{T1} km/h ou une inondation chez vous, et elle ne déclenche aucune garantie à elle seule. Elle situe en revanche
+votre sinistre dans un épisode reconnu par Météo-France, et elle accompagne utilement les mesures des stations
+proches.</p>{c}""")
+
+    route = Page(
+        path=f"{PREFIX}/guides/accident-verglas-brouillard-meteo", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Accident de la route : prouver le verglas, le brouillard ou la pluie à l'heure de l'accident",
+        h1="Accident de la route : les conditions météo à l'heure et au lieu de l'accident", eyebrow="Guide",
+        updated=UPDATED,
+        description="Verglas, brouillard, pluie, vent : comment documenter la météo au lieu et à l'heure d'un "
+                    "accident, et ce que cela change pour l'assurance.",
+        body=f"""<p>Après un accident, il est utile de documenter les conditions : visibilité, verglas, pluie, vent.
+Elles se décrivent dans le constat amiable, et des mesures datées les appuient ensuite.</p>
+<h2>Ce que la météo change, et ce qu'elle ne change pas</h2>
+<p>Le Code de la route impose d'adapter sa vitesse aux conditions (article R413-17) : la météo n'exonère en général
+pas le conducteur de sa responsabilité. Elle compte en revanche pour reconstituer les circonstances, pour un litige
+sur le déroulement de l'accident, ou pour un dommage causé par un élément extérieur (arbre tombé par grand vent,
+chaussée inondée).</p>
+<h2>Les mesures utiles</h2>
+<ul><li><b>Visibilité</b> heure par heure aux stations qui la mesurent, et le brouillard observé.</li>
+<li><b>Température de l'air</b> et, sur certaines stations, <b>de la chaussée</b>, pour le verglas.</li>
+<li><b>Pluie</b> heure par heure, à l'adresse même (grille de 1 km) et aux pluviomètres proches.</li>
+<li><b>Rafales</b> et la <b>vigilance</b> « neige-verglas » du département.</li></ul>
+<p>Indiquez à la commande le lieu de l'accident (adresse ou point sur la carte) et la date : le relevé donne les
+mesures heure par heure, à vous de lire l'heure de l'accident.</p>{cta(price, "route")}""")
+
+    guides = [certificat, seuil, refus, grele, eau, gel, vigilance, route, station, historique]
     return guides, {p.path: p for p in [methodology, *guides]}
 
 
