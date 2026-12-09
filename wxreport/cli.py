@@ -126,7 +126,7 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
     from .fr import storms
     by_town = storms.all_storm_days(db)
     live = storms.live(by_town)
-    print(f"last sync {db.get_meta('synced')}; {len(db.storm_days())} national storm days since {wind.HISTORY_FROM}; "
+    print(f"last sync {db.get_meta('synced')}; {len(db.storm_days(500))} national storm days since {wind.HISTORY_FROM}; "
           f"{len(live)} town pages since {storms.PAGES_SINCE}: "
           + ", ".join(sorted(storms.COMMUNES[i].label for i in live)))
     import json
