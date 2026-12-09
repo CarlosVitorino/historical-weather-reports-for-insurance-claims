@@ -29,7 +29,7 @@ from .report import MIN_DATE
 from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
 from .timewin import local_day
-from .fr import is_fr, web as fr_web, wind as fr_wind
+from .fr import is_fr, storms as fr_storms, web as fr_web, wind as fr_wind
 import os
 
 PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/", "/fr/commande/",
@@ -76,6 +76,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             storms.start(storm_db)   # Storm Reports: first load, then hourly Local Storm Reports, daily NCEI
         if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
             fr_wind.start(wind_db)   # French storm pages: daily maximum gusts from Météo-France
+        fr_storms.CACHE.get(wind_db, wait=0)   # French storm pages: start working them out in the background
         indexnow.start(cfg, sitemap_xml)   # Bing: daily, the sitemap's new and changed URLs (needs INDEXNOW_KEY)
         yield
 

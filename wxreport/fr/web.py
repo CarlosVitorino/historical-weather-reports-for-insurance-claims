@@ -22,20 +22,14 @@ from . import site as fr_site
 from ..timewin import local_day
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
-_STORMS: dict = {}
+EMPTY = {"towns": [], "national": []}
 
 
-def storm_data(db: "wind.WindDB") -> dict:
-    """Towns, their storm days and the national storm days, worked out once per sync (the data only changes then)."""
-    stamp = db.get_meta("synced")
-    if _STORMS.get("stamp") != stamp or _STORMS.get("db") != str(db.path):
-        by_town = storms.all_storm_days(db)
-        live = storms.live(by_town)
-        towns = sorted(((storms.COMMUNES[i], by_town[i]) for i in live),
-                       key=lambda x: (x[1][0]["day"], x[0].population), reverse=True)
-        _STORMS.clear()
-        _STORMS.update(stamp=stamp, db=str(db.path), towns=towns, national=db.storm_days(500))
-    return _STORMS
+def storm_data(db: "wind.WindDB | None") -> dict:
+    """Towns, their storm days and the national storm days (storms.CACHE): never blocks a page for long."""
+    if db is None:
+        return EMPTY
+    return storms.CACHE.get(db) or EMPTY
 
 
 def seo_product(base: str, cents: int) -> dict:
@@ -272,14 +266,14 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                     jsonld=[crumbs_ld(base, trail)])
 
     def storm_list(request: Request, dep_slug: str = ""):
-        data = storm_data(db) if db else {"towns": [], "national": []}
+        data = storm_data(db)
         towns = data["towns"]
         log_view(request)
         if not towns and not data["national"] and not dep_slug:   # the menu links here: until the first sync has run, a short page
             body = ('<div class="article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
                     '<p class="lede">Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans '
-                    'quelques heures.</p>' + content.cta(price) + '</div>')
-            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False)
+                    'quelques minutes.</p>' + content.cta(price) + '</div>')
+            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False, refresh=60)
         tq = storm_pages.TableQuery.parse(request.query_params)
         mine = [(c, d) for c, d in towns if not dep_slug or c.dep_slug == dep_slug]
         if dep_slug and not mine:
@@ -364,7 +358,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
 
     @app.get(sec + "/{dep_slug}/{town_slug}", response_class=HTMLResponse)
     def fr_storm_town(request: Request, dep_slug: str, town_slug: str, jour: str = ""):
-        data = storm_data(db) if db else {"towns": [], "national": []}
+        data = storm_data(db)
         towns = data["towns"]
         town, days = next(((c, d) for c, d in towns if c.dep_slug == dep_slug and c.slug == town_slug), (None, None))
         if town is None:   # not a town of 20,000+, or no storm since the pages started: no page
@@ -386,7 +380,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     @app.get(PREFIX + "/rafales/{dep_slug}")
     def fr_dep_old(dep_slug: str):
         """The first version's département pages: now the département's towns, or the index."""
-        towns = storm_data(db)["towns"] if db else []
+        towns = storm_data(db)["towns"]
         has = any(c.dep_slug == dep_slug for c, _ in towns)
         return RedirectResponse(f"{sec}/{dep_slug}" if has else sec, status_code=301)
 

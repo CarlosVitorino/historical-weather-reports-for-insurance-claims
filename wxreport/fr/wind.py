@@ -295,6 +295,7 @@ def start(db: WindDB) -> None:
                 from . import storms
                 sync_vigilance(db, storms.vigilance_days_needed(db))
                 db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
+                storms.CACHE.get(db, wait=3600)     # rebuild the pages now, not on a visitor's request
             except Exception:  # noqa: BLE001
                 log.exception("wind sync failed")
             time.sleep(24 * 3600)

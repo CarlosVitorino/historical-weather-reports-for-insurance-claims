@@ -11,7 +11,10 @@ The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-p
   tagged with that colour: the French "major storm". The public vigilance archive starts on 28 November 2022.
 """
 import csv
+import logging
 import math
+import threading
+import time
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date
@@ -113,13 +116,19 @@ def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
     if not near:
         return {}
     since, ms = HISTORY_FROM.isoformat(), STORM_KMH / 3.6 - 1e-9
+    nums = sorted({s["num"] for ss in near.values() for s in ss})
     with closing(db._conn()) as c:
+        # Only the stations within a town's radius are read (a few hundred of the several thousand in France).
+        c.execute("CREATE TEMP TABLE near_num (num TEXT PRIMARY KEY)")
+        c.executemany("INSERT INTO near_num VALUES (?)", [(n,) for n in nums])
         # What makes a storm day: lowland gusts of STORM_KMH+ and hail, read first (few rows) ...
         trig: dict[str, set[str]] = {}
-        for r in c.execute("""SELECT d.num, d.day FROM daymax d JOIN station s USING (num) WHERE d.fxi >= ?
-                              AND d.day >= ? AND COALESCE(s.alt, 0) < ?""", (ms, since, LOWLAND_MAX_ALT)):
+        for r in c.execute("""SELECT d.num, d.day FROM daymax d JOIN near_num USING (num) JOIN station s USING (num)
+                              WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?""",
+                           (ms, since, LOWLAND_MAX_ALT)):
             trig.setdefault(r["num"], set()).add(r["day"])
-        for r in c.execute("SELECT num, day FROM flag WHERE grele = 1 AND day >= ?", (since,)):
+        for r in c.execute("SELECT f.num, f.day FROM flag f JOIN near_num USING (num) WHERE f.grele = 1 AND f.day >= ?",
+                           (since,)):
             trig.setdefault(r["num"], set()).add(r["day"])
         town_days = {insee: set().union(*(trig.get(s["num"], set()) for s in ss)) for insee, ss in near.items()}
         needed = sorted(set().union(*town_days.values()))
@@ -129,10 +138,11 @@ def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
         for i in range(0, len(needed), 500):
             chunk = needed[i:i + 500]
             q = ",".join("?" * len(chunk))
-            for r in c.execute(f"SELECT num, day, fxi, at, hrs FROM daymax WHERE fxi IS NOT NULL AND day IN ({q})",
-                               chunk):
+            for r in c.execute(f"""SELECT d.num, d.day, d.fxi, d.at, d.hrs FROM daymax d JOIN near_num USING (num)
+                                   WHERE d.fxi IS NOT NULL AND d.day IN ({q})""", chunk):
                 gusts.setdefault(r["day"], {})[r["num"]] = (r["fxi"] * 3.6, r["at"], r["hrs"])
-            for r in c.execute(f"SELECT num, day, grele, orag FROM flag WHERE day IN ({q})", chunk):
+            for r in c.execute(f"""SELECT f.num, f.day, f.grele, f.orag FROM flag f JOIN near_num USING (num)
+                                   WHERE f.day IN ({q})""", chunk):
                 flags.setdefault(r["day"], {})[r["num"]] = (r["grele"], r["orag"])
         vig = {(r["day"], r["dep"]): (r["wind"], r["orage"]) for r in c.execute("SELECT * FROM vig")}
     vig_read = db.vigilance_days()
@@ -182,3 +192,57 @@ def vigilance_days_needed(db: WindDB) -> list[date]:
 
 def indexable(n_days: int) -> bool:
     return n_days >= CITY_MIN_DAYS
+
+
+log = logging.getLogger("wxreport.fr.storms")
+
+
+class Cache:
+    """The towns with a page, their storm days and the national storm days, worked out in a background thread.
+
+    With all of France loaded this takes a while (and the daily sync competes for the one CPU), so a page never
+    waits for it longer than `wait` seconds: it gets the last result (or None, and shows a short "loading" page)
+    while a new one is built. A new build starts when the data has changed (the sync's "synced" stamp)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._data: dict | None = None
+        self._key = None
+        self._building: threading.Event | None = None
+
+    def get(self, db: WindDB, wait: float = 1.5) -> dict | None:
+        key = (str(db.path), db.get_meta("synced"))
+        with self._lock:
+            if self._data is not None and self._key == key:
+                return self._data
+            if self._building is None:
+                self._building = threading.Event()
+                threading.Thread(target=self._build, args=(db, key, self._building), name="fr-storm-pages",
+                                 daemon=True).start()
+            done = self._building
+            stale = self._data if self._key and self._key[0] == key[0] else None
+        done.wait(wait)
+        with self._lock:
+            return self._data if self._key == key else stale
+
+    def _build(self, db: WindDB, key, done: threading.Event) -> None:
+        t = time.monotonic()
+        try:
+            by_town = all_storm_days(db)
+            live_towns = live(by_town)
+            towns = sorted(((COMMUNES[i], by_town[i]) for i in live_towns),
+                           key=lambda x: (x[1][0]["day"], x[0].population), reverse=True)
+            data = {"towns": towns, "national": db.storm_days(500)}
+            with self._lock:
+                self._data, self._key = data, key
+            log.info("storm pages: %d towns, %d national days, built in %.1f s", len(towns), len(data["national"]),
+                     time.monotonic() - t)
+        except Exception:  # noqa: BLE001 — keep serving the last result
+            log.exception("storm pages: build failed")
+        finally:
+            with self._lock:
+                self._building = None
+            done.set()
+
+
+CACHE = Cache()
