@@ -20,60 +20,52 @@ The plan behind every number here: `docs/ads-trial-plan.md`.
    - `https://weatherevidence.com/api/fr/ads-targets.json?key=<your key>` returns JSON. Without the key it returns 404.
    - `https://weatherevidence.com/fr/guides/fuite-toiture-forte-pluie-assurance` opens.
 
-## 1. Check the account (10 minutes, once)
+## 1. Account settings (Admin → Account settings)
 
-1. **Expert mode.** If the account opens in "Smart mode", go to Settings (Paramètres) → *Switch to Expert mode*
-   (Passer en mode Expert). Smart campaigns can't use our keywords, caps or script.
-2. **Currency and time zone.** Go to Admin → Account settings (Paramètres du compte).
-   - Neither can be changed later.
-   - **EUR** and **(GMT+01:00) Paris** are ideal.
-   - If the account is in USD, it still works: set every cap in dollars (1,20 € ≈ $1.30). Or create a new EUR
-     account under the same Google login (Admin → Access → *New account*). A new account is also more likely to get
-     the new-advertiser credit (step 2).
-3. **Billing.** Go to Billing (Facturation) → Settings.
-   - Add a card.
-   - Fill in your business details.
-   - Add your VAT number if you have one, so VAT is reverse-charged rather than added.
-4. **Advertiser verification.** If Google asks for it (a banner, or Billing → *Advertiser verification*), do it right
-   away. Ads can be paused until it is done.
-5. **Turn off auto-apply recommendations.** Go to Recommendations (Recommandations) → *Auto-apply* (Application
-   automatique) and **untick everything**. Otherwise Google adds broad keywords and raises budgets by itself.
-6. **Turn off auto-tagging.** Go to Admin → Account settings → *Auto-tagging* (Marquage automatique) and untick it.
-   We use our own UTM tags, and the site drops `gclid` anyway.
-7. **Tracking suffix for the whole account.** Go to Admin → Account settings → *Tracking* (Suivi) → *Final URL suffix*
-   (Suffixe de l'URL finale) and paste:
-   ```
-   utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}
-   ```
-   If your account has no account-level field, paste it in each campaign instead (Settings → *Campaign URL options*).
-8. **Optional: link Search Console.** Go to Tools → Data manager (Gestionnaire de données) → Search Console → link
-   weatherevidence.com. It shows paid and organic searches side by side. Nothing else changes.
+In the current interface, the left-hand menu has **Create (+), Campaigns, Goals, Tools, Billing, Admin**. Admin is the
+gear icon, at the bottom. Everything in this step is on **Admin → Account settings**: click a row's arrow (⌄) to open
+it, change it, and press **Save** inside that row.
 
-## 2. The "bonus" (promotional credit)
+| Row | Do | Why |
+|---|---|---|
+| Account Status | Reload the page after reactivating; it should no longer say "Cancelled" | — |
+| Time zone | **Leave it.** It can't be changed. WET is one hour behind Paris | It only shifts when the daily budget "day" starts. We use no ad schedule |
+| Auto-tagging | Open it, **untick** "Tag the URL that people click…", Save | We use our own UTM tags. The site drops `gclid` anyway |
+| Tracking | Open it, paste the suffix below into **Final URL suffix**, leave "Tracking template" empty, Save | Every ad click then arrives tagged with campaign, ad group and keyword |
+| Negative keywords | Open it, paste the list from step 3, Save | Account-level negatives apply to both campaigns at once |
+| Auto-apply | Already **Turned off**. Leave it | Stops Google adding broad keywords or raising budgets by itself |
+| Data protection contacts | Optional: your name and email | Google's GDPR contact; not needed to run ads |
+| Everything else | Leave as is | — |
 
-Google's credit for new advertisers usually works like this: "spend X € within 60 days, get X € of credit".
+The Final URL suffix:
+```
+utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}
+```
 
-**Where to look:**
-- **Billing → Promotions** (Facturation → Promotions). An offer already attached to the account is listed there, with
-  its deadline and how much is left to spend.
-- **The email address the Google Ads account belongs to.** Look for a message from Google Ads with a promotional code
-  (search "code promotionnel" or "promotional code").
-- **The Google Ads overview page.** Sometimes there is a banner there.
+Other places:
+- **Billing** (card icon): your card, the old 2,87 € balance (it will be charged; normal), and **Promotions**.
+- **Tools** (wrench icon) → *Bulk actions* → **Scripts** (step 6); *Troubleshooting* → **Ad preview and diagnosis**
+  (step 7).
+- **Campaigns** → *Insights and reports* → **Search terms** (step 8).
 
-**To use a code:** go to Billing → Promotions → **+** and enter the code.
-- Most codes must be entered **within 14 days of the account's first ad impression**, and only on an account that has
-  never run ads before.
-- Enter it **before** step 4 if you have one.
+The account is already in Expert mode: Smart mode has no Account settings page like this one.
 
-**Watch the spend condition.** If it says "spend 400 € to get 400 €", our 300 € trial would not reach it.
-- Don't raise the budget just to win the credit.
-- Decide at week 6, when we know whether sales are coming in.
-- If it says "spend 100 € / get 100 €" or similar, it is free money for the trial.
+## 2. The 400 € promotion
 
-## 3. Shared negative list (once, used by both campaigns)
+Clicking the offer attaches it to the account. Check its terms in **Billing → Promotions** (in Billing → *Summary* if
+there is no Promotions entry). They are usually "spend 400 € on ads within 60 days, then 400 € of credit is added",
+but the page gives the exact amount, deadline and progress.
 
-Go to Tools → Shared library (Bibliothèque partagée) → **Exclusion lists** (Listes d'exclusion de mots clés) → **+**.
-Name it **FR négatifs**. Paste one per line:
+- The credit is added automatically once the spend condition is met. You don't enter anything.
+- It then pays for later clicks.
+- **It does not change the trial's rules.** Our plan spends about 300 € in 8 weeks, and the hard stop at 150 € with no
+  sale still applies. Reaching 400 € only makes sense if sales have started by about week 4. Then the credit
+  effectively pays for the next 400 € of clicks.
+- Note the deadline. Re-check this decision at week 4.
+
+## 3. Negative keywords (account level, both campaigns)
+
+In Admin → Account settings → **Negative keywords**, paste one per line:
 
 ```
 demain
@@ -215,8 +207,7 @@ Add these on the campaign (Assets / Éléments). They make the ad bigger for fre
 - **Business name**: Weather Evidence. Add a logo if you have one.
 
 ### Negatives on this campaign
-- Attach the shared list: Campaign → Keywords → Negative keywords → *Use keyword list* → **FR négatifs**.
-- Also add **intempérie** and **intempéries** here (campaign level). "Certificat intempérie" searches are mostly from
+- The account-level list (step 3) already applies here. Also add **intempérie** and **intempéries** here (campaign level). "Certificat intempérie" searches are mostly from
   builders.
 
 Publish.
@@ -264,7 +255,7 @@ Descriptions:
 4. Relevé indépendant établi à partir des données publiques de Météo-France.
 
 Finish:
-- Attach **FR négatifs**. Add the same sitelinks and callouts.
+- Add the same sitelinks and callouts (the account-level negatives already apply).
 - Publish, then **pause the campaign right away** (Campaigns list → status dot → *Pause*).
 
 ## 6. The script (switches the storm campaign by itself)
@@ -297,12 +288,12 @@ Finish:
 ## 8. Routine while it runs (10 minutes, twice a week)
 
 1. **Search terms** (Termes de recherche) under each campaign. For anything irrelevant, tick it and choose *Add as
-   negative keyword* to the **FR négatifs** list. This is the most useful action of all.
+   negative keyword*, at campaign level or in Admin → Account settings → Negative keywords. This is the most useful action of all.
 2. **Spend and sales.** Compare Google's cost per campaign with orders per campaign in /admin → Campaigns (or Umami →
    Revenue / Attribution, filtered by `utm_campaign`, which is the campaign's number).
 3. **Hard stop:** at **150 €** spent with no sale, pause both campaigns and tell me what the search terms looked like.
 4. **The "gratuit" test:** after the first week, if searches with "gratuit" got clicks but no sales, add
-   **gratuit** to FR négatifs.
+   **gratuit** to the account's negative keywords.
 5. **Leave bids alone** for the first 2 weeks. Then:
    - if an ad group shows "Below first page bid" and its search terms look right, raise its cap by 0,10 €;
    - never go above 1,50 €.
