@@ -1,9 +1,22 @@
-# Paid ads trial: progress and plan (handoff, 2026-12-09)
+# Paid ads trial: progress and plan (handoff, updated 2026-12-09)
 
 Start here in a fresh session. The full research and reasoning are in
 `docs/reports/Paid ads - channels, economics and storm-triggered targeting.md`: the main report, Addendum 1
 (France at 14,99 €) and Addendum 2 (Google-only trial). This file is the short version: what is decided, what is
 done, and what comes next.
+
+## Founder's to-do before the first euro
+
+1. **creem**: a new EUR product at 14,99 € TTC. Set `CREEM_PRODUCT_ID_FR` to it and `PRICE_CENTS_FR=1499`, then run
+   `wxreport check`. It fails if the displayed price and the creem product disagree.
+2. **Server**: set `ADS_TARGETS_KEY` (for example `openssl rand -hex 24`) and deploy this branch.
+3. **Google Ads**:
+   - an "FR evergreen" campaign, with France as its location;
+   - an "FR storm surge" campaign, paused, with one temporary location;
+   - the tracking suffix on both, and keywords and négatifs from "Keywords" below;
+   - the hourly script from `deploy/google-ads/` (dry run first).
+4. **Umami**: in the website's Reports, check that Revenue and Attribution show the `purchase` event after the first
+   sale.
 
 ## Decided (founder, 2026-12-09)
 
@@ -46,9 +59,83 @@ done, and what comes next.
 - [ ] Umami is not readable from cloud sessions: stats.huntingapps.io is not on the environment's allowed hosts, and
       there's no token. This is optional.
 
+## Done in the second session (2026-12-09)
+
+- [x] **French keyword research** (OpenSEO, about 300 credits: one metrics call for 45 terms and one discovery call
+      for 2 seeds). The 20 core terms are saved in the OpenSEO project under France/fr. Results and choices are in
+      "Keywords" below.
+- [x] **Campaign tracking**:
+  - `utm_term`/`utm_content` are now logged.
+  - /admin has a "Campaigns" table (first tagged visit → orders, paid, revenue by currency).
+  - A Umami `purchase` event (revenue, currency, market) fires once per order when its status page first shows a
+    confirmed payment. The tracker runs without page views, and the order address becomes `/orders/paid`.
+  - Click ids (`gclid`) are still dropped.
+  - The privacy pages (EN and FR) say so.
+- [x] **Automatic storm targeting**:
+  - `wxreport/fr/adtargets.py` works out the places: départements under orange or red vigilance (re-read from
+    Météo-France every 30 min) and towns with ≥ 100 km/h gusts or hail, over the last 42 days.
+  - Serving it: `GET /api/fr/ads-targets.json|.csv?key=ADS_TARGETS_KEY`, and the CLI `wxreport fr-ads-targets [--csv]`.
+  - The Google Ads Script `deploy/google-ads/fr-storm-surge.js` runs hourly. It sets the "FR storm surge" campaign's
+    locations and switches the campaign on or off. Setup: `deploy/google-ads/README.md`.
+  - Checked against live Météo-France data (today's bulletins read; the Ciarán day gives the right départements). The
+    script was simulated against mock Google Ads objects: it switches on, makes no changes on a second run, pauses,
+    leaves everything alone when the feed is down, and changes nothing in dry-run mode.
+- [x] Tests: `tests/test_ads.py` (7 tests). Full suite: 143 passed.
+
+## Keywords (OpenSEO, France, French, 2026-12-09)
+
+**What the data says:**
+- The French market for this is small: a few hundred searches a month on the intent terms.
+- Competition is low (0.04–0.3) everywhere except the insurance-product terms.
+- The Google CPC estimates on the "attestation" family are 2,2–3,8 €. That is above the ~1,15 € break-even at
+  10 % conversion. Low competition often means real CPCs below the estimate, so start capped and watch impression
+  share.
+- Demand doubles or triples in storm months. Named storms bring huge but short spikes: *tempête Ciarán* reached 18,100
+  searches in its peak month, and *tempête Nils* (33,100) and *tempête Goretti* (27,100) are similar, at CPCs under
+  0,10 €.
+
+### Trial set (slim): enough for the 300 € trial
+
+| Campaign | Keyword (match) | Vol/month | CPC est. | Why |
+|---|---|---|---|---|
+| Evergreen | [attestation météo pour assurance] | 30 | 3,76 € | The exact need, transactional |
+| Evergreen | [attestation météo] | 70 | 3,32 € | Same need, shorter |
+| Evergreen | "attestation météo assurance" | (phrase) | — | Catches the variants |
+| Evergreen | "relevé météo assurance" / "relevé vent assurance" | (phrase) | — | Our product's name for it |
+| Surge | "tempête assurance" | 110 (320 in storm months) | 0,94 € | Claim in progress |
+| Surge | "assurance tempête vitesse du vent" | 50 (210 peak) | — | The exact dispute: was the wind strong enough |
+| Surge | "dégât toiture tempête assurance" | 70 | 0,39 € | Roof claim |
+| Surge | "assurance habitation tempête" | 50 | 1,79 € | Claim in progress |
+| Surge | "déclaration sinistre tempête" | 40 (170 peak) | — | Declaring now: the report goes with the declaration |
+| Surge | "tempête [nom] assurance" / "tempête [nom] dégâts" for each named storm | spikes | < 0,10 € | Cheap; add them when a storm is named |
+
+Settings:
+- CPC cap 1,20 € on evergreen and 0,80 € on surge.
+- Expect only **30–80 clicks a month on evergreen**, which is fewer than earlier assumed. The trial will likely
+  underspend. That is fine: read it at the end of the 8 weeks, or at 150 clicks, rather than waiting for 300.
+
+**Négatifs (starting list):** demain, aujourd'hui, prévision, 10 jours, 15 jours, en direct, radar, ciel, la chaine
+météo, heure par heure, vigilance, emploi, recrutement, devis, couvreur, artisan, moto, auto, voiture (until the hail
+season test), animaux, simulation, comparateur, pas cher, résiliation, loi hamon, chômage, btp, congés.
+- Use "intempérie" as a negative on evergreen: *certificat intempérie* is mostly the building trade's weather-stoppage
+  paperwork, not insurance.
+- Add "gratuit" to evergreen once a week of search terms shows those clickers don't buy.
+
+### Options to buy more visibility later (not in the trial)
+
+| Family | Examples (vol/month) | CPC est. | Use | Risk |
+|---|---|---|---|---|
+| Météo-France brand phrasing | attestation météo-france (110), attestation météo france pour assurance gratuit (110) | 2,2–2,5 € | Copy must say "relevé indépendant, pas Météo-France" | Misrepresentation and trademark: lawyer review first |
+| Past-weather lookups | historique météo (2,400), météo passée (590), archives météo (590), quel temps faisait-il (110) | ≤ 3 € (many n/a) | Cap at 0,30 €; land on "the weather at your address on a date" | Low intent: mostly curiosity |
+| Named storms (awareness) | tempête Nils (33,100), tempête Goretti (27,100), tempête Ciarán (3,600 avg, 18,100 peak) | < 0,10 € | Surge only, cap 0,15 €; land on the storm's page | Very low intent; only worth it at these prices |
+| Tree and roof damage | tempête arbre qui tombe assurance (320), …locataire ou propriétaire (90) | ≤ 0,40 € | Surge, with a guide-style landing | Mostly "who pays" questions, not disputes |
+| Hail (summer) | grêle assurance (70, 390 in June), assurance grêle voiture (320, 1,600 peak) | 0,26 € | Test in the May–August hail season | Car hail is rarely disputed; our hail evidence is station-observed only |
+| Bigger "relevé" terms | relevé météo (260), relevé vent (140) | 4,15 € / — | Phrase match with insurance words only | Broad (gardeners, sailors) |
+| Microsoft Ads | the same lists | ~30–40 % cheaper | One-click import once Google converts | Small French volume |
+
 ## Next, in order
 
-### 1. Keyword research for France with OpenSEO (no code)
+### 1. ~~Keyword research for France with OpenSEO~~: done (see "Keywords" above)
 
 The goal is to replace the blog CPC estimates with real figures before setting bids. Use the `keyword-research` skill
 on project `5ef2b631-…`, with location 2250 and language `fr`. Ask before running a batch over 2,000 credits.
@@ -65,7 +152,7 @@ Seeds:
 Output: a keyword list with volume, CPC and competition, tagged evergreen / surge / negative and saved in OpenSEO. Add
 a short section with the verified figures to the ads report, and confirm or adjust the 0,80 € cap.
 
-### 2. Builds for the trial (small; keep commits small)
+### 2. Builds for the trial: items 2–4 done; item 1 (creem 14,99 € product) is the founder's
 
 1. **France price 14,99 €:**
    - the founder creates a new creem EUR product at 14,99 € TTC;
@@ -86,7 +173,7 @@ a short section with the verified figures to the ads report, and confirm or adju
    tags. They still promise no ad cookies, which stays true. Lawyer review L1–L4 also covers the French ad copy: no
    "certifié", no "officiel", no "Météo-France" as a claim, price shown TTC.
 
-### 3. Founder's setup in Google Ads (by hand)
+### 3. Founder's setup in Google Ads (by hand; the storm campaign's places are now automatic: `deploy/google-ads/README.md`)
 
 - Account in EUR; check for a new-advertiser credit.
 - Final URL suffix: `utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}`.
