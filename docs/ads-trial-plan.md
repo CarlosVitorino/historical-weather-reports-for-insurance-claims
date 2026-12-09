@@ -9,7 +9,7 @@ done, and what comes next.
 
 1. **creem**: a new EUR product at 14,99 € TTC. Set `CREEM_PRODUCT_ID_FR` to it and `PRICE_CENTS_FR=1499`, then run
    `wxreport check`. It fails if the displayed price and the creem product disagree.
-2. **Server**: set `ADS_TARGETS_KEY` (for example `openssl rand -hex 24`) and deploy this branch.
+2. **Server**: set `ADS_TARGETS_KEY` (for example `openssl rand -hex 24`) and deploy main (everything is merged).
 3. **Google Ads**:
    - an "FR evergreen" campaign, with France as its location;
    - an "FR storm surge" campaign, paused, with one temporary location;
@@ -17,6 +17,17 @@ done, and what comes next.
    - the hourly script from `deploy/google-ads/` (dry run first).
 4. **Umami**: in the website's Reports, check that Revenue and Attribution show the `purchase` event after the first
    sale.
+
+## Beyond the trial: better angles (research 2026-12-09, nothing built)
+
+Full report: `docs/reports/France - floods, drought, hail and lightning - limits and how to do better.md`.
+- Wind stays the lead for this winter's trial: about 70 % confidence. The trial's per-ad-group orders decide.
+- Floods and drought: a CatNat decree decides, so we skip them in ads. A rain **return period** at the address
+  (from COMEPHORE since 1997) would strengthen the rain and flood angle.
+- Hail: station flags are weak. The candidates are self-archived open Météo-France 5-minute radar mosaics (a storm
+  core near the address; start archiving now, ready for summer 2027), EUMETNET OPERA open radar (verify licence and
+  French volumes, which would allow MESH), and MTG Lightning Imager (CC BY; context only, never an "attestation de
+  foudroiement").
 
 ## Decided (founder, 2026-12-09)
 
