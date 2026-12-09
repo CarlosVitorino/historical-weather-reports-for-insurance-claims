@@ -100,7 +100,7 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
   - A town's **storm day**: a station below 800 m within its radius measured a gust of 100 km/h or more, or a station
     within it observed hail (daily `autres-parametres` flags). Thunderstorms are shown but don't make a storm day.
   - A town **page is created** on its first storm day on or after `PAGES_SINCE` (2026-10-01) and then shows its whole
-    history since 2020: new towns appear as new storms happen, as in the US. Indexed from 3 storm days.
+    history since 2020: new towns appear as new storms happen, as in the US.
   - The French "major storm": a **Vigilance orange / rouge** tag (vent violent or orages in the town's département),
     from the vigilance archive (from 28 Nov 2022), read only for the days the pages show.
   - Index and département pages: one filterable table (commune, département, période, type; default the last 12
@@ -109,9 +109,16 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
     the report for that date. `?jour=` shows another day (noindex, canonical to the town).
   - National day pages stay (`/fr/tempetes/<date>`, named storms such as `/fr/tempetes/ciaran`): tiles, map, towns
     hit, lowland stations first and mountain stations folded. Listed on the index as the strongest storms.
+  - **Indexed slowly**, so a first full load (hundreds of pages) is not one sudden jump in the sitemap that search
+    engines could read as mass-generated content. Every page is reachable at once, but a storm page is indexed and
+    listed in the sitemap (and so sent to Bing by IndexNow) only once released: at most 15 a day
+    (`storms.DAILY_RELEASE`), named storms first, then towns by population, then the other great days; kept in
+    fr_wind.db meta `released`. Only ever released: towns with 3 storm days in the last 3 years, and national days
+    that are named storms or among each year's 10 windiest. A département page is indexed once one of its towns is.
+    The other day pages stay reachable but noindex.
   - The first version's `/fr/rafales/<département>` pages redirect (301) to the département page, or the index.
   - Sync (`FR_WIND_SYNC=1` or `wxreport fr-wind sync`): hourly gusts, daily hail/thunder flags, then the vigilance
-    colours of the storm days; daily afterwards. `wxreport fr-wind status` lists the town pages.
+    colours of the storm days; daily afterwards. `wxreport fr-wind status` lists the town pages and how many are released.
 - **Reports overview** `/fr/releves` (and `/fr/en/reports`), like the US `/reports`: the full report, the five
   claim types and a comparison; linked from the Relevés menu ("Tous les relevés").
 - Not done yet: Google Search Console property for `/fr` (needs the founder's account), and more named storms in
