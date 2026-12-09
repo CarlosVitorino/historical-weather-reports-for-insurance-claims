@@ -124,8 +124,11 @@ to the visit it came from. No advertising or third-party tracking cookies.</p>
 <h2>Visit statistics</h2>
 <p>We count visits to our public pages with Umami, which we run on our own server. It sets no cookies and does not
 store your network (IP) address. It records the page, the site that sent you, your browser, device type and country,
-and a few clicks such as opening the order page. It never sees your address, email or order: order pages are not
-counted, and anything typed into a link is removed before it is sent.</p>
+and a few clicks such as opening the order page. If you arrived from one of our ads, it also records the campaign
+and the search words that showed the ad (the link's "utm" tags). When a payment goes through, it records one
+"purchase" event with the amount and currency, under a generic address. It never sees your address, email or order:
+order pages are not counted, and anything typed into a link is removed before it is sent. We don't send your visit or
+purchase to advertising platforms.</p>
 
 <h2>Who else sees your data</h2>
 <ul>

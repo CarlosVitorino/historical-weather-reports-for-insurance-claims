@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
 from .. import site, store as store_mod
 from ..fulfil import order_dir
@@ -545,9 +545,13 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
                  f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
 
+        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents_fr, o["currency"] or "EUR", "fr") \
+            if s in ("paid", "generating", "ready", "failed") else ""
+
         def show(title, kind, head, text, refresh=None):
             return inner(title, t("Votre relevé météo", "Your weather report"),
-                         where + f'<div class="panel">{site.status_block(kind, head, text)}</div>', refresh=refresh,
+                         where + f'<div class="panel">{site.status_block(kind, head, text)}</div>{paid}',
+                         refresh=refresh,
                          eyebrow=t("Étape 3 sur 3", "Step 3 of 3"), lang=lang,
                          alt=private_alt(f"{PREFIX}/commandes/{oid}/{token}"))
 
@@ -569,6 +573,25 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                         f'<p class="fine">{t("Ajoutez cette page à vos favoris pour le retélécharger.", "Bookmark this page to download it again. The report is in French, for your insurer.")}{sent}</p>')
         h, x = fr_site.status_text("refunded" if s == "refunded" else "failed", lang)
         return show(h, "bad", h, x.format(email=email))
+
+    # -- paid-ads storm targets (docs/ads-trial-plan.md) ---------------------------------------------------------
+    @app.get("/api/fr/ads-targets.json")
+    @app.get("/api/fr/ads-targets.csv")
+    def fr_ads_targets(request: Request, key: str = ""):
+        """Where a storm hit in the last weeks, for the Google Ads Script that steers the storm-surge campaign.
+        Secret key (ADS_TARGETS_KEY) in the query; without one set, the endpoint doesn't exist."""
+        import secrets as _secrets
+        from . import adtargets
+        if not cfg.ads_targets_key or not _secrets.compare_digest(key.encode(), cfg.ads_targets_key.encode()) \
+                or db is None:
+            raise HTTPException(404)
+        adtargets.refresh_in_background(db)
+        cached = storms.CACHE.get(db, wait=5)
+        data = adtargets.build(db, cached["towns"] if cached else None)
+        headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+        if request.url.path.endswith(".csv"):
+            return PlainTextResponse(adtargets.to_csv(data), media_type="text/csv; charset=utf-8", headers=headers)
+        return JSONResponse(data, headers=headers)
 
     # -- order form API -----------------------------------------------------------------------------------------
     @app.get("/api/fr/suggest")

@@ -136,7 +136,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         detail = {}
         if host and host != request.url.hostname:
             detail["referrer"] = host
-        for k in ("utm_source", "utm_medium", "utm_campaign"):
+        for k in ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"):
             if request.query_params.get(k):
                 detail[k] = request.query_params[k][:100]
         if request.url.path != "/":
@@ -475,9 +475,12 @@ is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_a
         s = o["status"]
         where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
 
+        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents, o["currency"], "us") \
+            if s in ("paid", "generating", "ready", "failed") else ""
+
         def show(title, kind, head, text, refresh=None):
             return inner_page(title, "Your weather report", where + f'<div class="panel">'
-                              f'{site.status_block(kind, head, text)}</div>', refresh, eyebrow="Step 3 of 3")
+                              f'{site.status_block(kind, head, text)}</div>{paid}', refresh, eyebrow="Step 3 of 3")
 
         if s in ("draft", "checkout"):
             return show("Waiting for payment", "wait", "Waiting for payment confirmation…",

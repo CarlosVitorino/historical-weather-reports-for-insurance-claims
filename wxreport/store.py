@@ -198,10 +198,32 @@ class Store:
                           COUNT(DISTINCT visitor) visitors
                    FROM events WHERE ts>=? AND kind='page_view' GROUP BY 1 ORDER BY visitors DESC LIMIT 20""",
                 (since,))]
+            # Paid campaigns: each visitor counts once, under the first tagged page they landed on (first touch);
+            # their orders follow them. Ads carry utm_* tags (Google Ads final URL suffix), never click ids.
+            campaigns = [dict(r) for r in c.execute(
+                """WITH ft AS (
+                       SELECT visitor, json_extract(detail,'$.utm_source') src,
+                              COALESCE(json_extract(detail,'$.utm_campaign'), '') campaign,
+                              COALESCE(json_extract(detail,'$.utm_term'), '') term, MIN(id)
+                       FROM events WHERE ts>=? AND kind IN ('page_view','order_view') AND visitor IS NOT NULL
+                             AND json_extract(detail,'$.utm_source') IS NOT NULL GROUP BY visitor)
+                   SELECT ft.src, ft.campaign, ft.term, COUNT(DISTINCT ft.visitor) visitors, COUNT(o.id) orders,
+                          COALESCE(SUM(o.paid_at IS NOT NULL AND o.status!='refunded'), 0) paid,
+                          group_concat(CASE WHEN o.paid_at IS NOT NULL AND o.status!='refunded'
+                                            THEN o.currency || ':' || o.amount_cents END) amounts
+                   FROM ft LEFT JOIN orders o ON o.visitor = ft.visitor
+                   GROUP BY 1, 2, 3 ORDER BY paid DESC, visitors DESC LIMIT 40""", (since,))]
+            for r in campaigns:
+                by_cur: dict[str, int] = {}
+                for a in (r.pop("amounts") or "").split(","):
+                    if ":" in a:
+                        cur, cents = a.split(":", 1)
+                        by_cur[cur or "USD"] = by_cur.get(cur or "USD", 0) + int(cents or 0)
+                r["revenue"] = by_cur
             by_status = {r[0]: r[1] for r in c.execute(
                 "SELECT status, COUNT(*) FROM orders WHERE created_at>=? GROUP BY 1", (since,))}
         for d in daily:
             d["revenue_cents"] = revenue_by_day.get(d["day"], 0)
         return {"counts": counts, "visitors": visitors, "paid_orders": rev[0], "revenue_cents": rev[1],
                 "refunds": refunds, "daily": daily, "form_errors": errors, "referrers": referrers, "pages": landing,
-                "orders_by_status": by_status}
+                "orders_by_status": by_status, "campaigns": campaigns}

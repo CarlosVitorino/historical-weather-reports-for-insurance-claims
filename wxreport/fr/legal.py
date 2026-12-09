@@ -132,8 +132,11 @@ commande à la visite d'origine. Aucun cookie publicitaire ou de suivi tiers.</p
 <h2>Statistiques de visite</h2>
 <p>Nous comptons les visites des pages publiques avec Umami, installé sur notre propre serveur. Umami ne dépose aucun
 cookie et ne conserve pas votre adresse IP. Il enregistre la page, le site d'origine, le navigateur, le type
-d'appareil, le pays et quelques clics (comme l'ouverture de la page de commande). Il ne voit jamais votre adresse,
-votre e-mail ni votre commande : les pages de commande ne sont pas comptées.</p>
+d'appareil, le pays et quelques clics (comme l'ouverture de la page de commande). Si vous arrivez par l'une de nos
+annonces, il enregistre aussi la campagne et les mots de recherche qui l'ont affichée (les balises « utm » du lien).
+Quand un paiement aboutit, il enregistre un seul événement « achat » avec le montant et la devise, sous une adresse
+générique. Il ne voit jamais votre adresse, votre e-mail ni votre commande : les pages de commande ne sont pas
+comptées. Nous ne transmettons ni votre visite ni votre achat aux plateformes publicitaires.</p>
 <h2>Qui d'autre voit vos données</h2>
 <ul><li><b>Creem</b> traite le paiement comme marchand officiel. Nous ne voyons jamais vos données de carte.</li>
 <li><b>Resend</b> envoie l'e-mail contenant votre relevé.</li>

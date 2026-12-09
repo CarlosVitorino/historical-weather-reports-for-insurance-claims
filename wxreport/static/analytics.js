@@ -10,6 +10,8 @@
      sample_report  the sample PDF is opened         where: nav | menu | page
      storm_day      another storm day on a city page via: chip | list | pager | latest   (storm-city.js)
      storm_filter   the Storm Reports filters        (storm-filters.js)
+     purchase       a payment confirmed, once per order: revenue, currency (USD | EUR), market (us | fr)
+                    (site.purchase_beacon, on the order status page; sent with the address /orders/paid)
 
    A browser the owner switched off in /admin (localStorage umami.disabled) sends nothing: the tracker checks it. */
 (function () {
@@ -22,6 +24,8 @@
       var kept = new URLSearchParams();
       url.searchParams.forEach(function (v, k) { if (KEEP.test(k)) kept.append(k, v); });
       url.search = kept.toString();
+      // Order pages hold the order token in their address: only the purchase event is sent from them, as /orders/paid.
+      if (/^\/(orders|order|fr\/commandes?)\//.test(url.pathname)) { url.pathname = "/orders/paid"; url.search = ""; }
       payload.url = url.origin + url.pathname + url.search;
     } catch (e) {
       return false;

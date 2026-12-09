@@ -793,13 +793,37 @@ WARNING_VIS = """<svg viewBox="0 0 300 150" role="img" aria-label="A property in
 ANALYTICS = ""
 
 
+_UMAMI: tuple[str, str] | None = None   # (website id, host) once configured
+
+
 def configure_analytics(website_id: str, base_url: str) -> None:
-    global ANALYTICS
+    global ANALYTICS, _UMAMI
     host = base_url.split("//", 1)[-1].split("/", 1)[0].split(":", 1)[0]
-    ANALYTICS = "" if not re.fullmatch(r"[0-9a-f-]{36}", website_id or "") else (
+    ok = bool(re.fullmatch(r"[0-9a-f-]{36}", website_id or ""))
+    _UMAMI = (website_id, host) if ok else None
+    ANALYTICS = "" if not ok else (
         f'<script defer src="{asset("analytics.js")}"></script>'
         f'<script defer src="/u/script.js" data-website-id="{website_id}" data-domains="{escape(host, quote=True)}" '
         'data-exclude-hash="true" data-before-send="weScrub"></script>')
+
+
+def purchase_beacon(oid: str, amount_cents: int | None, currency: str | None, market: str) -> str:
+    """The one Umami event on a private page: "purchase", with revenue and currency for Umami's Revenue and
+    Attribution reports, sent once per order (localStorage) when its status page first shows a confirmed payment.
+    The tracker runs with auto-track off, so no page view is sent, and weScrub replaces the page address (it holds
+    the order token) with /orders/paid. Same browser, so Umami ties the sale to the visit's campaign tags."""
+    if not _UMAMI or not amount_cents:
+        return ""
+    website_id, host = _UMAMI
+    data = json.dumps({"revenue": round(amount_cents / 100, 2), "currency": (currency or "USD").upper(),
+                       "market": market})
+    key = json.dumps("we_paid_" + oid)
+    return (f'<script defer src="{asset("analytics.js")}"></script>'
+            f'<script defer src="/u/script.js" data-website-id="{website_id}" data-domains="{escape(host, quote=True)}" '
+            'data-auto-track="false" data-exclude-hash="true" data-before-send="weScrub"></script>'
+            '<script>addEventListener("load",function(){try{var k=' + key + ';'
+            'if(localStorage.getItem(k)||!window.umami)return;'
+            'umami.track("purchase",' + data + ');localStorage.setItem(k,"1")}catch(e){}});</script>')
 
 
 def layout(title: str, body: str, refresh: int | None = None, description: str = "", map_assets: bool = False,

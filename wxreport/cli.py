@@ -41,12 +41,20 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("fr-wind", help="French storm pages data (/fr/tempetes): load gusts from Météo-France files.")
     w.add_argument("action", choices=["sync", "latest", "status"])
     w.add_argument("--dep", action="append", help="Only this département (repeatable), e.g. --dep 29")
+    t = sub.add_parser("fr-ads-targets", help="Where a storm hit France recently: the places for the paid storm-surge "
+                                              "campaign (towns with 100 km/h gusts or hail, départements under "
+                                              "orange/red vigilance).")
+    t.add_argument("--days", type=int, default=42, help="Window: storms of the last N days (default 42).")
+    t.add_argument("--csv", action="store_true", help="CSV for Google Ads Editor instead of JSON.")
+    t.add_argument("--no-refresh", action="store_true", help="Don't read the latest vigilance bulletins first.")
     n = sub.add_parser("indexnow", help="Submit the live sitemap's new and changed URLs to IndexNow (Bing) now "
                                         "(also runs daily inside the server).")
     n.add_argument("--all", action="store_true", help="Submit every URL, not only new and changed ones.")
     a = ap.parse_args(argv)
     if a.cmd == "indexnow":
         return indexnow_cmd(a.all)
+    if a.cmd == "fr-ads-targets":
+        return fr_ads_targets_cmd(a.days, a.csv, not a.no_refresh)
     if a.cmd == "fr-wind":
         return fr_wind_cmd(a.action, a.dep)
     if a.cmd == "fr-report":
@@ -110,6 +118,19 @@ def storms_cmd(action: str) -> int:
     print(f"{db.count()} reports, NCEI through {db.get_meta('ncei_through')}, last sync {db.get_meta('synced')}")
     print(f"{len(live)} city pages since {storms.PAGES_SINCE}: " +
           ", ".join(sorted(storms.CITIES[g].label for g in live)))
+    return 0
+
+
+def fr_ads_targets_cmd(days: int, as_csv: bool, refresh: bool) -> int:
+    import json
+    from .fr import adtargets, storms, wind
+    db = wind.WindDB(config.load().data_dir / "fr_wind.db")
+    if refresh:
+        print(adtargets.refresh_vigilance(db), "vigilance days read", file=sys.stderr)
+    by_town = storms.all_storm_days(db)
+    towns = [(storms.COMMUNES[i], d) for i, d in by_town.items()]
+    data = adtargets.build(db, towns, window_days=days)
+    print(adtargets.to_csv(data) if as_csv else json.dumps(data, ensure_ascii=False, indent=1))
     return 0
 
 

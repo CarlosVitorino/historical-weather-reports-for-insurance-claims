@@ -33,6 +33,11 @@ def _money(cents) -> str:
     return f"${(cents or 0) / 100:,.2f}"
 
 
+def _revenue(by_currency: dict[str, int]) -> str:
+    sym = {"USD": "$", "EUR": "€"}
+    return " + ".join(f"{sym.get(c, c + ' ')}{v / 100:,.2f}" for c, v in sorted(by_currency.items())) or ""
+
+
 def _pct(a, b) -> str:
     return f"{100 * a / b:.0f}%" if b else "—"
 
@@ -86,6 +91,11 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
         for d in st["daily"]) or '<tr><td colspan="8" class="muted">No activity yet.</td></tr>'
     refs = "".join(f"<tr><td>{escape(str(r['src']))}</td><td>{r['visitors']}</td><td>{r['views']}</td></tr>"
                    for r in st["referrers"]) or '<tr><td colspan="3" class="muted">No visits yet.</td></tr>'
+    camps = "".join(
+        f"<tr><td>{escape(str(r['src']))}</td><td>{escape(r['campaign'])}</td><td>{escape(r['term'])}</td>"
+        f"<td>{r['visitors']}</td><td>{r['orders']}</td><td>{r['paid']}</td>"
+        f"<td>{_pct(r['paid'], r['visitors'])}</td><td>{_revenue(r['revenue'])}</td></tr>"
+        for r in st["campaigns"]) or '<tr><td colspan="8" class="muted">No tagged visits yet (utm_source).</td></tr>'
     pages = "".join(f"<tr><td>{escape(str(r['path']))}</td><td>{r['visitors']}</td><td>{r['views']}</td></tr>"
                     for r in st["pages"]) or '<tr><td colspan="3" class="muted">No visits yet.</td></tr>'
     errs = "".join(f"<tr><td>{escape(str(r['reason']))}</td><td>{r['n']}</td></tr>"
@@ -123,6 +133,9 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
 <th>To payment</th><th>Paid</th><th>Revenue</th><th>Downloads</th></tr>{daily}</table></div>
 <h2>Where visitors came from</h2><div class="wrap"><table><tr><th>Source (utm_source or referrer)</th><th>Visitors</th>
 <th>Views</th></tr>{refs}</table></div>
+<h2>Campaigns (first tagged visit, utm_*)</h2><div class="wrap"><table><tr><th>Source</th><th>Campaign</th>
+<th>Term</th><th>Visitors</th><th>Orders</th><th>Paid</th><th>Visitor → paid</th><th>Revenue</th></tr>{camps}</table></div>
+<p class="muted">Cost per sale = the campaign's spend in Google Ads ÷ Paid. Paid comes from creem's signed webhook.</p>
 <h2>Pages viewed</h2><div class="wrap"><table><tr><th>Page</th><th>Visitors</th><th>Views</th></tr>{pages}</table></div>
 <h2>Why order forms were rejected</h2><div class="wrap"><table><tr><th>Reason</th><th>Count</th></tr>{errs}</table></div>
 <h2 id="orders">Orders <span class="muted" style="font-weight:400;font-size:.9rem">({escape(by_status)})</span></h2>
