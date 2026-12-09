@@ -52,6 +52,7 @@ class Settings:
     umami_website_id: str = ""  # Umami (stats.huntingapps.io) website id; empty: no tracker, e.g. in development
     creem_product_id_fr: str = ""   # the French report: a creem product priced in EUR
     price_cents_fr: int = 999       # shown on the French pages, in euro cents incl. VAT (creem charges the product)
+    indexnow_key: str = ""          # IndexNow (Bing): served at /<key>.txt; empty: no IndexNow submissions
 
     @property
     def payments_ready(self) -> bool:
@@ -102,4 +103,5 @@ def load() -> Settings:
         umami_website_id=os.environ.get("UMAMI_WEBSITE_ID", "").strip(),
         creem_product_id_fr=os.environ.get("CREEM_PRODUCT_ID_FR", "").strip(),
         price_cents_fr=int(os.environ.get("PRICE_CENTS_FR", "999")),
+        indexnow_key=os.environ.get("INDEXNOW_KEY", "").strip(),
     )
