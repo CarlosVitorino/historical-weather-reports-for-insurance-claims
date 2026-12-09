@@ -121,6 +121,20 @@ season test), animaux, simulation, comparateur, pas cher, résiliation, loi hamo
   paperwork, not insurance.
 - Add "gratuit" to evergreen once a week of search terms shows those clickers don't buy.
 
+### Angle check (2026-12-09): wind stays the lead; rain/roof leak is the second angle
+Full reasoning: `docs/reports/France - which damage angle for pages and ads.md`.
+- **Surge**: wind only, unchanged. Add phrase match "preuve vent 100 km/h assurance" and "assurance demande preuve
+  vent".
+- **Evergreen**: add a small "Fuite toiture / forte pluie" ad group.
+  - Phrase match: "fuite toiture forte pluie assurance", "infiltration toiture assurance", "fuite toiture assurance
+    tempête".
+  - Cap 1,00 €.
+  - Négatifs: couvreur, devis, réparation, bâche, locataire, propriétaire, copropriété, syndic, bail.
+  - Lands on a new roof-leak guide (to write).
+  - Never promise rain "at your address" for the last two months: COMEPHORE is published 1–2 months late.
+- **No ads** for lightning (no open strike data), flood or drought (decided by the CatNat decree), or frost (too small).
+  Hail only as an optional summer test (June–August, "grêle toiture assurance", cap 0,50 €, no car terms).
+
 ### Options to buy more visibility later (not in the trial)
 
 | Family | Examples (vol/month) | CPC est. | Use | Risk |
