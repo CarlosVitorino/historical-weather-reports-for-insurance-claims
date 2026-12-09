@@ -41,7 +41,12 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("fr-wind", help="French storm pages data (/fr/tempetes): load gusts from Météo-France files.")
     w.add_argument("action", choices=["sync", "latest", "status"])
     w.add_argument("--dep", action="append", help="Only this département (repeatable), e.g. --dep 29")
+    n = sub.add_parser("indexnow", help="Submit the live sitemap's new and changed URLs to IndexNow (Bing) now "
+                                        "(also runs daily inside the server).")
+    n.add_argument("--all", action="store_true", help="Submit every URL, not only new and changed ones.")
     a = ap.parse_args(argv)
+    if a.cmd == "indexnow":
+        return indexnow_cmd(a.all)
     if a.cmd == "fr-wind":
         return fr_wind_cmd(a.action, a.dep)
     if a.cmd == "fr-report":
@@ -71,6 +76,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     print(f"{rid}\n{path}")
+    return 0
+
+
+def indexnow_cmd(everything: bool) -> int:
+    import requests
+    from . import indexnow
+    cfg = config.load()
+    if not indexnow.enabled(cfg):
+        print("error: set INDEXNOW_KEY (8-128 letters, digits or dashes) and an https BASE_URL", file=sys.stderr)
+        return 2
+    key = requests.get(f"{cfg.base_url}/{cfg.indexnow_key}.txt", timeout=30)
+    if key.status_code != 200 or key.text.strip() != cfg.indexnow_key:
+        print(f"error: {cfg.base_url}/{cfg.indexnow_key}.txt does not serve the key; restart the server with "
+              "INDEXNOW_KEY set first", file=sys.stderr)
+        return 2
+    sitemap = requests.get(f"{cfg.base_url}/sitemap.xml", timeout=60)
+    sitemap.raise_for_status()
+    print(indexnow.run_once(cfg, sitemap.text, force=everything), "URLs submitted")
     return 0
 
 

@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import config, content, housekeeping, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -76,6 +76,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             storms.start(storm_db)   # Storm Reports: first load, then hourly Local Storm Reports, daily NCEI
         if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
             fr_wind.start(wind_db)   # French storm pages: daily maximum gusts from Météo-France
+        indexnow.start(cfg, sitemap_xml)   # Bing: daily, the sitemap's new and changed URLs (needs INDEXNOW_KEY)
         yield
 
     app = FastAPI(title=site.BRAND, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -328,12 +329,18 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def robots():
         return seo.robots(base)
 
+    def sitemap_xml() -> str:
+        return seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db),
+                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base)})
+
     @app.get("/sitemap.xml")
     def sitemap():
-        return Response(seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db),
-                                    alternates={"/": fr_web.home_alternates(base),
-                                                **fr_web.sitemap_alternates(base)}),
-                        media_type="application/xml")
+        return Response(sitemap_xml(), media_type="application/xml")
+
+    if indexnow.valid_key(cfg.indexnow_key):
+        @app.get(f"/{cfg.indexnow_key}.txt", response_class=PlainTextResponse)
+        def indexnow_key():   # proves to IndexNow that the key belongs to this site
+            return cfg.indexnow_key
 
     @app.post("/order", response_class=HTMLResponse)
     def order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),

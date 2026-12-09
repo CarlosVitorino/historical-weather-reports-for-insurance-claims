@@ -72,6 +72,15 @@ every query key but the filters, `day`, `loss_date` and `utm_*` before anything 
 `order_cta`, `order_submit`, `sample_report`, `storm_day`, `storm_filter`. To leave your own visits out, open /admin
 on each browser and device and press "Don't count this browser" (Umami's `umami.disabled` plus our `nostats` cookie).
 
+### IndexNow (Bing)
+
+With `INDEXNOW_KEY` set (8–128 letters, digits or dashes), the server answers `/<key>.txt` with the key and, 15
+minutes after start-up and then daily, submits the sitemap's new and changed URLs (by `lastmod`) to
+api.indexnow.org, which passes them to Bing, Yandex, Seznam and Naver. What was submitted is kept in
+`DATA_DIR/indexnow.json`; the first run submits every URL. `wxreport indexnow` submits now, `--all` resubmits
+everything. Nothing is sent from development (non-https or `.test`/`.local` base URLs). Google ignores IndexNow and
+keeps reading `sitemap.xml`.
+
 ### Report types
 
 One engine, one price. `wxreport/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,
