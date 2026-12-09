@@ -17,7 +17,7 @@ from . import PREFIX
 from .departements import DEPARTEMENTS
 from .storms import CITY_MIN_DAYS, SECTION, STRONG_KMH, Commune, compass, indexable
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, named_for
+from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, lowland, named_for
 
 MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -144,7 +144,7 @@ def station_list(stations: list[dict], town: Commune | None, day: date) -> str:
         where = (f"{s['km']:.1f} km {compass(s['bearing'])} du centre de {town.name}".replace(".", ",") if town
                  else DEPARTEMENTS.get(s["dep"], ("",))[0])
         meta = [f"{s['alt']:.0f} m d'altitude" if s["alt"] is not None else "",
-                "station de montagne" if not s["low"] else ""]
+                EXPOSED.get(s.get("num"), "station de montagne") if not s["low"] else ""]
         extra = f'<p class="sr-remark">{escape(" · ".join(seen)).capitalize()}</p>' if seen else ""
         when = hm(s["at"]) if s.get("at") and s["gust"] is not None else ""
         rows += (f'<li class="k-{kind}"><span class="sr-t">{escape(when)}</span><div><b>{escape(head)}</b>'
@@ -442,7 +442,7 @@ def day_page(day: str, rows: list[dict], towns: list[tuple[Commune, dict]], pric
     d = date.fromisoformat(day)
     n = named_for(day)
     for r in rows:
-        r["gust"], r["low"] = r["fxi"] * 3.6, (r.get("alt") or 0) < LOWLAND_MAX_ALT
+        r["gust"], r["low"] = r["fxi"] * 3.6, lowland(r.get("num"), r.get("alt"))
         r["grele"] = r["orag"] = 0
         r["km"] = r["bearing"] = 0
     low = [r for r in rows if r["low"] and r["dep"] in DEPARTEMENTS]
@@ -468,8 +468,12 @@ def day_page(day: str, rows: list[dict], towns: list[tuple[Commune, dict]], pric
         town_block = f'<section class="sr-block"><h2>Communes touchées</h2><ul class="sr-chips">{chips}</ul></section>'
     mountain_block = ""
     if mountain:
-        mountain_block = (f'<details class="sr-more"><summary>{plural(len(mountain), "station de montagne", "stations de montagne")} au-dessus '
-                          f'de {LOWLAND_MAX_ALT} m</summary>{station_list(mountain[:30], None, d)}</details>')
+        what = (f'{plural(len(mountain), "station de montagne", "stations de montagne")} au-dessus de {LOWLAND_MAX_ALT} m'
+                if not any(r.get("num") in EXPOSED for r in mountain) else
+                f'{plural(len(mountain), "station non comptée", "stations non comptées")} (montagne au-dessus de '
+                f'{LOWLAND_MAX_ALT} m, ou capteur en hauteur comme la tour Eiffel)')
+        mountain_block = (f'<details class="sr-more"><summary>{what}</summary>'
+                          f'{station_list(mountain[:30], None, d)}</details>')
     body = f"""<div class="sr-wrap sr-wide">{crumbs([("Accueil", PREFIX), ("Tempêtes", SECTION), (day_fr(d), None)])}
 <header class="sr-intro"><p class="eyebrow">Tempêtes</p><h1>{escape(h1)}</h1><p class="lede">{lede}</p></header>
 <section class="sr-block">{figures}

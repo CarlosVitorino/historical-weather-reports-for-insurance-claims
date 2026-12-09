@@ -31,6 +31,16 @@ STORM_MIN_STATIONS = 5          # a "storm day" page needs at least this many st
 # Only stations below this altitude count towards a storm day or a département's storm list: summit stations
 # (Pic du Midi, Mont Aigoual, the Alps) pass 100 km/h on ordinary days. Day pages still list every station.
 LOWLAND_MAX_ALT = 800
+# Stations whose wind sensor is not at the usual 10 m: they never count towards a storm day, like summit stations.
+# TOUR EIFFEL measures at the top of the tower, ~300 m above the street: it passed 100 km/h on 33 days in 2023-26
+# while the Paris ground stations read 70-80 km/h, and each time it marked ~90 Paris-area towns as storm-hit.
+EXPOSED = {"75107005": "anémomètre au sommet de la tour Eiffel"}
+EXPOSED_SQL = ",".join(f"'{n}'" for n in EXPOSED)   # station numbers are digits, safe to inline
+
+
+def lowland(num: str | None, alt: float | None) -> bool:
+    """True if the station's gusts count towards a storm day: below LOWLAND_MAX_ALT and not an exposed sensor."""
+    return (alt or 0) < LOWLAND_MAX_ALT and num not in EXPOSED
 PARIS = ZoneInfo(TZ)
 
 # slug: (name, first day, last day). Only storms whose dates have been checked; add others the same way.
@@ -113,8 +123,9 @@ class WindDB:
     def storm_days(self, limit: int = 60) -> list[dict]:
         ms = STORM_KMH / 3.6
         with closing(self._conn()) as c:
-            rows = c.execute("""SELECT d.day, COUNT(*) n, MAX(d.fxi) top FROM daymax d JOIN station s USING (num)
+            rows = c.execute(f"""SELECT d.day, COUNT(*) n, MAX(d.fxi) top FROM daymax d JOIN station s USING (num)
                                 WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?
+                                      AND d.num NOT IN ({EXPOSED_SQL})
                                 GROUP BY d.day HAVING n >= ? ORDER BY n DESC, d.day DESC LIMIT ?""",
                              (ms - 1e-9, HISTORY_FROM.isoformat(), LOWLAND_MAX_ALT, STORM_MIN_STATIONS,
                               limit)).fetchall()

@@ -122,3 +122,21 @@ def test_endpoint_needs_its_key(tmp_path, brest_db, monkeypatch):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     assert set(r.json()) >= {"active", "departements", "towns", "since", "towns_ready"}
     assert on.get("/api/fr/ads-targets.csv?key=s3cret").text.startswith("kind,name")
+
+
+def test_eiffel_tower_sensor_is_not_a_storm(brest_db):
+    """TOUR EIFFEL measures ~300 m above the street: its gusts must not mark Paris-area towns as storm-hit."""
+    from contextlib import closing
+    with closing(brest_db._conn()) as c, c:
+        row = c.execute("SELECT * FROM daymax WHERE num='29075001' AND day='2023-11-02'").fetchone()
+        cols = row.keys()
+        vals = dict(row) | {"num": "75107005", "day": "2026-11-20"}
+        c.execute(f"INSERT INTO daymax ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [vals[k] for k in cols])
+        st = c.execute("SELECT * FROM station WHERE num='29075001'").fetchone()
+        svals = dict(st) | {"num": "75107005", "name": "TOUR EIFFEL", "lat": 48.8583, "lon": 2.2945, "alt": 330.0,
+                            "dep": "75"}
+        c.execute(f"INSERT INTO station ({','.join(st.keys())}) VALUES ({','.join('?' * len(st.keys()))})",
+                  [svals[k] for k in st.keys()])
+    assert not wind.lowland("75107005", 330.0) and wind.lowland("29075001", 94.0)
+    data = adtargets.build(brest_db, towns(brest_db), today=date(2026, 12, 9))
+    assert data["towns"] == []                      # 144 km/h at the top of the tower, no Paris town targeted

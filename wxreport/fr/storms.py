@@ -4,7 +4,7 @@ The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-p
 * A **town page** (every commune of 20,000+ people in metropolitan France, wxreport/data/fr_communes.csv) exists once a
   storm day hits it on or after PAGES_SINCE; it then shows its whole history since HISTORY_FROM. New towns appear as
   new storms happen.
-* A town's **storm day**: a Météo-France station below LOWLAND_MAX_ALT within the town's radius measured a gust of
+* A town's **storm day**: a Météo-France station below LOWLAND_MAX_ALT (and not an exposed sensor, wind.EXPOSED) within the town's radius measured a gust of
   STORM_KMH or more, or a station within the radius observed hail. Thunderstorms seen at a station are shown, but
   are too common (most summer days somewhere) to make a storm day on their own.
 * A storm day with an orange or red vigilance for violent wind or thunderstorms in the town's département is
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, slug
+from .wind import EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, lowland, slug
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days
@@ -123,8 +123,9 @@ def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
         c.executemany("INSERT INTO near_num VALUES (?)", [(n,) for n in nums])
         # What makes a storm day: lowland gusts of STORM_KMH+ and hail, read first (few rows) ...
         trig: dict[str, set[str]] = {}
-        for r in c.execute("""SELECT d.num, d.day FROM daymax d JOIN near_num USING (num) JOIN station s USING (num)
-                              WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?""",
+        for r in c.execute(f"""SELECT d.num, d.day FROM daymax d JOIN near_num USING (num) JOIN station s USING (num)
+                              WHERE d.fxi >= ? AND d.day >= ? AND COALESCE(s.alt, 0) < ?
+                                    AND d.num NOT IN ({EXPOSED_SQL})""",
                            (ms, since, LOWLAND_MAX_ALT)):
             trig.setdefault(r["num"], set()).add(r["day"])
         for r in c.execute("SELECT f.num, f.day FROM flag f JOIN near_num USING (num) WHERE f.grele = 1 AND f.day >= ?",
@@ -161,7 +162,7 @@ def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
                     continue
                 st.append(s | {"gust": gust[0] if gust else None, "at": gust[1] if gust else None,
                                "hrs": gust[2] if gust else None, "grele": fl[0], "orag": fl[1],
-                               "low": (s["alt"] or 0) < LOWLAND_MAX_ALT})
+                               "low": lowland(s["num"], s["alt"])})
             low_gusts = [x["gust"] for x in st if x["low"] and x["gust"] is not None]
             vw, vo = vig.get((day, town.dep), (1, 1))
             known = day in vig_read

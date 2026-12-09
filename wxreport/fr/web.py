@@ -330,7 +330,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                 raise HTTPException(404)
             return RedirectResponse(wind.day_path(max(days, key=lambda d: d["n"])["day"]), status_code=301)
         rows = db.day(key)
-        low = [r for r in rows if (r["alt"] or 0) < wind.LOWLAND_MAX_ALT and r["fxi"] * 3.6 >= wind.STORM_KMH]
+        low = [r for r in rows if wind.lowland(r["num"], r["alt"]) and r["fxi"] * 3.6 >= wind.STORM_KMH]
         if len(low) < wind.STORM_MIN_STATIONS:
             raise HTTPException(404)
         log_view(request)
