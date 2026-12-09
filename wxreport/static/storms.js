@@ -5,6 +5,7 @@
   var MARK = {
     hail: '<div style="width:10px;height:10px;background:#3d7fc2;transform:rotate(45deg);border:1px solid #fff"></div>',
     wind: '<div style="width:10px;height:10px;border-radius:50%;background:#6b4fa0;border:1px solid #fff"></div>',
+    station: '<div style="width:8px;height:8px;border-radius:50%;background:#8a94a3;border:1px solid #fff"></div>',
     tornado: '<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;' +
              'border-bottom:12px solid #d9442e"></div>'
   };

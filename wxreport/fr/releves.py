@@ -376,6 +376,9 @@ def menu(lang: str = "fr") -> list[tuple[str, str, str]]:
             *((_en(r, "name"), url(r, "en"), _en(r, "menu")) for r in RELEVES)]
 
 
+INDEX = {"fr": f"{PREFIX}/releves", "en": f"{EN_PREFIX}/reports"}    # the overview of every report
+
+
 def alternates(r: "Releve") -> dict:
     return {"fr": r.path, "en": url(r, "en")}
 

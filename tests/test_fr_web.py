@@ -1,5 +1,6 @@
 """The French site: /fr pages, hreflang, sitemap, storm pages and the order path with fake payments."""
 import gzip
+from datetime import date
 import re
 from dataclasses import replace
 
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot, no_map_tiles  # noqa: F401 (autouse)
 from wxreport import config, web
-from wxreport.fr import geocode, report as fr_report, wind
+from wxreport.fr import geocode, report as fr_report, storms, wind
 
 LOC = geocode.Location(ADDRESS, "10 Rue de Siam 29200 Brest", 48.3904, -4.4861, "29019", "Brest", "29200", "29",
                        "ban", "Europe/Paris")
@@ -79,31 +80,55 @@ def test_sitemap_lists_french_pages_with_alternates(env):
     assert "/fr/commande/" not in xml
 
 
-def test_storm_pages_need_data(env, tmp_path):
+def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     _, client, db = env
     r = client.get("/fr/tempetes")     # linked from the menu, so a short "loading" page, not indexed, instead of a 404
     assert r.status_code == 200 and "en cours de chargement" in r.text and 'content="noindex' in r.text
-    assert client.get("/fr/rafales/finistere").status_code == 404
+    assert client.get("/fr/rafales/finistere", follow_redirects=False).headers["location"] == "/fr/tempetes"
+    assert client.get("/fr/tempetes/finistere/brest").status_code == 404
     path = tmp_path / "H_29.csv.gz"
     path.write_bytes(gzip.compress(hourly_csv().encode()))
     stations, days = wind.daily_max(path, wind.HISTORY_FROM)
     assert set(stations) == {"29075001", "29019001", "29190001"}
     top = days[("29075001", "2023-11-02")]
     assert round(top[0] * 3.6) == 144
-    # A storm day needs five stations at 100 km/h; the fixture has two, so add three copies.
+    # A national storm day needs five lowland stations at 100 km/h; the fixture has two, so add three copies.
     for i in range(3):
         stations[f"2900000{i}"] = ("TEST", 48.4, -4.4, 10.0)
         days[(f"2900000{i}", "2023-11-02")] = top
     db.load("29", stations, days)
+    db.set_meta("synced", "2023-11-03T06:00:00+00:00")
     assert [d["day"] for d in db.storm_days()] == ["2023-11-02"]
-    r = client.get("/fr/tempetes")
-    assert r.status_code == 200 and "/fr/tempetes/2023-11-02" in r.text
     r = client.get("/fr/tempetes/2023-11-02")
     assert r.status_code == 200 and "Brest-Guipavas" in r.text and "144 km/h" in r.text
     assert client.get("/fr/tempetes/ciaran", follow_redirects=False).headers["location"] == "/fr/tempetes/2023-11-02"
-    r = client.get("/fr/rafales/finistere")
-    assert r.status_code == 200 and "2023" in r.text
-    assert "/fr/tempetes/2023-11-02" in client.get("/sitemap.xml").text
+    # Town pages exist only for storms from PAGES_SINCE on: none yet, but the index lists the great storms.
+    r = client.get("/fr/tempetes")
+    assert r.status_code == 200 and "/fr/tempetes/2023-11-02" in r.text and "/fr/tempetes/finistere/brest" not in r.text
+    # A storm after the pages started creates Brest's page, with its whole history.
+    monkeypatch.setattr(storms, "PAGES_SINCE", date(2023, 11, 1))
+    db.set_meta("synced", "2023-11-03T07:00:00+00:00")
+    r = client.get("/fr/tempetes")
+    assert 'href="/fr/tempetes/finistere/brest"' in r.text and "Brest</a>" in r.text
+    r = client.get("/fr/tempetes/finistere/brest")
+    assert r.status_code == 200 and "Brest : historique des tempêtes" in r.text and "144 km/h" in r.text
+    assert 'id="storm-map"' in r.text and "/fr/commande?loss_date=2023-11-02" in r.text
+    assert 'content="noindex' in r.text            # one storm day: not indexed until CITY_MIN_DAYS
+    assert client.get("/fr/tempetes/finistere").status_code == 200
+    assert client.get("/fr/rafales/finistere", follow_redirects=False).headers["location"] == "/fr/tempetes/finistere"
+    assert client.get("/fr/tempetes/finistere/brest?jour=2020-01-01", follow_redirects=False).status_code == 303
+    sm = client.get("/sitemap.xml").text
+    assert "/fr/tempetes/2023-11-02" in sm and "/fr/tempetes/finistere<" in sm and "/fr/tempetes/finistere/brest" not in sm
+
+
+def test_daily_flags_hail_and_thunder(tmp_path):
+    path = tmp_path / "Q_29_autres.csv.gz"
+    path.write_bytes(gzip.compress(("NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJ;ORAG;QORAG;GRELE;QGRELE\n"
+                                    "29075001;BREST-GUIPAVAS;48.444;-4.412;94;20230613;1;9;1;9\n"
+                                    "29075001;BREST-GUIPAVAS;48.444;-4.412;94;20230614;0;9;0;9\n"
+                                    "29075001;BREST-GUIPAVAS;48.444;-4.412;94;20190613;1;9;1;9\n").encode()))
+    stations, flags = wind.daily_flags(path, wind.HISTORY_FROM)
+    assert flags == {("29075001", "2023-06-13"): (1, 1)} and "29075001" in stations
 
 
 def test_order_needs_consent_then_delivers(env):

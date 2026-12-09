@@ -17,7 +17,8 @@ from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..brand import mark_svg
 from ..site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, order_path, tr
-from .releves import RELEVES, menu as report_menu
+from . import releves
+from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
 SAMPLE_MAP = Path(__file__).resolve().parent.parent / "static" / "fr" / "site-map.json"
@@ -51,7 +52,8 @@ def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
              f'<b>{t("Méthode", "Method")}</b>{fr_only}</a>'
              f'<a href="{SAMPLE_PDF}"><b>{t("Exemple de relevé", "Sample report")}</b>{fr_only}</a>')
     menu = report_menu(lang)
-    reports = "".join(f'<a href="{p}"><b>{escape(n)}</b><small>{escape(x)}</small></a>' for n, p, x in menu)
+    reports = "".join(f'<a href="{p}"><b>{escape(n)}</b><small>{escape(x)}</small></a>' for n, p, x in menu) + \
+        f'<a class="ndrop-all" href="{REPORTS_INDEX[lang]}">{t("Tous les relevés", "All reports")}</a>'
     desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Reports")}{CHEVRON}</summary><div class="ndrop-panel">'
                f'{reports}</div></details>'
                f'<a class="hide-sm" href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
@@ -63,7 +65,7 @@ def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
               f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
               f'<a href="{PREFIX}/guides">Guides</a><a href="{PREFIX}/methodologie">{t("Méthode", "Method")}</a>'
               f'{region_menu("fr", lang, alt)}</div></details>{NAV_SCRIPT}')
-    return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")} · {price}</a>'
+    return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
             f'{region_switch("fr", lang, alt)}{mobile}')
 
 
@@ -531,3 +533,51 @@ STATUS_TEXT_EN = {
 
 def status_text(key: str, lang: str = "fr") -> tuple[str, str]:
     return (STATUS_TEXT_EN if lang == "en" else STATUS_TEXT)[key]
+
+
+def releves_index(price: str, lang: str = "fr") -> str:
+    """/fr/releves (/fr/en/reports): every report, like the US /reports page."""
+    t = tr(lang)
+    art = json.loads((Path(__file__).resolve().parent.parent / "static" / "fr" / "art.json").read_text())
+    rows = [(t("Relevé complet", "Full report"), home(lang),
+             t("Toutes les mesures de la veille, du jour et du lendemain, pour tout sinistre",
+               "Every measurement of the day before, the day and the day after, for any claim"))]
+    rows += [(r.name if lang == "fr" else releves._en(r, "name"), r.url(lang),
+              r.menu if lang == "fr" else releves._en(r, "menu")) for r in RELEVES]
+    table = "".join(f'<tr><th scope="row"><a href="{p}">{escape(n)}</a></th><td>{escape(x)}</td></tr>' for n, p, x in rows)
+    cards = other_cards("", lang)    # the five claim types and the full report: two rows of three
+    order = order_path(lang)
+    note = "" if lang == "fr" else '<p class="fine">The reports themselves are in French, the language of French claims.</p>'
+    return f"""<div class="rx"><div class="wrap"><nav class="crumbs" aria-label="{t("Fil d'Ariane", "Breadcrumb")}"><a
+href="{home(lang)}">{t("Accueil", "Home")}</a> / {t("Relevés", "Reports")}</nav>
+<p class="eyebrow">{t("Relevés", "Reports")}</p><h1>{t("Un relevé pour votre sinistre", "A report for your claim")}</h1>
+<p class="lede">{t("Chaque relevé est construit à partir des données publiques de Météo-France. Le relevé complet "
+                   "contient tout pour une adresse et une date ; les autres mettent en avant ce que votre sinistre "
+                   "demande. " + price + " le PDF.",
+                   "Every report is built from Météo-France's public data. The full report holds everything for an "
+                   "address and a date; the others lead with what your claim needs. " + price + " for one PDF.")}</p>
+{note}</div></div>
+<section class="rs"><div class="wrap"><div class="rx-main"><div><p class="eyebrow">{t("Notre relevé de base", "Our standard report")}</p>
+<h2>{t("Relevé complet", "Full report")}</h2>
+<p class="lede">{t("Vent, pluie à l'adresse heure par heure, orage et grêle observés, gel, neige, verglas, brouillard et "
+                   "vigilances, station par station avec distance et direction.",
+                   "Wind, hourly rain at the address, observed thunderstorms and hail, frost, snow, ice, fog and "
+                   "warnings, station by station with distance and direction.")} {art.get("pages", "")}
+{t("pages dans l'exemple.", "pages in the sample.")}</p>
+<div class="cta-row"><a class="btn btn-amber" href="{order}">{t("Obtenir mon relevé", "Get my report")} — {price}</a>
+<a class="btn btn-ghost" href="{home(lang)}">{t("Voir ce relevé", "See this report")}</a></div></div>
+<a href="{SAMPLE_PDF}" target="_blank" rel="noopener"><img src="{asset("fr/exemple-p1.webp")}" width="935" height="1322"
+alt="{t("Page 1 de l'exemple de relevé", "Page 1 of the sample report")}"></a></div>
+<div class="section-head" style="margin:64px 0 28px"><p class="eyebrow">{t("Par type de sinistre", "By type of claim")}</p>
+<h2>{t("Un relevé pour chaque type de sinistre.", "A report for each type of claim.")}</h2></div>
+<div class="rt-grid rt-three">{cards}</div>{credits(lang)}</div></section>
+<section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Comparer", "Compare")}</p>
+<h2>{t("Ce que chaque relevé met en avant.", "What each report leads with.")}</h2></div>
+<table class="rs-tbl"><thead><tr><th scope="col">{t("Relevé", "Report")}</th><th scope="col">{t("Pour", "For")}</th>
+</tr></thead><tbody>{table}</tbody></table>
+<p class="fine">{t("Tous les relevés contiennent toutes les mesures du jour : seul l'ordre change.",
+                   "Every report holds every measurement of the day: only the order changes.")}</p></div></section>
+<section class="cta"><div class="wrap"><h2>{t("Vous ne savez pas lequel choisir ?", "Not sure which one you need?")}</h2>
+<p>{t("Prenez le relevé complet : il couvre toute la journée, à toute adresse en France.",
+      "Take the full report: it covers the whole day at any address in France.")}</p>
+<a class="btn btn-amber" href="{order}">{t("Commencer mon relevé", "Start my report")}</a></div></section>"""

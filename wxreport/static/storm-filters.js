@@ -35,7 +35,8 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && form.classList.contains("open")) close(); });
 
   // Leave empty and default values out of the URL: /storm-reports?period=all, not ?q=&state=&period=all&kind=all…
-  var DEFAULTS = { q: "", state: "", period: "30d", kind: "all", sort: "date" };
+  var DEFAULTS = form.dataset.defaults ? JSON.parse(form.dataset.defaults)
+    : { q: "", state: "", period: "30d", kind: "all", sort: "date" };
   form.addEventListener("submit", function () {
     if (window.weTrack) {
       window.weTrack("storm_filter", { period: form.period.value, kind: form.kind.value, sort: form.sort.value,

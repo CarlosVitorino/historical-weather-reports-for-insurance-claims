@@ -91,12 +91,29 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
 - **Guides** aimed at what people search after a weather claim: certificat d'intempérie, the 100 km/h rule,
   contesting a refusal, hail, heavy rain / water damage / CatNat, frozen pipes and snow, vigilance history, road
   accidents (ice, fog), the nearest weather station, weather history for a date; plus a methodology page.
-- **Data pages**, built only from stored measurements (no invented storm facts), 404 without data:
-  - `/fr/tempetes`: the windiest days since 2020, ranked by stations at 100 km/h or more.
-  - `/fr/tempetes/<date>` (named storms redirect, e.g. `/fr/tempetes/ciaran`): gusts by station and département.
-  - `/fr/rafales/<département>`: every 100 km/h day in that département.
-  - A storm day needs 5 stations below 800 m at 100 km/h (summit stations would otherwise make a page of every
-    windy day). A Finistère-only sync gives 100 storm days since 2020; expect a few hundred nationally.
+- **Storm pages** (`/fr/tempetes`), the US Storm Reports logic on French data (`wxreport/fr/storms.py`,
+  `storm_pages.py`), built only from stored measurements:
+  - A strict tree: index → département (`/fr/tempetes/finistere`) → town (`/fr/tempetes/finistere/brest`). Towns
+    are the 455 communes of metropolitan France with 20,000+ people (`wxreport/data/fr_communes.csv`, from IGN ADMIN
+    EXPRESS via `scripts/make_fr_communes.py`; centre = the town hall, radius 15 km, 18 km from 100,000 people, 22 km
+    from 300,000).
+  - A town's **storm day**: a station below 800 m within its radius measured a gust of 100 km/h or more, or a station
+    within it observed hail (daily `autres-parametres` flags). Thunderstorms are shown but don't make a storm day.
+  - A town **page is created** on its first storm day on or after `PAGES_SINCE` (2026-10-01) and then shows its whole
+    history since 2020: new towns appear as new storms happen, as in the US. Indexed from 3 storm days.
+  - The French "major storm": a **Vigilance orange / rouge** tag (vent violent or orages in the town's département),
+    from the vigilance archive (from 28 Nov 2022), read only for the days the pages show.
+  - Index and département pages: one filterable table (commune, département, période, type; default the last 12
+    months); filtered views are noindex. Town page: record tiles, the storm days list, the picked day as a card with
+    a map of the stations, each station's gust, time, distance and direction from the town hall, and a link to order
+    the report for that date. `?jour=` shows another day (noindex, canonical to the town).
+  - National day pages stay (`/fr/tempetes/<date>`, named storms such as `/fr/tempetes/ciaran`): tiles, map, towns
+    hit, lowland stations first and mountain stations folded. Listed on the index as the strongest storms.
+  - The first version's `/fr/rafales/<département>` pages redirect (301) to the département page, or the index.
+  - Sync (`FR_WIND_SYNC=1` or `wxreport fr-wind sync`): hourly gusts, daily hail/thunder flags, then the vigilance
+    colours of the storm days; daily afterwards. `wxreport fr-wind status` lists the town pages.
+- **Reports overview** `/fr/releves` (and `/fr/en/reports`), like the US `/reports`: the full report, the five
+  claim types and a comparison; linked from the Relevés menu ("Tous les relevés").
 - Not done yet: Google Search Console property for `/fr` (needs the founder's account), and more named storms in
   `wind.NAMED` (only Ciarán's dates have been checked; add others from Météo-France's storm pages, after checking
   their dates).

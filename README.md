@@ -128,9 +128,11 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
   Every report holds all the data. The report layout follows the US one; `scripts/fr_sample.py` rebuilds the
   samples and the /fr landing visuals (`wxreport/fr/art.py`).
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
-- `/fr/tempetes` and `/fr/rafales/<département>` are built only from stored measurements: `wxreport fr-wind sync`
-  (or `FR_WIND_SYNC=1`) loads each station's daily maximum gust into `DATA_DIR/fr_wind.db`. Until then `/fr/tempetes`
-  is a short noindex "loading" page (the menu links to it) and the other storm pages 404.
+- `/fr/tempetes` (index → département → town, like the US Storm Reports; `wxreport/fr/storms.py`,
+  `storm_pages.py`) is built only from stored measurements: `wxreport fr-wind sync` (or `FR_WIND_SYNC=1`) loads each
+  station's daily maximum gust, the daily hail/thunderstorm flags and the vigilance colours of storm days into
+  `DATA_DIR/fr_wind.db`. A town of 20,000+ gets a page on its first storm (gust of 100 km/h or hail within its
+  radius) from `PAGES_SINCE`. Until the first sync `/fr/tempetes` is a short noindex "loading" page.
 - Hosts the server must reach: `meteofrance.s3.sbg.io.cloud.ovh.net` (the Météo-France files, vigilance bulletins,
   COMEPHORE and their lists),
   `www.data.gouv.fr` (fallback list), `data.geopf.fr` (addresses), `georisques.gouv.fr` (CatNat).

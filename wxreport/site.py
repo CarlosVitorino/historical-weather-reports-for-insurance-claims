@@ -227,7 +227,8 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
   .top nav .mnav-panel a:hover{color:#fff}
   .top nav .mnav-panel a:last-child{border-bottom:0}
 }
-@media (max-width:420px){.top .btn{padding:8px 11px;font-size:.84rem}}
+@media (max-width:420px){.top .btn{padding:8px 11px;font-size:.84rem}.top .nav-price{display:none}}
+.top nav>.btn{white-space:nowrap}
 @media (max-width:420px){.top .brand{font-size:.95rem}.top .wrap{padding:0 16px}}
 
 /* buttons */
@@ -317,6 +318,7 @@ section.alt{background:#fff;border-top:1px solid var(--rule);border-bottom:1px s
 .lg-hail{width:11px;height:11px;border-radius:50%;background:rgba(61,127,194,.25);border:1px solid var(--sky)}
 .lg-report{width:8px;height:8px;background:var(--sky);transform:rotate(45deg);margin:0 2px}
 .lg-wind{width:9px;height:9px;border-radius:50%;background:#6b4fa0}
+.lg-grey{width:8px;height:8px;border-radius:50%;background:#8a94a3}
 
 /* order page */
 .order-wrap{max-width:680px;margin:0 auto;padding:48px 24px 96px}
@@ -747,6 +749,8 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .k-hail b:before{background:var(--sky);transform:rotate(45deg)}
 .k-wind b:before{background:#6b4fa0;border-radius:50%}
 .k-tornado b:before{background:#d9442e}
+.k-grey b:before{background:#8a94a3;border-radius:50%}
+.sr-tag.vig-3{background:#fdf0dc;color:#9a5a06;border-color:#f0cf9c}
 .sr-pl{display:block;font-size:.9rem;color:var(--ink);padding-left:16px}
 .sr-ml{display:block;font-size:.8rem;color:var(--faint);padding-left:16px}
 .sr-remark{margin:6px 0 0 16px;font-size:.86rem;color:var(--body);line-height:1.55}

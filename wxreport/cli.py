@@ -95,9 +95,17 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
     db = wind.WindDB(config.load().data_dir / "fr_wind.db")
     if action in ("sync", "latest"):
         print(wind.sync(db, deps, latest_only=action == "latest"), "station-days stored")
-    days = db.storm_days()
-    print(f"last sync {db.get_meta('synced')}; {len(days)} storm days since {wind.HISTORY_FROM}; "
-          f"{len(db.deps_with_storms())} département pages")
+    if action in ("sync", "latest"):
+        from .fr import storms
+        print(wind.sync_vigilance(db, storms.vigilance_days_needed(db)), "vigilance days read")
+        from datetime import datetime, timezone
+        db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
+    from .fr import storms
+    by_town = storms.all_storm_days(db)
+    live = storms.live(by_town)
+    print(f"last sync {db.get_meta('synced')}; {len(db.storm_days())} national storm days since {wind.HISTORY_FROM}; "
+          f"{len(live)} town pages since {storms.PAGES_SINCE}: "
+          + ", ".join(sorted(storms.COMMUNES[i].label for i in live)))
     return 0
 
 
