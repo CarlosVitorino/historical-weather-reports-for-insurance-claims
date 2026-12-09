@@ -15,6 +15,8 @@ sitemap in one day (see release()): every page is reachable at once, but a page 
 only once released, at most DAILY_RELEASE a day, named storms first, then towns by population, then the other
 great national storm days. Only a town with CITY_MIN_DAYS storm days in the last INDEX_YEARS years, and only the
 named storms and the NATIONAL_PER_YEAR windiest days of each year, are ever released; other pages stay noindex.
+Nor is a look-alike town (lookalikes()): the Paris suburbs, a few km apart, share the same few stations, so their
+pages show the same storm days; only the largest town of such a group is indexed.
 """
 import json
 import csv
@@ -36,6 +38,8 @@ CITY_MIN_DAYS = 3                  # a town page is indexed once the town has th
 INDEX_YEARS = 3                    # ... in the last this many years
 NATIONAL_PER_YEAR = 10             # national day pages indexed: named storms and each year's windiest days
 DAILY_RELEASE = 15                 # new storm pages released to search engines per day
+LOOKALIKE_KM = 25                  # a town page is not indexed when a larger town this close ...
+LOOKALIKE_SHARE = 0.75             # ... has this share of the same storm days (both ways: Jaccard index)
 STRONG_KMH = 130                   # "violent" gusts, for the record tiles
 COMMUNES_CSV = Path(__file__).resolve().parent.parent / "data" / "fr_communes.csv"
 SECTION = "/fr/tempetes"
@@ -206,6 +210,24 @@ def indexable(days: list[dict], today: date) -> bool:
     return sum(1 for d in days if d["day"] >= since) >= CITY_MIN_DAYS
 
 
+def lookalikes(towns: list[tuple["Commune", list[dict]]]) -> dict[str, "Commune"]:
+    """Towns whose page would repeat a larger town's: INSEE → that larger town, within LOOKALIKE_KM, with
+    LOOKALIKE_SHARE of the same storm days (shared / either). Their pages stay reachable, but not indexed."""
+    days = {c.insee: {d["day"] for d in ds} for c, ds in towns}
+    by_size = sorted((c for c, _ in towns), key=lambda c: (-c.population, c.insee))
+    out: dict[str, Commune] = {}
+    for i, town in enumerate(by_size):
+        mine = days[town.insee]
+        for big in by_size[:i]:
+            if abs(big.lat - town.lat) > 0.3 or km(big.lat, big.lon, town.lat, town.lon) > LOOKALIKE_KM:
+                continue
+            theirs = days[big.insee]
+            if len(mine & theirs) >= LOOKALIKE_SHARE * len(mine | theirs):
+                out[town.insee] = big
+                break
+    return out
+
+
 def major_days(national: list[dict]) -> list[dict]:
     """The national day pages worth indexing: named storms, and each year's NATIONAL_PER_YEAR days with the most
     lowland stations at STORM_KMH+. Most stations first."""
@@ -216,12 +238,27 @@ def major_days(national: list[dict]) -> list[dict]:
     return [d for d in sorted(national, key=lambda d: (-d["n"], d["day"])) if d["day"] in keep or named_for(d["day"])]
 
 
+_last: tuple = (None, None, [])
+
+
 def candidates(data: dict, today: date) -> list[str]:
     """Every storm page that may be indexed, in release order: named storms, towns (largest first), other great
-    national storm days (most stations first)."""
+    national storm days (most stations first). Remembered for the same data and day (pages ask on every request)."""
+    global _last
+    d, t, out = _last
+    if d is data and t == today:
+        return out
+    out = _candidates(data, today)
+    _last = (data, today, out)
+    return out
+
+
+def _candidates(data: dict, today: date) -> list[str]:
     major = major_days(data["national"])
     named = [day_path(d["day"]) for d in major if named_for(d["day"])]
-    towns = [c.path for c, days in sorted(data["towns"], key=lambda x: -x[0].population) if indexable(days, today)]
+    same = lookalikes(data["towns"])
+    towns = [c.path for c, days in sorted(data["towns"], key=lambda x: -x[0].population)
+             if indexable(days, today) and c.insee not in same]
     rest = [day_path(d["day"]) for d in major if not named_for(d["day"])]
     return named + towns + rest
 

@@ -116,6 +116,9 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
     fr_wind.db meta `released`. Only ever released: towns with 3 storm days in the last 3 years, and national days
     that are named storms or among each year's 10 windiest. A département page is indexed once one of its towns is.
     The other day pages stay reachable but noindex.
+  - **Look-alike towns are not indexed** (`storms.lookalikes`): a town within 25 km of a larger town with 75% of
+    the same storm days (shared / either). The Paris suburbs, a few km apart, share the same few stations and would
+    repeat Paris's page; only the largest town of such a group is indexed, the others stay reachable but noindex.
   - The first version's `/fr/rafales/<département>` pages redirect (301) to the département page, or the index.
   - Sync (`FR_WIND_SYNC=1` or `wxreport fr-wind sync`): hourly gusts, daily hail/thunder flags, then the vigilance
     colours of the storm days; daily afterwards. `wxreport fr-wind status` lists the town pages and how many are released.

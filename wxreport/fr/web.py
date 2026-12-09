@@ -323,7 +323,8 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         body = storm_pages.storm_index(path, heading, lede, trail, table, price,
                                        mine[0][0].dep_name if dep_slug else "", extra)
         # The index is always indexed; a département page once one of its towns is (storms.release).
-        listed = not dep_slug or any(c.path in released(db) for c, _ in mine)
+        ok = released(db) if dep_slug else set()
+        listed = not dep_slug or any(c.path in ok for c, _ in mine)
         return storm_response(title, body, path, [(n, p or path) for n, p in trail], description,
                               index=listed and not tq.filtered)
 

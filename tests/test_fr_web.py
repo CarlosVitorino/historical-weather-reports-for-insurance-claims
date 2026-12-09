@@ -268,3 +268,19 @@ def test_sitemap_pairs_every_france_page_with_its_english_version(env):
     assert 'hreflang="en-FR" href="https://reports.test/fr/en/reports/hail"' in block
     block = re.search(r"<url><loc>https://reports.test/fr/en</loc>.*?</url>", sm, re.S).group(0)
     assert 'hreflang="x-default"' in block
+
+
+def test_lookalike_towns_are_not_indexed():
+    """Paris suburbs share Paris's stations and storm days: only the larger town is indexed."""
+    c = storms.COMMUNES
+    paris, = [t for t in c.values() if t.name == "Paris"]
+    antony, = [t for t in c.values() if t.name == "Antony"]
+    marseille, = [t for t in c.values() if t.name == "Marseille"]
+    days = [{"day": date(2026, 11, d)} for d in (1, 5, 9, 20)]
+    data = {"towns": [(paris, days), (antony, days[:3]), (marseille, days)], "national": []}
+    same = storms.lookalikes(data["towns"])
+    assert same == {antony.insee: paris}                  # 3 of 4 days in common, 12 km apart; Marseille is far
+    wanted = storms.candidates(data, date(2026, 12, 9))
+    assert paris.path in wanted and marseille.path in wanted and antony.path not in wanted
+    other = [(paris, days), (antony, [{"day": date(2026, 10, d)} for d in (2, 3, 4)])]
+    assert storms.lookalikes(other) == {}                  # different storms: both pages stand
