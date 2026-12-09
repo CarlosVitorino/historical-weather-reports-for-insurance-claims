@@ -18,6 +18,23 @@ done, and what comes next.
 4. **Umami**: in the website's Reports, check that Revenue and Attribution show the `purchase` event after the first
    sale.
 
+## Live in Google Ads (2026-12-09)
+
+- **FR evergreen**: Search only, France (Presence), 3 €/day, published 9 Dec 2026.
+  - Bidding is *Maximise clicks* with a 1,20 € cap instead of Manual CPC: the creation flow didn't offer Manual CPC,
+    and Google estimates about 0,38 € per click.
+  - AI Max, broad match, automatically created assets, search partners and Display are all off.
+  - Ad groups:
+    - **Attestation**: 7 keywords, landing on `/fr`.
+    - **Fuite toiture**: 4 keywords, landing on the roof-leak guide.
+  - Negatives are set at account level (Admin → Account settings), plus the roof-leak list on the Fuite toiture ad
+    group.
+- **Still to do**:
+  - FR storm surge and the script, once `ADS_TARGETS_KEY` is deployed.
+  - Remove the old "Phone call leads" goal from the campaign.
+  - The creem 14,99 € product and `PRICE_CENTS_FR=1499`: the ads already say 14,99 €.
+- The account's time zone is WET (Lisbon) and can't be changed. The budget day starts at 01:00 Paris time.
+
 ## Beyond the trial: better angles (research 2026-12-09, nothing built)
 
 Full report: `docs/reports/France - floods, drought, hail and lightning - limits and how to do better.md`.
