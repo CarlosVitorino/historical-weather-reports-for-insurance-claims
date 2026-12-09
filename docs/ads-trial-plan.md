@@ -10,7 +10,7 @@ done, and what comes next.
 1. **creem**: a new EUR product at 14,99 € TTC. Set `CREEM_PRODUCT_ID_FR` to it and `PRICE_CENTS_FR=1499`, then run
    `wxreport check`. It fails if the displayed price and the creem product disagree.
 2. **Server**: set `ADS_TARGETS_KEY` (for example `openssl rand -hex 24`) and deploy main (everything is merged).
-3. **Google Ads**:
+3. **Google Ads**: follow `docs/google-ads-setup-fr.md`.
    - an "FR evergreen" campaign, with France as its location;
    - an "FR storm surge" campaign, paused, with one temporary location;
    - the tracking suffix on both, and keywords and négatifs from "Keywords" below;
@@ -199,6 +199,8 @@ a short section with the verified figures to the ads report, and confirm or adju
    "certifié", no "officiel", no "Météo-France" as a claim, price shown TTC.
 
 ### 3. Founder's setup in Google Ads (by hand; the storm campaign's places are now automatic: `deploy/google-ads/README.md`)
+
+**Click-by-click guide with the ads written: `docs/google-ads-setup-fr.md`.**
 
 - Account in EUR; check for a new-advertiser credit.
 - Final URL suffix: `utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}`.
