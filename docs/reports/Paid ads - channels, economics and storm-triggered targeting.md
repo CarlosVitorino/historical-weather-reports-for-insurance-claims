@@ -289,3 +289,86 @@ of them is on the "do not build" list:
 
 **France timing:** the storm season runs October to March, so a France test can start right away. In the US the hail
 season starts around April, so an evergreen test there now mostly measures the base rate on low winter volume.
+
+---
+
+## Addendum (2026-12-09): France at 14,99 €, a concrete trial plan
+
+### Economics at 14,99 € TTC
+
+14,99 € − 2,50 € VAT − 0,98 € creem (3.9 % + 0,40) = **about 11,50 € net per sale**, against 7,50 € at 9,99 €.
+That is +53 % of room per click, and it is still a fifth of Météo-France's certificate (60–75 €).
+
+| Click → purchase | Max CPC at 9,99 € | Max CPC at 14,99 € |
+|---|---|---|
+| 5 % | 0,38 € | 0,58 € |
+| 10 % | 0,75 € | 1,15 € |
+| 15 % | 1,13 € | 1,73 € |
+
+Changing the price on our side: a new creem EUR product at 14,99 € TTC, `CREEM_PRODUCT_ID_FR` and
+`PRICE_CENTS_FR=1499`. The pages already format the price from config. Then the tests and docs that state 9,99 €,
+and `wxreport check`.
+
+### Channels for France
+
+1. **Google Search:** most of the volume.
+2. **Microsoft Ads:** imported from Google. It also covers Qwant, Ecosia and Copilot.
+3. **Free, alongside:** Facebook groups of storm victims and local forums in the hit départements, and direct contact
+   with experts d'assuré.
+4. **Not for this trial:** ChatGPT ads (in the EEA they target the whole country only, insurance-adjacent copy is
+   restricted, and the floor is $25/day), Meta paid, Reddit.
+
+### Keywords: named storms are the cheap inventory
+
+Météo-France names major storms (Ciarán, Domingos…). After a named storm, searches like "tempête Ciarán dégâts",
+"tempête X assurance" and "rafales tempête X [ville]" spike. Few advertisers bid on them because roofers bid on
+"couvreur". Each surge campaign gets:
+- the storm's name plus `dégâts / assurance / indemnisation / rafales / vent`;
+- `[ville] tempête [date]`, `vent violent [ville]` and `orage grêle [ville] [date]` for the hit communes;
+- evergreen exact terms: `relevé météo assurance`, `attestation météo sinistre`, `preuve tempête assurance`,
+  `relevé vent violent`, `relevé de rafales`, `certificat intempérie` (only with honest copy: "relevé indépendant,
+  pas un certificat Météo-France").
+
+Landing page: the town's storm page (`/fr/tempetes/...`) or `/fr/commander?loss_date=...&type=tempete`, prefilled.
+
+### Changes on our side
+
+**A. Sales tracking (needed before any spend)**
+1. On every landing, store `gclid`, `gbraid`, `wbraid`, `msclkid` and `utm_*` (first touch) with the visitor id.
+   `log_view` already stores `utm_*`.
+2. Copy them onto the order when it is created, so a paid order carries its click.
+3. In `/admin`: a table by campaign (visits, orders, paid, revenue), and a **conversions CSV** in Google's offline
+   import format (gclid, conversion name, time, value, EUR) and Microsoft's (msclkid). Upload it by hand once a week;
+   Google can also fetch it on a schedule from an HTTPS URL. No Ads API integration.
+4. **Consent (France/EU).** Google requires consent signals for EEA users' conversions (Consent Mode v2 /
+   `ad_user_data`). CNIL treats ad-conversion measurement as needing consent. The French privacy page currently
+   promises "aucun cookie publicitaire ou de suivi tiers". So: a minimal consent banner on /fr (refusing must be as
+   easy as accepting), click IDs kept only when consent is given, and an updated privacy page. This goes to the
+   lawyer review too.
+
+**B. Targeting the right places for the right time**
+1. `wxreport ads-targets fr --since 45`: from the storm days already computed (`wxreport/fr/storms.py`: stations at
+   ≥ 100 km/h, hail, vigilance colour) it writes a CSV of **radius targets** (lat, lon, ~15 km around each storm
+   station, or the commune) plus the storm name, dates and keyword ideas. Google Ads Editor and Microsoft Ads Editor
+   import radius targets in bulk.
+2. An **operator alert** (the existing `Fulfiller.alert` email) when a new orange or red vigilance or a
+   ≥ 100 km/h day appears: "switch on the surge campaign", with the CSV attached.
+3. **Time limit:** set the campaign end date at activation (≈ 6 weeks after the storm). No code needed.
+4. CatNat (second window): our CatNat lookup is per commune. A national "new arrêtés this week" list needs checking
+   against Géorisques' API before building.
+
+### Budget for the first trial (8 weeks, December–January, in season)
+
+| Line | Setting | Cost |
+|---|---|---|
+| Google evergreen | exact/phrase, CPC cap 0,90 €, 5 €/day | ≈ 280 € |
+| Microsoft evergreen | imported, cap 0,70 €, 2 €/day | ≈ 110 € |
+| Surge windows | 15–20 €/day, Google + Microsoft, on vigilance orange/red only; assume 2–3 windows of ~10 days | ≈ 300–500 € |
+| **Total ceiling** | | **≈ 700–900 €** |
+
+Expected: about 700–1,000 clicks. Read it after 300 clicks:
+- **Go:** ≥ 8 % buy (CPA ≤ 11,50 €). Keep it, raise the surge budget, consider 19,99 €.
+- **Partial:** 3–8 %. Keep only the surge campaigns and named-storm keywords.
+- **Stop:** < 3 %. Stop the ads and keep the free channels.
+
+**Hard stop:** pause everything once 400 € has been spent with no sale.
