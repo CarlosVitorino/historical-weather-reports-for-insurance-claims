@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from . import config, mailer, payments, reporttypes
-from .fr import KINDS as FR_KINDS
+from .fr import KINDS as FR_KINDS, price_label
 from .geocode import AddressNotFound
 from .report import InvalidRequest, generate
 from .snapshot import SourceUnavailable
@@ -198,8 +198,8 @@ def check(email_to: str | None) -> int:
                 if fr.get("billing_type") not in (None, "onetime"):
                     problems.append(f"the French creem product is {fr.get('billing_type')}, not a one-time payment")
                 if fr.get("tax_mode") not in (None, "inclusive"):
-                    problems.append("the French creem product adds tax on top: /fr shows 9,99 € TTC, so set its "
-                                    "tax to included in the price")
+                    problems.append(f"the French creem product adds tax on top: /fr shows "
+                                    f"{price_label(cfg.price_cents_fr)} TTC, so set its tax to included in the price")
             except payments.PaymentError as e:
                 problems.append(f"creem {mode} France: {e}")
     if not cfg.email_ready:
