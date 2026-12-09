@@ -15,7 +15,7 @@ from ..site import asset
 from ..storm_pages import FILTER_ICON, PAGE_SIZE, tiles
 from . import PREFIX
 from .departements import DEPARTEMENTS
-from .storms import CITY_MIN_DAYS, SECTION, STRONG_KMH, Commune, compass, indexable
+from .storms import SECTION, STRONG_KMH, Commune, compass
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
 from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, lowland, named_for
 
@@ -490,6 +490,3 @@ def day_page(day: str, rows: list[dict], towns: list[tuple[Commune, dict]], pric
 
 def synced_day(synced: str | None) -> date:
     return datetime.fromisoformat(synced).date() if synced else date.today()
-
-
-__all__ = ["CITY_MIN_DAYS", "indexable"]

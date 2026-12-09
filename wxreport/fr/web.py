@@ -25,6 +25,13 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 EMPTY = {"towns": [], "national": []}
 
 
+def released(db: "wind.WindDB | None") -> set[str]:
+    """The storm pages search engines may index (storms.release: a few new ones a day)."""
+    if db is None:
+        return set()
+    return storms.release(db, storm_data(db), date.today())
+
+
 def storm_data(db: "wind.WindDB | None") -> dict:
     """Towns, their storm days and the national storm days (storms.CACHE): never blocks a page for long."""
     if db is None:
@@ -100,9 +107,12 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
         if data["towns"]:
             today = storm_pages.synced_day(db.get_meta("synced"))
             out.append((storms.SECTION, today))
-            out += [(f"{storms.SECTION}/{d}", today) for d in sorted({c.dep_slug for c, _ in data["towns"]})]
-            out += [(c.path, days[0]["day"]) for c, days in data["towns"] if storms.indexable(len(days))]
-        out += [(wind.day_path(d["day"]), date.fromisoformat(d["day"])) for d in data["national"]]
+        ok = released(db)
+        towns = [(c, days) for c, days in data["towns"] if c.path in ok]
+        out += [(f"{storms.SECTION}/{d}", today) for d in sorted({c.dep_slug for c, _ in towns})]
+        out += [(c.path, days[0]["day"]) for c, days in towns]
+        out += [(wind.day_path(d["day"]), date.fromisoformat(d["day"])) for d in data["national"]
+                if wind.day_path(d["day"]) in ok]
     return out
 
 
@@ -312,8 +322,11 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
             extra = storm_pages.great_storms(data["national"])
         body = storm_pages.storm_index(path, heading, lede, trail, table, price,
                                        mine[0][0].dep_name if dep_slug else "", extra)
+        # The index is always indexed; a département page once one of its towns is (storms.release).
+        ok = released(db) if dep_slug else set()
+        listed = not dep_slug or any(c.path in ok for c, _ in mine)
         return storm_response(title, body, path, [(n, p or path) for n, p in trail], description,
-                              index=not tq.filtered)
+                              index=listed and not tq.filtered)
 
     @app.get(sec, response_class=HTMLResponse)
     def fr_storms(request: Request, state: str = ""):
@@ -339,7 +352,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         title, h1, description, body = storm_pages.day_page(key, rows, hit, price)
         return storm_response(title, body, wind.day_path(key),
                               [("Accueil", PREFIX), ("Tempêtes", sec), (wind.day_fr(day), wind.day_path(key))],
-                              description)
+                              description, index=wind.day_path(key) in released(db))
 
     @app.get(sec + "/{key}", response_class=HTMLResponse)
     def fr_storm_key(request: Request, key: str):
@@ -375,7 +388,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return storm_response(
             storm_pages.town_title(town, days) + " — Weather Evidence", body, town.path,
             [("Accueil", PREFIX), ("Tempêtes", sec), (town.dep_name, f"{sec}/{town.dep_slug}"), (town.name, town.path)],
-            storm_pages.town_description(town, days), index=storms.indexable(len(days)) and not jour)
+            storm_pages.town_description(town, days), index=town.path in released(db) and not jour)
 
     @app.get(PREFIX + "/rafales/{dep_slug}")
     def fr_dep_old(dep_slug: str):

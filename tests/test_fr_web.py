@@ -118,7 +118,34 @@ def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     assert client.get("/fr/rafales/finistere", follow_redirects=False).headers["location"] == "/fr/tempetes/finistere"
     assert client.get("/fr/tempetes/finistere/brest?jour=2020-01-01", follow_redirects=False).status_code == 303
     sm = client.get("/sitemap.xml").text
-    assert "/fr/tempetes/2023-11-02" in sm and "/fr/tempetes/finistere<" in sm and "/fr/tempetes/finistere/brest" not in sm
+    # Ciarán is released to search engines; Brest (one storm day) and its département page are not.
+    assert "/fr/tempetes/2023-11-02" in sm and "/fr/tempetes/finistere/brest" not in sm and "/fr/tempetes/finistere<" not in sm
+    assert 'content="noindex' not in client.get("/fr/tempetes/2023-11-02").text
+
+
+def _day(d, n=5):
+    return {"day": d, "n": n, "top": 30.0}
+
+
+def test_storm_pages_are_released_a_few_a_day(tmp_path, monkeypatch):
+    """A first full load does not put hundreds of new pages in the sitemap at once."""
+    monkeypatch.setattr(storms, "DAILY_RELEASE", 3)
+    db = wind.WindDB(tmp_path / "fr_wind.db")
+    today = date(2026, 12, 9)
+    recent = [{"day": date(2026, 11, 1)}, {"day": date(2025, 2, 1)}, {"day": date(2024, 3, 1)}]
+    old = [{"day": date(2026, 11, 1)}, {"day": date(2021, 2, 1)}, {"day": date(2020, 3, 1)}]
+    towns = sorted(storms.COMMUNES.values(), key=lambda c: -c.population)[:4]
+    national = [_day("2023-11-02", 40)] + [_day(f"2024-{m:02d}-01", m) for m in range(1, 13)]
+    data = {"towns": [(towns[0], recent), (towns[1], recent), (towns[2], old), (towns[3], recent)],
+            "national": national}
+    # Only towns with 3 storm days in the last 3 years, and named storms + each year's 10 windiest days.
+    wanted = storms.candidates(data, today)
+    assert wanted[:3] == ["/fr/tempetes/2023-11-02", towns[0].path, towns[1].path]
+    assert towns[2].path not in wanted and len(wanted) == 1 + 3 + 10
+    assert "/fr/tempetes/2024-01-01" not in wanted and "/fr/tempetes/2024-02-01" not in wanted
+    first = storms.release(db, data, today)
+    assert first == set(wanted[:3]) and storms.release(db, data, today) == first      # same day: no more
+    assert storms.release(db, data, date(2026, 12, 10)) == set(wanted[:6])
 
 
 def test_daily_flags_hail_and_thunder(tmp_path):
@@ -241,3 +268,19 @@ def test_sitemap_pairs_every_france_page_with_its_english_version(env):
     assert 'hreflang="en-FR" href="https://reports.test/fr/en/reports/hail"' in block
     block = re.search(r"<url><loc>https://reports.test/fr/en</loc>.*?</url>", sm, re.S).group(0)
     assert 'hreflang="x-default"' in block
+
+
+def test_lookalike_towns_are_not_indexed():
+    """Paris suburbs share Paris's stations and storm days: only the larger town is indexed."""
+    c = storms.COMMUNES
+    paris, = [t for t in c.values() if t.name == "Paris"]
+    antony, = [t for t in c.values() if t.name == "Antony"]
+    marseille, = [t for t in c.values() if t.name == "Marseille"]
+    days = [{"day": date(2026, 11, d)} for d in (1, 5, 9, 20)]
+    data = {"towns": [(paris, days), (antony, days[:3]), (marseille, days)], "national": []}
+    same = storms.lookalikes(data["towns"])
+    assert same == {antony.insee: paris}                  # 3 of 4 days in common, 12 km apart; Marseille is far
+    wanted = storms.candidates(data, date(2026, 12, 9))
+    assert paris.path in wanted and marseille.path in wanted and antony.path not in wanted
+    other = [(paris, days), (antony, [{"day": date(2026, 10, d)} for d in (2, 3, 4)])]
+    assert storms.lookalikes(other) == {}                  # different storms: both pages stand

@@ -147,9 +147,16 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
     from .fr import storms
     by_town = storms.all_storm_days(db)
     live = storms.live(by_town)
-    print(f"last sync {db.get_meta('synced')}; {len(db.storm_days())} national storm days since {wind.HISTORY_FROM}; "
+    print(f"last sync {db.get_meta('synced')}; {len(db.storm_days(500))} national storm days since {wind.HISTORY_FROM}; "
           f"{len(live)} town pages since {storms.PAGES_SINCE}: "
           + ", ".join(sorted(storms.COMMUNES[i].label for i in live)))
+    import json
+    from datetime import date
+    data = {"towns": [(storms.COMMUNES[i], by_town[i]) for i in live], "national": db.storm_days(500)}
+    wanted = storms.candidates(data, date.today())
+    done = set(json.loads(db.get_meta("released") or "{}")) & set(wanted)
+    print(f"search engines: {len(done)} of {len(wanted)} indexable storm pages released, "
+          f"{storms.DAILY_RELEASE} more a day (the server releases them as it builds the sitemap)")
     return 0
 
 

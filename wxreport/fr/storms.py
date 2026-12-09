@@ -9,7 +9,16 @@ The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-p
   are too common (most summer days somewhere) to make a storm day on their own.
 * A storm day with an orange or red vigilance for violent wind or thunderstorms in the town's département is
   tagged with that colour: the French "major storm". The public vigilance archive starts on 28 November 2022.
+
+What search engines are told to index grows slowly, so a first full load does not put hundreds of new pages in the
+sitemap in one day (see release()): every page is reachable at once, but a page is indexed and listed in the sitemap
+only once released, at most DAILY_RELEASE a day, named storms first, then towns by population, then the other
+great national storm days. Only a town with CITY_MIN_DAYS storm days in the last INDEX_YEARS years, and only the
+named storms and the NATIONAL_PER_YEAR windiest days of each year, are ever released; other pages stay noindex.
+Nor is a look-alike town (lookalikes()): the Paris suburbs, a few km apart, share the same few stations, so their
+pages show the same storm days; only the largest town of such a group is indexed.
 """
+import json
 import csv
 import logging
 import math
@@ -17,15 +26,21 @@ import threading
 import time
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, lowland, slug
+from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, day_path, lowland, named_for,
+                   slug)
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
-CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days
+CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
+INDEX_YEARS = 3                    # ... in the last this many years
+NATIONAL_PER_YEAR = 10             # national day pages indexed: named storms and each year's windiest days
+DAILY_RELEASE = 15                 # new storm pages released to search engines per day
+LOOKALIKE_KM = 25                  # a town page is not indexed when a larger town this close ...
+LOOKALIKE_SHARE = 0.75             # ... has this share of the same storm days (both ways: Jaccard index)
 STRONG_KMH = 130                   # "violent" gusts, for the record tiles
 COMMUNES_CSV = Path(__file__).resolve().parent.parent / "data" / "fr_communes.csv"
 SECTION = "/fr/tempetes"
@@ -191,8 +206,82 @@ def vigilance_days_needed(db: WindDB) -> list[date]:
     return sorted({d["day"] for insee in live(by_town) for d in by_town[insee] if d["day"] >= VIGILANCE_FROM})
 
 
-def indexable(n_days: int) -> bool:
-    return n_days >= CITY_MIN_DAYS
+def indexable(days: list[dict], today: date) -> bool:
+    """A town page worth indexing: CITY_MIN_DAYS storm days in the last INDEX_YEARS years."""
+    since = today - timedelta(days=365 * INDEX_YEARS + 1)
+    return sum(1 for d in days if d["day"] >= since) >= CITY_MIN_DAYS
+
+
+def lookalikes(towns: list[tuple["Commune", list[dict]]]) -> dict[str, "Commune"]:
+    """Towns whose page would repeat a larger town's: INSEE → that larger town, within LOOKALIKE_KM, with
+    LOOKALIKE_SHARE of the same storm days (shared / either). Their pages stay reachable, but not indexed."""
+    days = {c.insee: {d["day"] for d in ds} for c, ds in towns}
+    by_size = sorted((c for c, _ in towns), key=lambda c: (-c.population, c.insee))
+    out: dict[str, Commune] = {}
+    for i, town in enumerate(by_size):
+        mine = days[town.insee]
+        for big in by_size[:i]:
+            if abs(big.lat - town.lat) > 0.3 or km(big.lat, big.lon, town.lat, town.lon) > LOOKALIKE_KM:
+                continue
+            theirs = days[big.insee]
+            if len(mine & theirs) >= LOOKALIKE_SHARE * len(mine | theirs):
+                out[town.insee] = big
+                break
+    return out
+
+
+def major_days(national: list[dict]) -> list[dict]:
+    """The national day pages worth indexing: named storms, and each year's NATIONAL_PER_YEAR days with the most
+    lowland stations at STORM_KMH+. Most stations first."""
+    by_year: dict[str, list[dict]] = {}
+    for d in sorted(national, key=lambda d: (-d["n"], d["day"])):
+        by_year.setdefault(d["day"][:4], []).append(d)
+    keep = {d["day"] for ds in by_year.values() for d in ds[:NATIONAL_PER_YEAR]}
+    return [d for d in sorted(national, key=lambda d: (-d["n"], d["day"])) if d["day"] in keep or named_for(d["day"])]
+
+
+_last: tuple = (None, None, [])
+
+
+def candidates(data: dict, today: date) -> list[str]:
+    """Every storm page that may be indexed, in release order: named storms, towns (largest first), other great
+    national storm days (most stations first). Remembered for the same data and day (pages ask on every request)."""
+    global _last
+    d, t, out = _last
+    if d is data and t == today:
+        return out
+    out = _candidates(data, today)
+    _last = (data, today, out)
+    return out
+
+
+def _candidates(data: dict, today: date) -> list[str]:
+    major = major_days(data["national"])
+    named = [day_path(d["day"]) for d in major if named_for(d["day"])]
+    same = lookalikes(data["towns"])
+    towns = [c.path for c, days in sorted(data["towns"], key=lambda x: -x[0].population)
+             if indexable(days, today) and c.insee not in same]
+    rest = [day_path(d["day"]) for d in major if not named_for(d["day"])]
+    return named + towns + rest
+
+
+_release_lock = threading.Lock()
+
+
+def release(db: WindDB, data: dict, today: date) -> set[str]:
+    """The storm pages search engines may index today: released before, plus up to DAILY_RELEASE new ones a day.
+    Released pages are kept in meta "released" ({path: day}); a page that stops being a candidate is not indexed."""
+    wanted = candidates(data, today)
+    if not wanted:
+        return set()
+    with _release_lock:
+        state: dict[str, str] = json.loads(db.get_meta("released") or "{}")
+        room = DAILY_RELEASE - sum(1 for v in state.values() if v == today.isoformat())
+        new = [p for p in wanted if p not in state][:max(room, 0)]
+        if new:
+            state.update((p, today.isoformat()) for p in new)
+            db.set_meta("released", json.dumps(state, sort_keys=True))
+    return set(wanted) & set(state)
 
 
 log = logging.getLogger("wxreport.fr.storms")
