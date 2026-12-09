@@ -372,3 +372,57 @@ Expected: about 700–1,000 clicks. Read it after 300 clicks:
 - **Stop:** < 3 %. Stop the ads and keep the free channels.
 
 **Hard stop:** pause everything once 400 € has been spent with no sale.
+
+---
+
+## Addendum 2 (2026-12-09): one channel, smallest useful trial
+
+**Google only, not Microsoft.** Microsoft is cheaper per click, but it carries about 10–15 % of French searches. On a
+niche this small it would take months to reach the ~300 clicks needed to read the result. Google reaches them within
+the trial. Microsoft becomes the cheap add-on if Google works.
+
+### Budget: about 300 € ceiling over 8 weeks
+
+| Line | Setting | Max |
+|---|---|---|
+| Evergreen | exact/phrase only, CPC cap 0,80 €, 3 €/day | ≈ 170 € |
+| Storm surge | switched on by hand at an orange or red vigilance (vent, orages); target the départements under vigilance; 10 €/day; campaign end date = storm + 6 weeks | ≈ 130 € |
+| **Ceiling** | | **≈ 300 €** |
+| Hard stop | 150 € spent with no sale → pause everything | |
+
+Check the Google Ads account for a new-advertiser credit in France ("dépensez X €, recevez X €"). If one is offered,
+it can cover most of this. Google sets the terms, so read them first.
+
+### Tracking without click IDs or a consent banner
+
+The trial uses **manual CPC caps**, so Google doesn't need conversions sent back to bid well. That makes the
+heavier parts unnecessary for now: no `gclid` storage, no upload to Google, no ad cookies, and no consent banner
+(the privacy pages can stay as they are, except for a mention of campaign tags).
+
+- In Google Ads, set a **final URL suffix**: `utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={adgroupid}&utm_term={keyword}`.
+  `analytics.js` already keeps `utm_*` and drops everything else, `gclid` included, before anything reaches Umami.
+- **Umami (main source):** paid visits appear under UTM source `google`, campaign and term. Add a **`purchase` event
+  with `revenue` and `currency`** on the order status page the first time it shows "paid". Umami's Revenue and
+  Attribution reports then show euros per campaign and keyword, next to the existing `order_cta` and
+  `order_submit` events.
+- **/admin (check against creem):** attach the visit's first-touch `utm_*` to the order, and add a table "by campaign /
+  term": visits, orders submitted, paid, revenue. Sales come from the signed creem webhook, so this is the figure to
+  trust if Umami and the admin disagree (Umami can miss a buyer who blocks scripts).
+- Cost per sale = spend in Google Ads ÷ paid orders in that campaign. Done by hand once a week.
+
+Upgrade later, only if the trial works and you want Google's automatic bidding: click-ID capture, conversion upload,
+and the consent banner (Addendum 1 §A).
+
+### Geographic targeting for the trial: by hand, no build
+
+Google Ads targets French **départements** directly. At an orange or red vigilance: open the surge campaign, add the
+départements, set the end date and switch it on. That takes five minutes. Our `/fr/tempetes` pages show which towns
+had ≥ 100 km/h, for narrowing the area or choosing town keywords. The `ads-targets` export and the email alert
+(Addendum 1 §B) are built only once storms come often enough that this becomes a chore.
+
+### Builds needed for the trial (small)
+
+1. France price at 14,99 €: new creem product, `CREEM_PRODUCT_ID_FR`, `PRICE_CENTS_FR=1499`, the tests and docs
+   that state 9,99 €.
+2. First-touch `utm_*` on the order, and the "by campaign / term" table in /admin.
+3. The Umami `purchase` event with revenue, fired once per order.
