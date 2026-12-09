@@ -62,6 +62,7 @@ def test_content_and_legal_pages(env):
     for path in ("/fr/guides", "/fr/methodologie", "/fr/guides/tempete-100-km-h-assurance", "/fr/cgv",
                  "/fr/guides/grele-assurance-preuve", "/fr/guides/gel-canalisations-assurance",
                  "/fr/guides/pluie-degat-des-eaux-inondation", "/fr/guides/vigilance-orange-rouge-assurance",
+                 "/fr/guides/fuite-toiture-forte-pluie-assurance",
                  "/fr/guides/accident-verglas-brouillard-meteo",
                  "/fr/confidentialite", "/fr/mentions-legales", "/fr/commande"):
         r = client.get(path)

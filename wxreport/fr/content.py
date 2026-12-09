@@ -10,7 +10,7 @@ from datetime import date
 from ..content import Page
 from . import MIN_DATE, PREFIX, THRESHOLDS_KMH
 
-UPDATED = date(2026, 12, 8)
+UPDATED = date(2026, 12, 9)
 T1, T2 = THRESHOLDS_KMH
 
 
@@ -261,7 +261,8 @@ savoir laquelle.</p>
 <h2>Quelle garantie ?</h2>
 <ul><li><b>Dégâts des eaux</b> : fuite, débordement, infiltration par la toiture selon les contrats. Les infiltrations
 par les murs ou les remontées sont souvent exclues.</li>
-<li><b>Tempête</b> : la pluie qui entre par un toit abîmé par le vent relève de la garantie tempête.</li>
+<li><b>Tempête</b> : la pluie qui entre par un toit abîmé par le vent relève de la garantie tempête (voir
+<a href="{PREFIX}/guides/fuite-toiture-forte-pluie-assurance">fuite de toiture après de fortes pluies</a>).</li>
 <li><b>Catastrophe naturelle</b> : inondation, ruissellement, coulée de boue d'une intensité anormale, lorsqu'un
 <b>arrêté</b> reconnaît l'état de catastrophe naturelle pour la commune. Vous avez alors 30 jours après la
 publication de l'arrêté au Journal officiel pour déclarer le sinistre, s'il n'est pas déjà déclaré ; la franchise
@@ -273,6 +274,47 @@ des radars et des pluviomètres. C'est la meilleure estimation publique de la pl
 est publiée environ un à deux mois après chaque mois ; en attendant, les pluviomètres proches donnent l'ordre de
 grandeur.</p>
 <p>Pour la catastrophe naturelle, la commune dépose la demande ; les arrêtés sont publiés sur {GEORISQUES}.</p>
+{cta(price, "eau")}""")
+
+    toiture = Page(
+        path=f"{PREFIX}/guides/fuite-toiture-forte-pluie-assurance", guide=True, parent=("Guides", f"{PREFIX}/guides"),
+        title="Fuite de toiture après de fortes pluies : l'assurance paie-t-elle ?",
+        h1="Fuite de toiture après de fortes pluies : ce que l'assurance couvre", eyebrow="Guide", updated=UPDATED,
+        description="Toit qui fuit après un orage ou de fortes pluies : garantie tempête ou dégât des eaux, refus pour "
+                    "défaut d'entretien, et le vent et la pluie mesurés près de chez vous ce jour-là.",
+        body=f"""<p>Le toit a fui pendant de fortes pluies. L'assureur va d'abord chercher <b>pourquoi</b> l'eau est
+entrée : c'est la cause qui décide de la garantie, et souvent du refus.</p>
+<h2>Trois situations, trois réponses</h2>
+<ul><li><b>Le vent a abîmé le toit</b> (tuiles envolées, faîtage arraché, arbre tombé), puis la pluie est entrée :
+c'est la garantie <b>tempête</b> ({LEGIFRANCE_L122_7}). Elle couvre en général la toiture et les dégâts de la pluie
+à l'intérieur, si le vent a atteint le seuil du contrat (souvent {T1} km/h) ou si plusieurs bâtiments voisins ont
+été touchés.</li>
+<li><b>La grêle a percé la couverture</b> (tuiles cassées, velux, panneaux) : même garantie, « tempête, grêle,
+neige ».</li>
+<li><b>Le toit a fui sans être abîmé</b>, sous une pluie forte ou longue : c'est la garantie <b>dégâts des
+eaux</b>, si votre contrat couvre les infiltrations par la toiture. Elle paie alors les dégâts à l'intérieur, pas la
+réparation du toit lui-même.</li></ul>
+<h2>Le motif de refus le plus fréquent : l'usure</h2>
+<p>Tuiles poreuses, solins décollés, gouttières bouchées : l'assureur peut retenir un <b>défaut d'entretien</b> et
+refuser. Face à cet argument, la météo du jour compte : des rafales fortes ou une pluie exceptionnelle au moment de
+la fuite montrent qu'un événement extérieur l'a provoquée. À l'inverse, si les stations proches n'ont mesuré qu'un
+vent modéré et une pluie ordinaire, mieux vaut le savoir avant de contester.</p>
+<h2>Que faire</h2>
+<ol><li>Limitez les dégâts (bâche, seaux, couper l'électricité de la pièce) sans monter sur le toit par mauvais
+temps.</li>
+<li>Photographiez le toit vu du sol, les tuiles tombées, les traces à l'intérieur, avec la date.</li>
+<li>Déclarez le sinistre dans le délai du contrat : au moins 5 jours ouvrés (article L113-2 du Code des assurances).
+Locataire, prévenez aussi le propriétaire ; en copropriété, le syndic.</li>
+<li>Notez l'heure de la fuite, et joignez un relevé des conditions du jour : vent et pluie.</li></ol>
+<h2>Ce que montre notre relevé, et ce qu'il ne montre pas</h2>
+<ul><li>La <b>rafale maximale</b> de chaque station Météo-France à moins de 50 km, son heure, sa distance et sa
+direction, et combien ont dépassé {T1} km/h.</li>
+<li>La <b>pluie heure par heure</b> aux pluviomètres proches et, une fois publiée, <b>à votre adresse</b> sur une
+grille de 1 km (réanalyse COMEPHORE, publiée un à deux mois après chaque mois). Pour une date récente, le relevé le
+dit et donne les pluviomètres.</li>
+<li>La grêle et les orages observés par les stations principales, et la vigilance du département.</li></ul>
+<p>Le relevé ne dit pas dans quel état était votre toit : ce point relève de l'expert. Il dit ce que le temps a
+fait autour de chez vous ce jour-là.</p>
 {cta(price, "eau")}""")
 
     vigilance = Page(
@@ -316,7 +358,7 @@ chaussée inondée).</p>
 <p>Indiquez à la commande le lieu de l'accident (adresse ou point sur la carte) et la date : le relevé donne les
 mesures heure par heure, à vous de lire l'heure de l'accident.</p>{cta(price, "route")}""")
 
-    guides = [certificat, seuil, refus, grele, eau, gel, vigilance, route, station, historique]
+    guides = [certificat, seuil, refus, toiture, grele, eau, gel, vigilance, route, station, historique]
     return guides, {p.path: p for p in [methodology, *guides]}
 
 

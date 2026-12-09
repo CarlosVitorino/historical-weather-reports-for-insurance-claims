@@ -130,7 +130,7 @@ Full reasoning: `docs/reports/France - which damage angle for pages and ads.md`.
     tempête".
   - Cap 1,00 €.
   - Négatifs: couvreur, devis, réparation, bâche, locataire, propriétaire, copropriété, syndic, bail.
-  - Lands on a new roof-leak guide (to write).
+  - Lands on `/fr/guides/fuite-toiture-forte-pluie-assurance` (written 2026-12-09).
   - Never promise rain "at your address" for the last two months: COMEPHORE is published 1–2 months late.
 - **No ads** for lightning (no open strike data), flood or drought (decided by the CatNat decree), or frost (too small).
   Hail only as an optional summer test (June–August, "grêle toiture assurance", cap 0,50 €, no car terms).
