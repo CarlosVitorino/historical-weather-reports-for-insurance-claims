@@ -29,8 +29,12 @@ done, and what comes next.
     - **Fuite toiture**: 4 keywords, landing on the roof-leak guide.
   - Negatives are set at account level (Admin → Account settings), plus the roof-leak list on the Fuite toiture ad
     group.
+- **FR storm surge**: live since 10 Dec 2026. Maximise clicks with a 0,80 € cap, 10 €/day, one ad group (Tempête).
+  The script "FR storm surge targets" runs hourly with `DRY_RUN: false`. Its first run targeted Haute-Corse and
+  Corse-du-Sud (orange wind vigilance, 23 Nov) plus 46 towns with gusts of 100 km/h or more in the last 42 days.
+  Authorising the script was delayed: Google holds a new passkey for 6 days, so it was approved with an older passkey
+  on another device.
 - **Still to do**:
-  - FR storm surge and the script, once `ADS_TARGETS_KEY` is deployed.
   - Remove the old "Phone call leads" goal from the campaign.
   - The creem 14,99 € product and `PRICE_CENTS_FR=1499`: the ads already say 14,99 €.
 - The account's time zone is WET (Lisbon) and can't be changed. The budget day starts at 01:00 Paris time.
