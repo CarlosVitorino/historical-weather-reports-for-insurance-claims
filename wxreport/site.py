@@ -64,6 +64,7 @@ CSS = FONT_FACES + """
 *{box-sizing:border-box}
 .consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;font-weight:400;margin:16px 0 4px}
 .consent input{margin-top:3px;flex:none;width:auto}
+@media (max-width:600px){.consent input{width:22px;height:22px;margin-top:0}}
 .dep-links a{display:inline-block;margin:0 12px 6px 0}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
@@ -113,10 +114,18 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .top nav .ndrop-panel .rg-lang a,.top nav .rg-lang a{padding:3px 10px;border-radius:5px;font-size:.76rem;line-height:1.4;color:var(--muted);text-decoration:none}
 .top nav .ndrop-panel .rg-lang a:hover,.top nav .rg-lang a:hover{color:var(--ink);background:var(--navy-100)}
 .top nav .ndrop-panel .rg-lang a.on,.top nav .rg-lang a.on{background:var(--navy-800);color:#fff}
-.rg-menu{margin-top:10px;background:#fff;border-radius:12px;padding:8px}
-.top nav .mnav-panel .rg-menu a.rg-main{border-bottom:0;padding:0;font-size:.95rem;color:var(--ink)}
-.top nav .mnav-panel .rg-menu .rg-lang a{border-bottom:0;padding:5px 12px;font-size:.82rem;color:var(--muted)}
-.top nav .mnav-panel .rg-menu .rg-lang a.on{color:#fff}
+/* phone menu: region and language in the menu's own dark style, one line per region */
+.rg-menu{margin-top:14px;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.1)}
+.rg-menu .rg-h{margin:0 0 8px;color:#8a9bb0}
+.rg-menu .rg-row{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:6px;
+  border-radius:10px;border:1px solid rgba(255,255,255,.1);background:transparent;box-shadow:none}
+.rg-menu .rg-row.here{background:rgba(255,255,255,.06);border-color:rgba(242,169,59,.55)}
+.top nav .mnav-panel .rg-menu a.rg-main{display:flex;align-items:center;gap:10px;border-bottom:0;padding:4px 0;font-size:.95rem;color:#e4ebf3}
+.rg-menu .rg-code{background:rgba(255,255,255,.12)}
+.rg-menu .rg-check{display:none}
+.rg-menu .rg-lang{margin:0;flex:none;background:transparent;border-color:rgba(255,255,255,.18)}
+.top nav .mnav-panel .rg-menu .rg-lang a{border-bottom:0;padding:6px 11px;font-size:.8rem;color:#c3cfdc}
+.top nav .mnav-panel .rg-menu .rg-lang a.on{background:#f2a93b;color:#0b1a2e}
 .ndrop-panel{position:absolute;top:calc(100% + 14px);left:-14px;min-width:290px;padding:8px;background:#fff;
   border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);display:grid}
 .top nav .ndrop-panel a{color:var(--ink);padding:9px 12px;border-radius:8px}
@@ -397,6 +406,7 @@ form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px
   font-size:.85rem;border-radius:999px;padding:6px 11px;align-self:flex-start;margin-top:10px}
 .also{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:28px;color:var(--muted);font-size:.92rem}
 .also span.t{background:#fff;border:1px solid var(--rule);border-radius:999px;padding:7px 13px;color:var(--ink);font-size:.88rem}
+@media (max-width:600px){.also{gap:7px}.also>span:first-child{flex-basis:100%}.also span.t{padding:5px 10px;font-size:.8rem}}
 
 /* compare */
 .compare{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--rule);border-radius:16px;
@@ -412,6 +422,7 @@ form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px
 .no{color:var(--faint)}
 .no:before{content:"";width:18px;height:2px;background:#cfd6de;flex:none;margin:0 0 0 0}
 .cmp-cards{display:none}
+@media (max-width:760px){.cmp-minor{display:none}}
 @media (max-width:700px){
   .compare{display:none}
   .cmp-cards{display:grid;gap:14px}
@@ -450,7 +461,8 @@ form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px
 .guides-line{margin:10px 0 0;font-size:.9rem;line-height:1.7;color:var(--muted)}.guides-line b{color:var(--ink);font-weight:600}
 .guides-line a{color:var(--navy-700)}
 @media (max-width:900px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:600px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px 2px 14px;margin:0 -2px}
+  .gallery a{flex:0 0 58%;scroll-snap-align:start}}
 
 /* faq */
 .faq{max-width:780px;margin:0 auto}

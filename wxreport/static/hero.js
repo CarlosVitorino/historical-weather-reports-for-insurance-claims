@@ -4,7 +4,7 @@
   var el = document.getElementById("hero-map");
   if (!el || !window.L) return;
   var map = L.map(el, {
-    zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+    zoomControl: false, zoomSnap: 0.25, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
     boxZoom: false, keyboard: false, touchZoom: false, tap: false, attributionControl: true
   });
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -57,14 +57,22 @@
     (d.reports || []).forEach(function (rep) {
       if (MARK[rep[2]]) L.marker([rep[0], rep[1]], { icon: icon(MARK[rep[2]], 12), interactive: false }).addTo(map);
     });
-    d.stations.forEach(function (s) {
+    var narrow = el.clientWidth < 440, W = el.clientWidth;
+    d.stations.forEach(function (s, i) {
+      // On a phone the card is narrow: the nearest station keeps its name, the others show their value only,
+      // and a label never runs off the side of the map.
+      var name = narrow && km ? (s.name.match(/\d+$/) || [s.name])[0] : s.name;
+      var x = map.latLngToContainerPoint(s.at).x;
+      var left = km && s.at[1] < site.lng;
+      if (narrow && x > W - 110) left = true;
+      if (narrow && x < 110) left = false;
       var dot = s.strong === undefined
         ? '<div style="width:11px;height:11px;border-radius:2px;background:#12263f;'
         : '<div style="width:11px;height:11px;border-radius:50%;background:' + STATION_FR[s.strong] + ';';
       L.marker(s.at, { icon: icon(dot + 'border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)"></div>', 15) })
         // French map: labels on the outer side of each dot, away from the address
-        .addTo(map).bindTooltip(s.name, { permanent: true, offset: [km && s.at[1] < site.lng ? -8 : 8, 0],
-                                          direction: km && s.at[1] < site.lng ? "left" : "right", className: "st" });
+        .addTo(map).bindTooltip(name, { permanent: true, offset: [left ? -8 : 8, 0],
+                                        direction: left ? "left" : "right", className: "st" });
     });
     L.marker(site, { zIndexOffset: 1000, icon: icon(
       '<div style="width:13px;height:13px;border-radius:50%;background:#f2a93b;border:3px solid #0b1a2e;' +

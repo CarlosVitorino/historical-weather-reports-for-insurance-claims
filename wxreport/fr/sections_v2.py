@@ -282,7 +282,7 @@ def annexes(ctx) -> list:
         out += [CondPageBreak(1.8 * 72), P(f"{next(sec)}. Phénomènes observés aux stations principales", "h2"),
                 P("Quelques stations par département notent chaque jour orage, grêle, neige, verglas et brouillard.",
                   "small"), Spacer(1, 3), *_observed(ctx), Spacer(1, 8)]
-    if ctx.kind in ("eau", "grele", "autre"):
+    if ctx.kind not in SHORT:      # every full report keeps the rain hour by hour and the gauges
         out += [CondPageBreak(1.8 * 72), P(f"{next(sec)}. Pluie à l'adresse, heure par heure", "h2"),
                 *_rain_hours(ctx), Spacer(1, 6), P("Pluviomètres à moins de 30 km (24 h, de 7h à 7h)", "small"),
                 *_daily_table(ctx), Spacer(1, 8)]
