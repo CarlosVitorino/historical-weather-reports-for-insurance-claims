@@ -94,7 +94,7 @@ météo) est le document qui rapporte les mesures d'une station météo à une d
 en établissent aussi, à partir des mêmes données publiques. Ni la mairie ni la préfecture ne délivrent de certificat
 d'intempérie.</p>
 <h2>Combien coûte-t-il ?</h2>
-<p>Comptez environ 60 à 75 € chez Météo-France selon les options, avec un délai de quelques jours ; les prestataires
+<p>Comptez environ 75 à 80 € chez Météo-France (66,50 € HT), avec un délai de quelques jours ; les prestataires
 privés sont généralement entre 30 et 50 €. Certains contrats prévoient le remboursement du certificat si le sinistre
 est indemnisé : vérifiez le vôtre. Il n'existe pas de certificat gratuit, mais les mesures elles-mêmes sont publiques
 et gratuites sur {METEO_DATA}.</p>

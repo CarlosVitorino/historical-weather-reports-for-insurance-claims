@@ -261,9 +261,11 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">{t("Relevé météo · toute adresse en France", "Weather report · any address in France")}</p>
 <h1>{t("Quel temps faisait-il chez vous le jour du sinistre ?", "What was the weather at your home on the day of the loss?")}</h1>
-<p class="lede">{t("Vent, pluie, orage et grêle, gel, neige, verglas, brouillard : ce que Météo-France a mesuré et observé "
-                   "autour de votre adresse ce jour-là, la pluie tombée sur votre adresse même et les vigilances en "
-                   "vigueur. Un PDF daté et sourcé, pour votre déclaration de sinistre ou pour contester un refus.",
+<p class="lede">{t("Ce qu'on attend d'un certificat d'intempérie (la station, sa distance, la rafale et son heure), "
+                   "et bien plus : vent, pluie, orage et grêle, gel, neige, verglas, brouillard mesurés et observés "
+                   "par Météo-France autour de votre adresse ce jour-là, la pluie tombée sur votre adresse même et "
+                   "les vigilances en vigueur. Un PDF daté et sourcé, pour votre déclaration de sinistre ou pour "
+                   "contester un refus.",
                    "Wind, rain, thunderstorms and hail, frost, snow, ice, fog: what Météo-France, the French weather "
                    "service, measured and observed around your address that day, the rain that fell on your address "
                    "itself and the warnings in force. A dated, sourced PDF in French, the language of your insurance "
@@ -318,7 +320,7 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
                    "You pick the type of claim when you order: page 1 starts with it. Every report still holds all the "
                    "measurements, because water damage sometimes comes from a hailstorm, and a refusal is often "
                    "challenged with a reading nobody expected.")}</p></div>
-<div class="rt-grid rt-three">{perils}</div>{credits(lang)}
+<div class="rt-grid rt-three rt-compact">{perils}</div>{credits(lang)}
 <p class="guides-line"><b>{t("Les guides :", "Guides (in French):")}</b> {guides}</p></div></section>"""
 
     sample = ""
@@ -335,39 +337,41 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
 <p class="lede">{t(f"Le relevé complet de {art['pages']} pages pour le 10 rue de Siam à Brest, le 2 novembre 2023 (tempête Ciarán), sans retouche.",
                    f"The full {art['pages']}-page report for 10 rue de Siam in Brest on 2 November 2023 (Storm Ciarán), unedited and in French, as your insurer receives it.")}</p></div>
 <div class="gallery">{thumbs}</div>
-<div class="actions-row"><a class="btn btn-navy" href="{pdf}" target="_blank" rel="noopener">{t("Ouvrir l'exemple PDF", "Open the sample PDF")}</a>
-<a href="{asset("fr/exemple-gel.pdf")}" target="_blank" rel="noopener">{t("Exemple gel, canalisations", "Frost sample")}</a>
-<a href="{asset("fr/exemple-route.pdf")}" target="_blank" rel="noopener">{t("Exemple accident de la route", "Road accident sample")}</a></div>
+<div class="actions-row"><a class="btn btn-navy" href="{pdf}" target="_blank" rel="noopener">{t("Ouvrir l'exemple PDF", "Open the sample PDF")}</a></div>
 </div></section>"""
 
     rows = [
-        (t("Prix", "Price"), t("Gratuit", "Free"), f"<b>{price}</b>", t("Environ 60 à 75 €", "About €60 to €75")),
+        (t("Prix", "Price"), t("Gratuit", "Free"), f"<b>{price}</b>", t("30 à 40 € environ", "About €30 to €40"),
+         t("Environ 75 à 80 €", "About €75 to €80")),
         (t("Délai", "Turnaround"), t("Immédiat", "Instant"), t("Une minute environ", "About a minute"),
-         t("Plusieurs jours", "Several days")),
-        (t("Pour une adresse précise", "For one exact address"), "no", "yes", "yes"),
+         t("Quelques minutes à 48 h", "A few minutes to 48 h"), t("Plusieurs jours", "Several days")),
+        (t("Pour une adresse précise", "For one exact address"), "no", "yes", "yes", "yes"),
         (t("Distance et direction de chaque station", "Distance and direction of every station"), "no", "yes",
-         t("Selon le document", "Depends on the document")),
+         t("Selon le document", "Depends on the document"), t("Selon le document", "Depends on the document")),
         (t("Pluie à l'adresse heure par heure (1 km)", "Rain at the address hour by hour (1 km)"), "no", "yes",
-         t("Selon le document", "Depends on the document")),
+         t("Selon le document", "Depends on the document"), t("Selon le document", "Depends on the document")),
         (t("Vent, pluie, gel, grêle et vigilance réunis", "Wind, rain, frost, hail and warnings together"), "no", "yes",
+         t("Souvent un phénomène par document", "Often one phenomenon per document"),
          t("Selon le document", "Depends on the document")),
-        (t("Délivré par Météo-France", "Issued by Météo-France"), "no", "no", "yes"),
+        (t("Délivré par Météo-France", "Issued by Météo-France"), "no", "no", "no", "yes"),
     ]
     raw, cert = t("Fichiers bruts", "Raw files"), t("Certificat Météo-France", "Météo-France certificate")
+    priv = t("Prestataires privés", "Private providers")
 
     def cell(v):
         return {"yes": f'<span class="yes">{t("Oui", "Yes")}</span>', "no": f'<span class="no">{t("Non", "No")}</span>'}.get(
             v, f"<span>{v}</span>")
 
     body = "".join(f"<tr><td>{a}</td><td data-label='{raw}'>{cell(b)}</td><td class='us' data-label='{BRAND}'>"
-                   f"{cell(c)}</td><td data-label='{cert}'>{cell(d)}</td></tr>" for a, b, c, d in rows)
+                   f"{cell(c)}</td><td data-label='{priv}'>{cell(d)}</td><td data-label='{cert}'>{cell(e)}</td></tr>"
+                   for a, b, c, d, e in rows)
 
     def card(i, title, us=False):
         items = "".join(f"<li><span class='k'>{r[0]}</span><span class='v'>{cell(r[i])}</span></li>" for r in rows)
         return f"<article class='cmp-card{' us' if us else ''}'><h3>{title}</h3><ul>{items}</ul></article>"
 
     compare = f"""<section id="compare" class="alt"><div class="wrap">
-<div class="section-head"><p class="eyebrow">{t("Comparer", "Compare")}</p><h2>{t("Entre les données brutes et le certificat officiel.", "Between the raw data and the official certificate.")}</h2>
+<div class="section-head"><p class="eyebrow">{t("Comparer", "Compare")}</p><h2>{t("Face aux données brutes et aux certificats.", "Against the raw data and the certificates.")}</h2>
 <p class="lede">{t("Les données de Météo-France sont publiques, mais dispersées : fichiers de stations de plusieurs "
                    "millions de lignes, grilles radar, archives de vigilance. Le relevé en extrait ce qui compte pour "
                    "votre adresse et votre date. Si votre assureur exige le certificat délivré par Météo-France, le "
@@ -377,8 +381,8 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
                    "requires the certificate issued by Météo-France, the report tells you beforehand what the "
                    "measurements show.")}</p></div>
 <table class="compare"><thead><tr><th></th><th>{t("Fichiers bruts (data.gouv.fr)", "Raw files (data.gouv.fr)")}</th><th class="us">{BRAND}</th>
-<th>{cert}</th></tr></thead><tbody>{body}</tbody></table>
-<div class="cmp-cards">{card(1, raw)}{card(2, BRAND, True)}{card(3, cert)}</div>
+<th>{t("Prestataires privés (certificat ou attestation)", "Private providers (certificate)")}</th><th>{cert}</th></tr></thead><tbody>{body}</tbody></table>
+<div class="cmp-cards">{card(2, BRAND, True)}{card(3, priv)}{card(4, cert)}{card(1, raw)}</div>
 </div></section>"""
 
     how = f"""<section id="how"><div class="wrap">

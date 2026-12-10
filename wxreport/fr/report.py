@@ -116,7 +116,7 @@ def gather(address: str, day_str: str, lat: float | None = None, lon: float | No
 
 
 def build_pdf(ctx: ReportContext) -> bytes:
-    from .sections import render_report
+    from .sections_v2 import render_report
     return render_report(ctx)
 
 

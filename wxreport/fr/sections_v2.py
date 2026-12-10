@@ -263,7 +263,7 @@ def _hourly(ctx, sd) -> list:
 
 
 def annexes(ctx) -> list:
-    sec = iter("ABCDEFG")
+    sec = iter("ABCDEFGHIJ")
     out = [PageBreak(), P("Annexes techniques", "h1"),
            P("Le détail derrière les pages 1 et 2, pour l'assureur, un expert ou un avocat qui veut vérifier chaque "
              "chiffre.", "body"), Spacer(1, 8)]
@@ -274,11 +274,14 @@ def annexes(ctx) -> list:
                 P(f"Station Météo-France n° {sd.station.num}, altitude {num(sd.station.alt, 0)} m. Chaque ligne "
                   "couvre l'heure qui se termine à l'heure indiquée.", "small"), Spacer(1, 3), *_hourly(ctx, sd),
                 Spacer(1, 10)]
-    out += [CondPageBreak(2.2 * 72), P(f"{next(sec)}. Vigilance Météo-France ({ctx.vigilance.dep if ctx.vigilance else ''})", "h2"),
-            *_vigilance(ctx), Spacer(1, 8),
-            CondPageBreak(1.8 * 72), P(f"{next(sec)}. Phénomènes observés aux stations principales", "h2"),
-            P("Quelques stations par département notent chaque jour orage, grêle, neige, verglas et brouillard.",
-              "small"), Spacer(1, 3), *_observed(ctx), Spacer(1, 8)]
+    if ctx.kind not in SHORT:      # the short reports' own section already shows the warnings
+        out += [CondPageBreak(2.2 * 72),
+                P(f"{next(sec)}. Vigilance Météo-France ({ctx.vigilance.dep if ctx.vigilance else ''})", "h2"),
+                *_vigilance(ctx), Spacer(1, 8)]
+    if ctx.kind != "route":        # the road report's own section already shows the observed phenomena
+        out += [CondPageBreak(1.8 * 72), P(f"{next(sec)}. Phénomènes observés aux stations principales", "h2"),
+                P("Quelques stations par département notent chaque jour orage, grêle, neige, verglas et brouillard.",
+                  "small"), Spacer(1, 3), *_observed(ctx), Spacer(1, 8)]
     if ctx.kind in ("eau", "grele", "autre"):
         out += [CondPageBreak(1.8 * 72), P(f"{next(sec)}. Pluie à l'adresse, heure par heure", "h2"),
                 *_rain_hours(ctx), Spacer(1, 6), P("Pluviomètres à moins de 30 km (24 h, de 7h à 7h)", "small"),
@@ -291,7 +294,7 @@ def annexes(ctx) -> list:
                 table(rows, [W * x for x in (0.36, 0.16, 0.16, 0.16, 0.16)], small=True), Spacer(1, 8)]
     out += [CondPageBreak(3 * 72), P(f"{next(sec)}. Ce que ce relevé établit, et ce qu'il n'établit pas", "h2"),
             *[P(x, "small") for x in LIMITS], Spacer(1, 8),
-            CondPageBreak(2.5 * 72), P(f"{next(sec)}. Sources", "h2"), *_sources(ctx)]
+            CondPageBreak(2.5 * 72), P(f"{next(sec)}. Sources", "h2"), *sources(ctx)]
     raw = annex(ctx)
     if raw:            # the rows as published, nearest station only
         cut = next((i for i, x in enumerate(raw[1:], 1) if isinstance(x, PageBreak)), len(raw))
@@ -311,3 +314,52 @@ def render_report(ctx) -> bytes:
     f += annexes(ctx)
     return render(f, ctx.report_id, f"{PRODUCT_FR} — {where} — {ctx.day.day.isoformat()}", pagesize=A4,
                   footer=footer_fr, author=PRODUCT_FR)
+
+
+def sources(ctx) -> list:
+    """The sources, compact: one row per kind of source; Météo-France's station files listed by name and short
+    SHA-256 in small print (a report near a département border reads a dozen of them)."""
+    from .sections import BAN_ATTRIBUTION, catnat_src, comephore as cph, fr_areamap, quotidien, vg
+    src = ctx.snap.sources
+    out = [P("Chaque source est conservée telle que reçue, avec l'heure de récupération et son empreinte SHA-256 "
+             "(16 premiers caractères ci-dessous). Le même jeu de données produit toujours le même fichier et la "
+             "même référence.", "small"), Spacer(1, 3)]
+
+    def short(s):
+        if s["status"] != "ok":
+            return f"indisponible : {esc(s.get('error', '')[:60])}"
+        p = s.get("params") or {}
+        return (p.get("file_sha256") or s.get("sha256", ""))[:16] + "…"
+
+    def when(names):
+        return max(src[n]["retrieved_at"] for n in names).replace("T", " ").replace("+00:00", "")[:16]
+
+    rows = [["Source", "Récupérée (UTC)", "Empreinte"]]
+    tiles = sorted(n for n in src if n.startswith(fr_areamap.PREFIX + "_"))
+    if tiles:
+        ok = sum(1 for n in tiles if src[n]["status"] == "ok")
+        rows.append([P(f"IGN, Plan IGN v2 : fond de carte ({plural(ok, 'tuile')})", "tiny"), when(tiles),
+                     "dans le manifeste"])
+    single = [("ban_search", "Base Adresse Nationale (recherche)"), ("ban_reverse", "Base Adresse Nationale (point)"),
+              ("georisques_catnat", "Géorisques, arrêtés de catastrophe naturelle"),
+              (vg.NAME, "Météo-France, bulletins de vigilance"), (cph.NAME, "Météo-France, réanalyse COMEPHORE")]
+    for name, label in single:
+        for n in [x for x in src if x == name or (name.startswith("ban_") and x.startswith(name))]:
+            p = src[n].get("params") or {}
+            extra = (f" ({plural(len(p['bulletins']), 'bulletin')})" if p.get("bulletins") else "") + (
+                f" ({plural(len(p['files']), 'fichier horaire', 'fichiers horaires')})" if p.get("files") else "")
+            rows.append([P(esc(label + extra), "tiny"), when([n]), short(src[n])])
+    for prefix, label in ((mf.PREFIX, "Météo-France, données horaires des stations"),
+                          (quotidien.PREFIX, "Météo-France, données quotidiennes des stations")):
+        names = sorted(n for n in src if n.startswith(prefix))
+        if not names:
+            continue
+        files = "<br/>".join(f"{esc(n.removeprefix(prefix))}.csv.gz · {short(src[n])}" for n in names)
+        rows.append([P(f"{label} ({plural(len(names), 'fichier')})<br/><font size=5.6 color='#5b6675'>{files}"
+                       "</font>", "tiny"), when(names), "par fichier, ci-contre"])
+    out.append(table(rows, [W * 0.62, W * 0.17, W * 0.21], small=True))
+    out.append(Spacer(1, 4))
+    out.append(P(f"Données : {mf.LICENCE}. Adresses : {BAN_ATTRIBUTION}. Fond de carte : IGN, Plan IGN v2, Licence "
+                 f"Ouverte. Catastrophes naturelles : {catnat_src.ATTRIBUTION}. Codes qualité Météo-France : "
+                 + " ; ".join(f"{k} = {v}" for k, v in mf.QUALITY.items()) + ".", "small"))
+    return out

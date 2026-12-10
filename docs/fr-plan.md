@@ -15,7 +15,15 @@ One A4 PDF in French for an address in metropolitan France and a date from 2000 
 type on the order form (tempête, grêle/orage, pluie/dégât des eaux/inondation, gel/neige, accident de la route,
 autre); it only decides what page 1 shows first. Every report holds all the data:
 
-Layout follows the US report (aligned on 2026-12-08):
+Layout reworked on 2026-12-10 after a review against French competitors (`wxreport/fr/sections_v2.py`, now the
+default; the previous layout stays in `sections.py`): a competitor's certificate is one page, so page 1 is the whole
+answer (a one-sentence verdict for the claim type, the map, four tiles and the day's curve); page 2 keeps the claim
+type's own findings plus any other phenomenon only when something happened ("Rien de signalé" for the rest), the
+gusts of the stations that measure wind and the days around; everything else moves to labelled "Annexes
+techniques" (one hour-by-hour table, warnings, observed phenomena, rain, limits, compact sources, the rows as
+published). Samples went from 9-15 pages to 5-7. The description below is the earlier layout, kept for reference.
+
+Earlier layout, aligned with the US report on 2026-12-08:
 
 - **Page 1**: address, reference, claim type and date; the IGN map of stations with a legend; four key-fact tiles
   chosen by claim type (`perils.tiles`, e.g. tempête: strongest gust, stations at 100 km/h, vigilance vent, rain at
