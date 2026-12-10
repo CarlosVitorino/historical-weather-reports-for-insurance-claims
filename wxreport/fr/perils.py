@@ -79,6 +79,66 @@ def observed(ctx, flags: tuple[str, ...], day: date | None = None) -> tuple[list
     return seen, watch
 
 
+# Present weather (WW, WMO code 4677) at the main stations, hour by hour: when the storm and the hail were seen.
+HAIL_WW = {27, 87, 88, 89, 90, 93, 94, 96, 99}          # hail or small hail, now or in the past hour
+THUNDER_WW = {17, 29, *range(91, 100)}                  # thunderstorm, now or in the past hour
+
+
+def ww_hours(ctx, sd, codes, offset: int = 0) -> list:
+    return [h for h in ctx.day_hours(sd, offset) if h.ww in codes]
+
+
+def reports_ww(ctx, sd) -> bool:
+    return any(h.ww is not None for h in ctx.day_hours(sd))
+
+
+def spans(hours) -> str:
+    """Hours ending at t (UTC) as Paris-time ranges: '20h-22h, 23h-24h'."""
+    ts = sorted(h.t for h in hours)
+    if not ts:
+        return ""
+    out, a, b = [], ts[0] - timedelta(hours=1), ts[0]
+    for t in ts[1:]:
+        if t - b <= timedelta(hours=1):
+            b = t
+        else:
+            out.append((a, b))
+            a, b = t - timedelta(hours=1), t
+    out.append((a, b))
+    return ", ".join(f"{_h(x)}-{_h(y, True)}" for x, y in out)
+
+
+def _h(t, end=False) -> str:
+    return hm(t, end).replace("h00", "h")
+
+
+def storm_stations(ctx) -> list:
+    """Hourly stations that report the present weather, nearest first, with their storm and hail hours that day."""
+    out = []
+    for sd in ctx.stations:
+        if reports_ww(ctx, sd):
+            out.append((sd, ww_hours(ctx, sd, THUNDER_WW | HAIL_WW), ww_hours(ctx, sd, HAIL_WW)))
+    return out
+
+
+def temp_drop(ctx, sd):
+    """(largest fall of the air temperature from one hour to the next, the hour it ended) at sd that day."""
+    hours = [h for h in ctx.day_hours(sd) if h.temp is not None]
+    best = None
+    for a, b in zip(hours, hours[1:]):
+        if b.t - a.t == timedelta(hours=1) and (best is None or a.temp - b.temp > best[0]):
+            best = (a.temp - b.temp, b)
+    return best if best and best[0] > 0 else None
+
+
+def storm_summary(ctx):
+    """(station, storm hours, hail hours) at the nearest station that saw a storm that day, else None."""
+    for sd, storm, hail in storm_stations(ctx):
+        if storm and sd.station.distance_km <= mf.RADIUS_KM:
+            return sd, storm, hail
+    return None
+
+
 def temps(ctx, offsets=(0,)):
     """(station, lowest hour, its value, highest, hours at or below 0 °C, hours at or below -5 °C, hours) at the
     nearest thermometer over the given days."""
@@ -232,6 +292,16 @@ def _rows_orage(ctx) -> list:
                                f"{esc(_st(watch[0].station))})"))
         else:
             out.append((label, f"Aucune station à moins de {mf.RADIUS_KM} km n'observe {what}"))
+    st = storm_summary(ctx)
+    if st:
+        sd, storm, hail = st
+        out.append(("Heures de l'orage (heure de Paris)", f"<b>{spans(storm)}</b> — {esc(_st(sd.station))}"
+                    + (f" ; grêle notée {spans(hail)}" if hail else "")))
+        drop = temp_drop(ctx, sd)
+        if drop and drop[0] >= 3:
+            out.append(("Chute de température en une heure",
+                        f"<b>-{num(drop[0])} °C</b> (heure finissant à {hm(drop[1].t, True)}) — "
+                        f"{esc(_st(sd.station))}. Un orage de grêle refroidit l'air brutalement."))
     return out
 
 
@@ -444,10 +514,31 @@ def _t_ice_fog(ctx):
             if watch else "Aucune station proche ne les observe")
 
 
+def _t_storm_hours(ctx):
+    st = storm_summary(ctx)
+    if st:
+        sd, storm, _ = st
+        sp = spans(storm)
+        if len(sp) > 16:
+            ts = sorted(h.t for h in storm)
+            sp = f"{_h(ts[0] - timedelta(hours=1))}-{_h(ts[-1], True)}"
+        return ("Heures de l'orage", sp, _st(sd.station))
+    return _t_flag("Orage observé", ("ORAG", "ECLAIR"), "les orages")(ctx)
+
+
+def _t_drop(ctx):
+    st = storm_summary(ctx)
+    sd = st[0] if st else ctx.nearest_with("temp", NEAR_KM_DEFAULT)
+    d = temp_drop(ctx, sd) if sd else None
+    if not d:
+        return ("Chute de température", "—", "Aucune baisse en une heure" if sd else "Aucun thermomètre proche")
+    return ("Chute de température", f"-{num(d[0])} °C en 1 h", f"Fin à {hm(d[1].t, True)} · {_st(sd.station)}")
+
+
 TILES = {
     "tempete": (_t_gust, _t_over, _t_warning("vent", "Vigilance vent violent"), _t_rain),
     "grele": (_t_flag("Grêle observée", ("GRELE", "GRESIL"), "la grêle"),
-              _t_flag("Orage observé", ("ORAG", "ECLAIR"), "les orages"), _t_gust, _t_rain_hour),
+              _t_storm_hours, _t_drop, _t_rain_hour),
     "eau": (_t_rain, _t_rain_hour, _t_warning("pluie", "Vigilance pluie, crues"), _t_catnat),
     "gel": (_t_low, _t_hours_below(0, "Heures à 0 °C ou moins"), _t_hours_below(-5, "Heures à -5 °C ou moins"),
             _t_longest),

@@ -43,6 +43,9 @@ def _axis(top: float, ticks: int) -> tuple[float, float]:
     return step * ceil(top / step - 1e-9), step
 
 
+STORM = colors.Color(0.55, 0.42, 0.75, alpha=0.18)     # thunderstorm hours
+
+
 @dataclass
 class Series:
     pts: list            # [(hour end, value or None)]
@@ -63,6 +66,7 @@ class Panel:
     empty: str = "Pas de mesure disponible"
     height: float = 56
     cap: float | None = None      # axis maximum; higher values are drawn at the top
+    marks: list = field(default_factory=list)   # hour ends to shade (thunderstorm hours)
 
 
 class HourChart(Flowable):
@@ -124,6 +128,10 @@ class HourChart(Flowable):
                 for t, v in first.pts:
                     if v is not None and v <= p.shade_below:
                         c.rect(self._x(t) - bar, y, bar, p.height, stroke=0, fill=1)
+            if p.marks:
+                c.setFillColor(STORM)
+                for t in p.marks:
+                    c.rect(self._x(t) - bar, y, bar, p.height, stroke=0, fill=1)
             for value, label, colour in p.rules:
                 if lo < value < hi:
                     c.setDash(3, 2)

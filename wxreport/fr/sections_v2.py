@@ -21,7 +21,7 @@ from ..pdf import ACCENT, INK, MUTED, RULE, SHADE, P, esc, render, table
 from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, meteofrance as mf, perils
 from .chart import HourChart, Panel, Series, LIGHT, STRONG as CSTRONG, _rain_panel, _src, _temp_panel
 from .fmt import day_fr, direction, hm, kmh, kmh_s, num, plural, station_label
-from .sections import (LIMITS, SHORT, W, Legend, StationMap, _head, _observed, _rain_hours, _sources,
+from .sections import (ACCENT as DOT, GREYDOT, LIMITS, SHORT, STRONG, W, Legend, StationMap, _head, _observed, _rain_hours, _sources,
                        _vigilance, _daily_table, annex, footer_fr, tiles_table)
 
 GREEN = colors.HexColor("#1f6b3a")
@@ -32,6 +32,11 @@ CORE = {"tempete": ("vent", "vigilance"), "grele": ("orage", "vent", "vigilance"
         "eau": ("pluie", "vigilance", "catnat"), "gel": ("froid", "vigilance"),
         "route": ("visibilite", "froid", "pluie", "vigilance"),
         "autre": ("vent", "pluie", "orage", "froid", "visibilite", "vigilance", "catnat")}
+# Other phenomena that can matter to a claim type: shown in full when notable. A notable phenomenon outside this list
+# (fog on the day of a water-damage claim) gets one "Aussi noté" line, its detail in the annexes.
+RELATED = {"tempete": ("pluie", "orage", "catnat"), "grele": ("pluie", "catnat"), "eau": ("orage", "vent", "froid"),
+           "gel": ("pluie",), "route": ("vent", "orage"),
+           "autre": ("vent", "pluie", "orage", "froid", "visibilite", "vigilance", "catnat")}
 NAMES = {"vent": "vent fort", "pluie": "pluie", "orage": "orage, grêle", "froid": "gel, neige, verglas",
          "visibilite": "brouillard", "vigilance": "vigilance", "catnat": "catastrophe naturelle"}
 
@@ -66,12 +71,18 @@ def findings_rows(ctx) -> list[tuple[str, str]]:
     from . import KINDS
     order = KINDS[ctx.kind][1]
     core = CORE[ctx.kind]
-    rows, quiet = [], []
+    rows, quiet, also = [], [], []
     for k in order:
-        if k in core or _notable(ctx, k):
-            rows += perils.ROWS[k](ctx)
+        if k in core or (k in RELATED[ctx.kind] and _notable(ctx, k)):
+            got = perils.ROWS[k](ctx)
+            rows += got[:1] if (ctx.kind, k) == ("grele", "vent") else got   # hail: the nearest gust is enough
+        elif _notable(ctx, k):
+            also.append(NAMES[k])
         else:
             quiet.append(NAMES[k])
+    if also:
+        rows.append(("Aussi noté ce jour-là", esc(", ".join(also).capitalize())
+                     + " <font color='#5b6675'>(sans lien direct avec ce sinistre ; détail en annexe)</font>"))
     if quiet:
         rows.append(("Rien de signalé", esc(", ".join(quiet).capitalize())
                      + " <font color='#5b6675'>(détail en annexe)</font>"))
@@ -103,12 +114,23 @@ def _verdict(ctx) -> tuple[str, str, colors.Color]:
     if ctx.kind == "grele":
         seen, watch = perils.observed(ctx, ("GRELE", "GRESIL"))
         storm, _ = perils.observed(ctx, ("ORAG", "ECLAIR"))
+        st = perils.storm_summary(ctx)
+        when = ""
+        if st:
+            sd, hours, hail = st
+            when = (f"Orage noté à {esc(station_label(sd.station.name))} : {perils.spans(hours)}, heure de Paris"
+                    + (f" (grêle : {perils.spans(hail)})" if hail else ""))
+            drop = perils.temp_drop(ctx, sd)
+            if drop and drop[0] >= 3:
+                when += f" ; l'air y a perdu {num(drop[0])} °C en une heure"
+            when += ". "
         if seen:
-            return (f"Grêle observée ce jour-là à {station_label(seen[0].station.name)}, {seen[0].station.where}",
-                    "Observation d'une station principale de Météo-France.", RED)
+            more = f" et {plural(len(seen) - 1, 'autre station')}" if len(seen) > 1 else ""
+            return (f"Grêle observée ce jour-là à {station_label(seen[0].station.name)}, {seen[0].station.where}"
+                    f"{more}", when + "Observation des stations principales de Météo-France.", RED)
         if storm:
             return (f"Orage observé à {station_label(storm[0].station.name)}, {storm[0].station.where} ; "
-                    "pas de grêle notée aux stations", "La grêle tombe en couloirs étroits : son absence aux "
+                    "pas de grêle notée aux stations", when + "La grêle tombe en couloirs étroits : son absence aux "
                     "stations ne prouve pas son absence à l'adresse.", ACCENT)
         return ("Ni grêle ni orage notés aux stations principales proches", f"{plural(len(watch), 'station')} "
                 "observent la grêle dans le rayon du relevé.", MUTED)
@@ -124,6 +146,44 @@ def _verdict(ctx) -> tuple[str, str, colors.Color]:
     return (f"{k} : {v}", "", ACCENT)
 
 
+class ClaimMap(StationMap):
+    """Page 1 map, labelled for the claim: the day's rain for water damage, hail and storms for hail, gusts else."""
+
+    def mark(self, sd) -> tuple:
+        ctx = self.ctx
+        if ctx.kind == "eau":
+            hours = ctx.day_hours(sd)
+            if not any(h.rr1 is not None for h in hours):
+                return GREYDOT, 2.6, None
+            total, missing = mf.rain_total(hours, ctx.day.hours)
+            if missing > ctx.day.hours // 4:
+                return GREYDOT, 2.6, None
+            return DOT, 3.6, f"{num(total, 0)} mm" + (" *" if missing else "")
+        if ctx.kind == "grele":
+            day = ctx.day.day
+            d = next((x for x in ctx.daily if x.station.num == sd.station.num), None)
+            flags = d.days[day].flags if d and day in d.days else {}
+            hail = perils.ww_hours(ctx, sd, perils.HAIL_WW) or any(flags.get(f) == 1 for f in ("GRELE", "GRESIL"))
+            storm = perils.ww_hours(ctx, sd, perils.THUNDER_WW) or any(flags.get(f) == 1 for f in ("ORAG", "ECLAIR"))
+            if hail:
+                return STRONG, 4, "grêle"
+            if storm:
+                return DOT, 3.6, "orage"
+            watches = perils.reports_ww(ctx, sd) or any(f in flags for f in ("GRELE", "ORAG"))
+            return GREYDOT, 3.2 if watches else 2.2, None
+        return super().mark(sd)
+
+
+def legend(ctx) -> Legend:
+    if ctx.kind == "eau":
+        return Legend([("site", "Adresse"), ("weak", "Pluviomètre horaire"), ("none", "Sans pluviomètre")],
+                      "Pluie du jour en mm, de 0h à 24h ; * : heures manquantes")
+    if ctx.kind == "grele":
+        return Legend([("site", "Adresse"), ("strong", "Grêle observée"), ("weak", "Orage observé"),
+                       ("none", "Rien de noté, ou station sans observation")], "Stations de Météo-France")
+    return Legend()
+
+
 def verdict_box(ctx) -> Table:
     head, sub, bar = _verdict(ctx)
     cells = [[Paragraph(head, _VERDICT)]] + ([[Paragraph(sub, _VSUB)]] if sub else [])
@@ -137,8 +197,17 @@ def verdict_box(ctx) -> Table:
 def _page1_chart(ctx):
     """The claim's own curve, compact: gusts for wind, rain for water and hail, the short reports' own chart."""
     g = ctx.primary
-    if ctx.kind in ("eau", "grele"):
-        panels = [_rain_panel(ctx, height=62)] + ([] if ctx.kind == "eau" else [])
+    if ctx.kind == "grele":     # rain and temperature, the storm's hours shaded: a hailstorm is a burst and a drop
+        st = perils.storm_summary(ctx)
+        marks = [h.t for h in st[1]] if st else []
+        panels = [_rain_panel(ctx, height=44), _temp_panel(ctx, height=38)]
+        panels[1].rules = []
+        for p in panels:
+            p.marks = marks
+        if marks:
+            panels[0].source = panels[0].source[:2] + ["violet : heures d'orage"]
+    elif ctx.kind == "eau":
+        panels = [_rain_panel(ctx, height=62)]
     else:
         gusts = [(h.t, kmh(h.fxi)) for h in ctx.day_hours(g)] if g else []
         mean = [(h.t, kmh(h.ff)) for h in ctx.day_hours(g)] if g else []
@@ -156,7 +225,7 @@ def cover(ctx) -> list:
     if ctx.kind in SHORT:
         out += [SHORT[ctx.kind][0](ctx, W), Spacer(1, 6)]
     elif ctx.area is not None:
-        out += [StationMap(ctx), Spacer(1, 4), Legend(), Spacer(1, 6)]
+        out += [ClaimMap(ctx), Spacer(1, 4), legend(ctx), Spacer(1, 6)]
     out += [tiles_table(ctx), Spacer(1, 8)]
     if ctx.kind not in SHORT:
         out += [KeepTogether([P("La journée heure par heure", "h2"), _page1_chart(ctx)]), Spacer(1, 4)]
@@ -225,12 +294,81 @@ def _around(ctx) -> list:
     return [table(rows, [W * x for x in (0.28, 0.15, 0.19, 0.19, 0.19)], small=True)]
 
 
+def _storm_table(ctx) -> list:
+    """Hail report: each main station near the address, what it saw that day and when."""
+    day = ctx.day.day
+    hourly = {sd.station.num: sd for sd in ctx.stations}
+    daily = {d.station.num: d for d in ctx.daily if any(d.observes(f) for f in ("GRELE", "GRESIL", "ORAG", "ECLAIR"))}
+    ww = {sd.station.num: (storm, hail) for sd, storm, hail in perils.storm_stations(ctx)}
+    nums = sorted(set(daily) | set(ww), key=lambda n: (daily.get(n) or hourly[n]).station.distance_km)
+    rows = [["Station", "Distance", "Grêle", "Orage", "Heures d'orage", "Chute temp. 1 h", "Pluie max 1 h"]]
+
+    def flag(d, flags):
+        if d is None or day not in d.days or not any(f in d.days[day].flags for f in flags):
+            return None
+        return any(d.days[day].flags.get(f) == 1 for f in flags)
+
+    for n in nums:
+        d, sd = daily.get(n), hourly.get(n)
+        st = (d or sd).station
+        if st.distance_km > mf.RADIUS_KM or len(rows) > 8:
+            continue
+        storm, hail = ww.get(n, ([], []))
+        h, o = flag(d, ("GRELE", "GRESIL")), flag(d, ("ORAG", "ECLAIR"))
+        h = True if hail else h
+        o = True if storm else o
+        cell = lambda v: "—" if v is None else ("<font color='#a33a2b'><b>Oui</b></font>" if v else "Non")  # noqa
+        drop = perils.temp_drop(ctx, sd) if sd else None
+        wet = max((x.rr1 for x in ctx.day_hours(sd) if x.rr1 is not None), default=None) if sd else None
+        rows.append([esc(station_label(st.name)), st.where, P(cell(h), "cell"), P(cell(o), "cell"),
+                     perils.spans(storm) or "—", f"-{num(drop[0])} °C" if drop and drop[0] >= 1 else "—",
+                     "—" if wet is None else f"{num(wet)} mm"])
+    if len(rows) == 1:
+        return [P(f"Aucune station à moins de {mf.RADIUS_KM} km n'observe la grêle ou les orages.", "body")]
+    return [table(rows, [W * x for x in (0.25, 0.14, 0.08, 0.08, 0.19, 0.13, 0.13)], small=True)]
+
+
+def _rain_table(ctx) -> list:
+    """Water damage: the hourly rain gauges within 30 km, the day before, the day and the day after."""
+    days = [(-1, "Veille"), (0, "Jour"), (1, "Lendemain")]
+    rows = [["Station", "Distance"] + [f"{lbl} {(ctx.day.day + timedelta(days=o)):%d/%m}" for o, lbl in days]
+            + ["Max en 1 h", "Heure (fin)"]]
+    for sd in [x for x in ctx.stations if x.station.distance_km <= NEAR_KM_DEFAULT
+               and any(h.rr1 is not None for h in ctx.day_hours(x))][:8]:
+        cells = []
+        for o, _ in days:
+            hours = ctx.day_hours(sd, o)
+            total, missing = mf.rain_total(hours, ctx.day.hours if o == 0 else 24)
+            cells.append("—" if total is None or missing > 12 else f"{'au moins ' if missing else ''}{num(total)} mm")
+        wet = max((h for h in ctx.day_hours(sd) if h.rr1 is not None), key=lambda h: (h.rr1, -h.t.timestamp()))
+        rows.append([esc(station_label(sd.station.name)), sd.station.where, *cells[:1],
+                     P(f"<b>{cells[1]}</b>", "cell"), cells[2], f"{num(wet.rr1)} mm", hm(wet.t, True)])
+    if len(rows) == 1:
+        return []
+    return [table(rows, [W * x for x in (0.24, 0.13, 0.13, 0.15, 0.13, 0.11, 0.11)], small=True)]
+
+
 def page2(ctx) -> list:
     out = [PageBreak(), P("Constatations", "h1"), _where(ctx), Spacer(1, 5), _findings_table(ctx), Spacer(1, 3),
            P("<i>Chaque constatation nomme sa station, sa distance et sa direction. La grêle et les orages ne sont "
              "notés que par quelques stations principales : leur absence aux stations ne prouve pas leur absence à "
              "l'adresse.</i>", "small")]
-    if ctx.kind in ("tempete", "grele", "autre"):
+    if ctx.kind == "grele":
+        out += [Spacer(1, 12), KeepTogether([P(f"Orage et grêle du {day_fr(ctx.day.day)}, station par station", "h2"),
+                                             P("Stations principales de Météo-France, de la plus proche à la plus "
+                                               "éloignée. Heures d'orage : temps présent noté chaque heure (heure de "
+                                               "Paris). « — » : la station ne l'observe pas.", "small"),
+                                             Spacer(1, 3), *_storm_table(ctx)])]
+        out += [Spacer(1, 10), KeepTogether([P("Veille et lendemain", "h2"),
+                                             P("Un orage passe souvent minuit, et la date d'un sinistre de grêle "
+                                               "n'est pas toujours sûre : ce que les stations ont noté les jours "
+                                               "voisins.", "small"), Spacer(1, 3), *_observed(ctx)])]
+    elif ctx.kind == "eau" and (rain := _rain_table(ctx)):
+        out += [Spacer(1, 12), KeepTogether([P("Pluviomètres à moins de 30 km, jour par jour", "h2"),
+                                             P("Pluie de 0h à 24h, heure de Paris, aux pluviomètres horaires, du "
+                                               "plus proche au plus éloigné. La veille compte : un sol déjà gorgé "
+                                               "d'eau déborde plus vite.", "small"), Spacer(1, 3), *rain])]
+    elif ctx.kind in ("tempete", "autre"):
         out += [Spacer(1, 12), KeepTogether([P(f"Rafales du {day_fr(ctx.day.day)}, station par station", "h2"),
                                              P("Stations qui mesurent le vent, de la plus proche à la plus "
                                                "éloignée. En rouge : 100 km/h ou plus.", "small"), Spacer(1, 3),
@@ -278,7 +416,10 @@ def annexes(ctx) -> list:
         out += [CondPageBreak(2.2 * 72),
                 P(f"{next(sec)}. Vigilance Météo-France ({ctx.vigilance.dep if ctx.vigilance else ''})", "h2"),
                 *_vigilance(ctx), Spacer(1, 8)]
-    if ctx.kind != "route":        # the road report's own section already shows the observed phenomena
+    if ctx.kind == "grele":        # the hail report's page 2 shows storms; the gusts go here
+        out += [CondPageBreak(2.2 * 72), P(f"{next(sec)}. Rafales du jour, station par station", "h2"),
+                P("En rouge : 100 km/h ou plus.", "small"), Spacer(1, 3), *_gusts(ctx), Spacer(1, 8)]
+    if ctx.kind not in ("route", "grele"):   # their own sections already show the observed phenomena
         out += [CondPageBreak(1.8 * 72), P(f"{next(sec)}. Phénomènes observés aux stations principales", "h2"),
                 P("Quelques stations par département notent chaque jour orage, grêle, neige, verglas et brouillard.",
                   "small"), Spacer(1, 3), *_observed(ctx), Spacer(1, 8)]

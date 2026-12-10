@@ -282,6 +282,7 @@ class Hour:
     vv: float | None = None     # visibility, m (main stations)
     road: float | None = None   # road surface temperature (TCHAUSSEE), °C, where measured
     snow_cm: float | None = None    # snow depth (NEIGETOT), cm
+    ww: int | None = None       # present weather at the hour (WMO code 4677, main stations): thunder, hail...
 
 
 @dataclass
@@ -342,13 +343,18 @@ def parse(extract_bytes: bytes, lat: float, lon: float) -> dict[str, StationDay]
                              rr1=_f(row.get("RR1")), temp=_f(row.get("T")),
                              q_fxi=(row.get("QFXI") or "").strip(), q_rr1=(row.get("QRR1") or "").strip(),
                              tn=_f(row.get("TN")), vv=_f(row.get("VV")), road=_f(row.get("TCHAUSSEE")),
-                             snow_cm=_f(row.get("NEIGETOT"))))
+                             snow_cm=_f(row.get("NEIGETOT")), ww=_ww(row.get("WW"))))
     for sd in out.values():
         seen = {}
         for h in sd.hours:               # one row per hour (two extracts can overlap at a period boundary)
             seen[h.t] = h
         sd.hours = [seen[t] for t in sorted(seen)]
     return out
+
+
+def _ww(v: str | None) -> int | None:
+    x = _f(v)
+    return None if x is None else int(x)
 
 
 def _gust_time(hour_end: datetime, hxi: str | None) -> datetime | None:
