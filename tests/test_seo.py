@@ -100,3 +100,17 @@ def test_content_page_visits_are_counted_with_their_path(env):  # noqa: F811
     st = app.state.store.stats(None)
     assert {"path": "/methodology", "views": 1, "visitors": 1} in st["pages"]
     assert any(r["src"] == "www.google.com" for r in st["referrers"])
+
+
+def test_product_markup_has_what_merchant_listings_require(env):  # noqa: F811
+    """Search Console flagged the French product for a missing image (error) and both for shipping/returns (warnings)."""
+    _, client, _ = env
+    for path, country, policy in [("/", "US", "/refunds"), ("/fr", "FR", "/fr/cgv")]:
+        items = [x for b in ld(client.get(path).text) for x in (b if isinstance(b, list) else [b])]
+        prod = next(x for x in items if x.get("@type") == "Product")
+        assert prod["image"].endswith(".webp"), path
+        offer = prod["offers"]
+        assert offer["shippingDetails"]["shippingDestination"]["addressCountry"] == country
+        ret = offer["hasMerchantReturnPolicy"]
+        assert ret["applicableCountry"] == country and ret["merchantReturnLink"].endswith(policy)
+        assert client.get(policy).status_code == 200
