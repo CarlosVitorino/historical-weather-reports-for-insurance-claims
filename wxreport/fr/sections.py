@@ -27,7 +27,7 @@ from . import areamap as fr_areamap
 from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, catnat as catnat_src, comephore, meteofrance as mf
 from . import perils, quotidien, vigilance as vg
 from .chart import day_chart, road_chart, week_chart
-from .fmt import PARIS, day_fr, direction, hm, kmh, kmh_s, num, offset  # noqa: F401 (re-exported)
+from .fmt import PARIS, day_fr, direction, hm, kmh, kmh_s, num, offset, station_label  # noqa: F401 (re-exported)
 from .geocode import ATTRIBUTION as BAN_ATTRIBUTION
 
 W = A4[0] - 1.5 * 72          # usable width (points)
@@ -116,7 +116,7 @@ class StationMap(Flowable):
             c.circle(x, y, 3.6 if g else 2.6, stroke=1, fill=1)
             if not g:
                 continue
-            label = f"{s.name.title()[:20]} {kmh(g.fxi)}" + (" *" if ctx.gust_gap(sd) else "")
+            label = f"{station_label(s.name)[:20]} {kmh(g.fxi)}" + (" *" if ctx.gust_gap(sd) else "")
             tw = c.stringWidth(label, "Helvetica-Bold", 6.6)
             box = (x + 5, y - 4.5, x + 10 + tw, y + 5)
             if box[2] > w - 2:
@@ -191,7 +191,7 @@ def _gust_rows(ctx) -> list[list]:
         if g and g.q_fxi and g.q_fxi != "1":
             gust += f"<br/><font size=6 color='#7a4f09'>qualité : {esc(mf.QUALITY.get(g.q_fxi, g.q_fxi))}</font>"
         rain_s = "—" if rain is None else (num(rain) + " mm" + (f" (au moins ; {missing} h manquantes)" if missing else ""))
-        rows.append([P(f"{esc(sd.station.name.title())}<br/><font size=6 color='#5b6675'>n° {sd.station.num}</font>",
+        rows.append([P(f"{esc(station_label(sd.station.name))}<br/><font size=6 color='#5b6675'>n° {sd.station.num}</font>",
                        "cell"), sd.station.where, num(sd.station.alt, 0) + " m" if sd.station.alt is not None else "—",
                      P(gust, "cell"), hm(g.gust_at or g.t) if g else "—", direction(g.dxi) if g else "—",
                      kmh_s(fxy), rain_s])
@@ -252,7 +252,7 @@ def _observed(ctx) -> list:
             seen = [quotidien.FLAGS[f] for f in quotidien.FLAGS if day.flags.get(f) == 1]
             snow = f"<br/>neige au sol {num(day.snow_cm, 0)} cm" if day.snow_cm else ""
             cells.append(P(("<b>" + ", ".join(seen) + "</b>" if seen else "rien de signalé") + snow, "cell"))
-        rows.append([esc(s.station.name.title()), s.station.where, *cells])
+        rows.append([esc(station_label(s.station.name)), s.station.where, *cells])
     return [table(rows, [W * x for x in (0.25, 0.15, 0.2, 0.2, 0.2)], small=True)]
 
 
@@ -265,7 +265,7 @@ def _daily_table(ctx) -> list:
         d = s.days.get(d0)
         if d is None or (d.rr is None and d.tn is None and d.tx is None):
             continue
-        rows.append([esc(s.station.name.title()), s.station.where, "—" if d.rr is None else num(d.rr) + " mm",
+        rows.append([esc(station_label(s.station.name)), s.station.where, "—" if d.rr is None else num(d.rr) + " mm",
                      "—" if d.tn is None else num(d.tn) + " °C", "—" if d.tx is None else num(d.tx) + " °C",
                      kmh_s(d.fxi)])
     if len(rows) == 1:
@@ -357,7 +357,7 @@ def _details(ctx) -> list:
             g = mf.max_gust(ctx.day_hours(sd, o))
             gap = "" if g is None or not ctx.gust_gap(sd, o) else f" ({ctx.gust_gap(sd, o)} h manquantes)"
             cells.append("—" if g is None else f"{kmh(g.fxi)} km/h à {hm(g.gust_at or g.t)}{gap}")
-        rows.append([esc(sd.station.name.title()), sd.station.where, *cells])
+        rows.append([esc(station_label(sd.station.name)), sd.station.where, *cells])
     if len(rows) > 1:
         f.append(table(rows, [W * x for x in (0.28, 0.15, 0.19, 0.19, 0.19)], small=True))
     else:
@@ -369,10 +369,10 @@ def _details(ctx) -> list:
             shown.append(sd)
     for sd in shown:
         f.append(PageBreak())
-        f.append(P(f"{next(sec)}. Heure par heure — {esc(sd.station.name.title())} ({sd.station.where})", "h1"))
+        f.append(P(f"{next(sec)}. Heure par heure — {esc(station_label(sd.station.name))} ({sd.station.where})", "h1"))
         f.append(P(f"Station Météo-France n° {sd.station.num}, altitude {num(sd.station.alt, 0)} m. Chaque ligne "
                    "couvre l'heure qui se termine à l'heure indiquée (heure de Paris). Les vitesses sont mesurées en "
-                   "m/s par Météo-France et converties en km/h (x 3,6).", "body"))
+                   "m/s par Météo-France et converties en km/h (× 3,6).", "body"))
         f.append(Spacer(1, 4))
         f.extend(_hourly(ctx, sd))
 
@@ -522,7 +522,7 @@ def findings(ctx) -> list:
 def _week_caption(ctx) -> str:
     sd = ctx.nearest_with("temp", NEAR_KM_DEFAULT)
     return (f"Température heure par heure du {day_fr(ctx.day.day - timedelta(days=7))} au {day_fr(ctx.day.day)}"
-            + (f" à {esc(sd.station.name.title())} ({sd.station.where})" if sd else "")
+            + (f" à {esc(station_label(sd.station.name))} ({sd.station.where})" if sd else "")
             + ". En bleu : les heures à 0 °C ou moins.")
 
 
@@ -538,7 +538,7 @@ def _frost_section(ctx) -> list:
     if t is None:
         return out + [P("Aucun thermomètre Météo-France à moins de 30 km.", "body")]
     sd = t[0]
-    out.append(P(f"Température de l'air à {esc(sd.station.name.title())} ({sd.station.where}), jour par jour, pour "
+    out.append(P(f"Température de l'air à {esc(station_label(sd.station.name))} ({sd.station.where}), jour par jour, pour "
                  "les sept jours avant la date et la date.", "body"))
     rows = [["Jour", "Min. °C", "Max. °C", "Heures à 0 °C ou moins", "Heures à -5 °C ou moins", "Pluie mm",
              "Observé aux stations principales"]]
@@ -590,7 +590,7 @@ def _road_section(ctx) -> list:
     if sd is None:
         return out + [P("Aucune station Météo-France proche n'a transmis de mesures ce jour-là.", "body")]
     rain = {h.t: h.mm for h in ctx.rain.hours} if ctx.rain is not None and ctx.rain.available else {}
-    out.append(P(f"Mesures de {esc(sd.station.name.title())} ({sd.station.where})"
+    out.append(P(f"Mesures de {esc(station_label(sd.station.name))} ({sd.station.where})"
                  + (" et pluie à l'adresse (maille de 1 km)" if rain else "") + ". Chaque ligne couvre l'heure qui se "
                  "termine à l'heure indiquée.", "body"))
     rows = [["Heure (fin)", "Visibilité", "Temp. air", "Temp. chaussée", "Pluie station", "Pluie adresse",
@@ -660,7 +660,7 @@ def annex(ctx) -> list:
         if not lines:
             continue
         s = sd.station
-        out += [PageBreak(), P(f"Annexe {'AB'[i]} — Lignes Météo-France telles que publiées, {esc(s.name.title())}",
+        out += [PageBreak(), P(f"Annexe {'AB'[i]} — Lignes Météo-France telles que publiées, {esc(station_label(s.name))}",
                                "h1"),
                 P(f"Station n° {s.num}, {s.lat:.4f}, {s.lon:.4f}, altitude {num(s.alt, 0)} m. Une ligne par heure, "
                   "reprise du fichier horaire de Météo-France sans modification, pour les colonnes que le relevé "

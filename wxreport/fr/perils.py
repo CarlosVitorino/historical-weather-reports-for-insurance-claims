@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 from ..pdf import esc
 from . import KINDS, NEAR_KM_DEFAULT, THRESHOLDS_KMH, meteofrance as mf, vigilance as vg
-from .fmt import PARIS, hm, kmh, num
+from .fmt import PARIS, hm, kmh, num, plural, station_label
 
 # Vigilance phenomena that belong with each phenomenon.
 VIGILANCE_FOR = {"vent": ("1",), "pluie": ("2", "4"), "orage": ("3",), "froid": ("5", "7"), "visibilite": ("5",)}
@@ -18,12 +18,12 @@ FOG_M = 1000           # visibility below 1 km: fog (WMO definition)
 
 
 def _st(s: mf.Station) -> str:
-    return f"{s.name.title()}, {s.where}"
+    return f"{station_label(s.name)}, {s.where}"
 
 
 def _list(stations: list, limit: int = 2) -> str:
     out = " ; ".join(_st(s.station) for s in stations[:limit])
-    return out + (f" et {len(stations) - limit} autre(s)" if len(stations) > limit else "")
+    return out + (f" et {plural(len(stations) - limit, 'autre')}" if len(stations) > limit else "")
 
 
 # -- what was measured ------------------------------------------------------------------------------------------------
@@ -228,7 +228,7 @@ def _rows_orage(ctx) -> list:
         if seen:
             out.append((label, f"<b>Oui</b> — {esc(_list(seen))}"))
         elif watch:
-            out.append((label, f"Non, aux {len(watch)} station(s) qui observent {what} (la plus proche : "
+            out.append((label, f"Non, aux {plural(len(watch), 'station')} qui observent {what} (la plus proche : "
                                f"{esc(_st(watch[0].station))})"))
         else:
             out.append((label, f"Aucune station à moins de {mf.RADIUS_KM} km n'observe {what}"))
@@ -260,7 +260,7 @@ def _rows_froid(ctx) -> list:
     _, watch = observed(ctx, ("NEIG", "VERGLAS", "GELEE"))
     if watch:
         out.append(("Neige, verglas, gelée observés", "<b>" + " ; ".join(seen) + "</b>" if seen
-                    else f"Non, aux {len(watch)} station(s) qui les observent"))
+                    else f"Non, aux {plural(len(watch), 'station')} qui les observent"))
     sn = snow(ctx)
     if sn:
         out.append(("Neige au sol", f"<b>{num(sn[1], 0)} cm</b> — {esc(_st(sn[0].station))}"))
@@ -279,7 +279,7 @@ def _rows_visibilite(ctx) -> list:
     if seen:
         out.append(("Brouillard observé", f"<b>Oui</b> — {esc(_list(seen))}"))
     elif watch:
-        out.append(("Brouillard observé", f"Non, aux {len(watch)} station(s) qui l'observent"))
+        out.append(("Brouillard observé", f"Non, aux {plural(len(watch), 'station')} qui l'observent"))
     return out or [("Visibilité", f"Aucune station à moins de {mf.RADIUS_KM} km ne la mesure")]
 
 
@@ -290,7 +290,7 @@ def _rows_vigilance(ctx) -> list:
 
 def _rows_catnat(ctx) -> list:
     if ctx.catnat:
-        return [("Catastrophe naturelle (commune)", f"<b>{len(ctx.catnat)} arrêté(s)</b> : "
+        return [("Catastrophe naturelle (commune)", f"<b>{plural(len(ctx.catnat), 'arrêté')}</b> : "
                                                     + esc(", ".join(sorted({a.risk for a in ctx.catnat}))))]
     return [("Catastrophe naturelle (commune)", esc(ctx.catnat_note or "Aucun arrêté autour de cette date"))]
 
@@ -350,7 +350,7 @@ def _t_flag(label: str, flags: tuple[str, ...], what: str):
         if seen:
             return (label, "Oui", _st(seen[0].station))
         if watch:
-            return (label, "Non signalé", f"Aux {len(watch)} station(s) qui observent {what}")
+            return (label, "Non signalé", f"Aux {plural(len(watch), 'station')} qui observent {what}")
         return (label, "Non observé", f"Aucune station proche n'observe {what}")
     return tile
 
@@ -361,7 +361,7 @@ def _t_storm(ctx):
         if seen:
             return ("Orage, grêle", what, _st(seen[0].station))
     _, watch = observed(ctx, ("ORAG", "GRELE"))
-    return ("Orage, grêle", "Non signalé", f"Aux {len(watch)} station(s) qui les observent" if watch
+    return ("Orage, grêle", "Non signalé", f"Aux {plural(len(watch), 'station')} qui les observent" if watch
             else "Aucune station proche ne les observe")
 
 
@@ -380,7 +380,7 @@ def _t_warning(key: str | None, label: str = "Vigilance Météo-France"):
 
 def _t_catnat(ctx):
     if ctx.catnat:
-        return ("Catastrophe naturelle", f"{len(ctx.catnat)} arrêté(s)", ", ".join(sorted({a.risk for a in ctx.catnat}))[:60])
+        return ("Catastrophe naturelle", plural(len(ctx.catnat), "arrêté"), ", ".join(sorted({a.risk for a in ctx.catnat}))[:60])
     return ("Catastrophe naturelle", "Aucun arrêté", "Pour la commune, autour de la date")
 
 
@@ -440,7 +440,7 @@ def _t_ice_fog(ctx):
     if found:
         return ("Verglas, brouillard, neige", " + ".join(w for w, _ in found[:2]), _st(found[0][1].station))
     _, watch = observed(ctx, ("VERGLAS", "BROU", "NEIG"))
-    return ("Verglas, brouillard, neige", "Non signalés", f"Aux {len(watch)} station(s) qui les observent"
+    return ("Verglas, brouillard, neige", "Non signalés", f"Aux {plural(len(watch), 'station')} qui les observent"
             if watch else "Aucune station proche ne les observe")
 
 
