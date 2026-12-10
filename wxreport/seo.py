@@ -24,6 +24,22 @@ def website(base: str) -> dict:
             "alternateName": DOMAIN, "url": f"{base}/", "publisher": {"@id": f"{base}/#org"}}
 
 
+def delivery_and_returns(base: str, country: str, currency: str, policy_path: str) -> dict:
+    """Offer fields Google's merchant listings ask for, stated truthfully for an emailed PDF: no shipping cost, sent
+    the same day, and no return once delivered as ordered (a report that fails is redone or refunded: policy_path)."""
+    return {"shippingDetails": {"@type": "OfferShippingDetails",
+                                "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": currency},
+                                "shippingDestination": {"@type": "DefinedRegion", "addressCountry": country},
+                                "deliveryTime": {"@type": "ShippingDeliveryTime",
+                                                 "handlingTime": {"@type": "QuantitativeValue", "minValue": 0,
+                                                                  "maxValue": 0, "unitCode": "DAY"},
+                                                 "transitTime": {"@type": "QuantitativeValue", "minValue": 0,
+                                                                 "maxValue": 0, "unitCode": "DAY"}}},
+            "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": country,
+                                        "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted",
+                                        "merchantReturnLink": f"{base}{policy_path}"}}
+
+
 def product(base: str, price_cents: int) -> dict:
     """The report as a product. No ratings or reviews: there are none yet, and fake ones break Google's rules."""
     return {"@context": "https://schema.org", "@type": "Product", "@id": f"{base}/#report",
@@ -34,7 +50,8 @@ def product(base: str, price_cents: int) -> dict:
                            "radar hail and lightning, each with its distance and direction from the property. PDF.",
             "offers": {"@type": "Offer", "price": f"{price_cents / 100:.2f}", "priceCurrency": "USD",
                        "availability": "https://schema.org/InStock", "url": f"{base}/order",
-                       "seller": {"@id": f"{base}/#org"}}}
+                       "seller": {"@id": f"{base}/#org"},
+                       **delivery_and_returns(base, "US", "USD", "/refunds")}}
 
 
 def breadcrumbs(base: str, trail: list[tuple[str, str]]) -> dict:

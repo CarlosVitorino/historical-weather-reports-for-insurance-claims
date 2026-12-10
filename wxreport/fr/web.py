@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from .. import site, store as store_mod
+from .. import seo, site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
 from . import (EN_PREFIX, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
@@ -42,12 +42,14 @@ def storm_data(db: "wind.WindDB | None") -> dict:
 def seo_product(base: str, cents: int) -> dict:
     return {"@context": "https://schema.org", "@type": "Product", "@id": f"{base}{PREFIX}#releve",
             "name": "Relevé météo à l'adresse", "brand": {"@type": "Brand", "name": "Weather Evidence"},
+            "image": f"{base}/static/fr/exemple-p1.webp",
             "description": "Le temps qu'il a fait à une adresse en France à une date : rafales, pluie à l'adresse "
                            "heure par heure, orage et grêle observés, gel, neige, verglas, brouillard et vigilances "
                            "Météo-France, avec la distance et la direction de chaque station. PDF.",
             "offers": {"@type": "Offer", "price": f"{cents / 100:.2f}", "priceCurrency": "EUR",
                        "availability": "https://schema.org/InStock", "url": f"{base}{PREFIX}/commande",
-                       "areaServed": "FR", "seller": {"@id": f"{base}/#org"}}}
+                       "areaServed": "FR", "seller": {"@id": f"{base}/#org"},
+                       **seo.delivery_and_returns(base, "FR", "EUR", f"{PREFIX}/cgv")}}
 
 
 def crumbs_ld(base: str, trail: list[tuple[str, str]]) -> dict:
