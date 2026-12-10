@@ -86,6 +86,7 @@ RELEVES = [
         "Ce qu'ont observé les stations ce jour-là.",
         ["La grêle, le grésil, l'orage et les éclairs observés par chaque station principale proche, la veille, le "
          "jour et le lendemain",
+         "Les heures de l'orage, notées heure par heure aux stations, et la chute de température qui l'accompagne",
          "La pluie à votre adresse heure par heure (maille de 1 km) et l'heure la plus pluvieuse",
          "Les rafales maximales des stations proches, avec heure, distance et direction",
          "La vigilance orages en vigueur dans le département (archive depuis novembre 2022)"],
@@ -244,6 +245,7 @@ EN = {
         shows_title="What the stations observed that day.",
         shows=["Hail, small hail, thunderstorms and lightning observed by each main station nearby, the day before, "
                "the day and the day after",
+               "The hours of the storm, noted hour by hour at the stations, and the drop in temperature that comes with it",
                "Rain at your address hour by hour (1 km grid) and the wettest hour",
                "The highest gusts at nearby stations, with time, distance and direction",
                "The thunderstorm warning in force in the département (archive from November 2022)"],

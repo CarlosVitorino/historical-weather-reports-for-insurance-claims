@@ -69,6 +69,14 @@ class StationMap(Flowable):
     def wrap(self, aw, ah):
         return fr_areamap.MAP_W_PT, fr_areamap.MAP_H_PT
 
+    def mark(self, sd) -> tuple:
+        """(dot colour, dot radius, label value or None) of one station: its day's top gust."""
+        g = mf.max_gust(self.ctx.day_hours(sd))
+        if g is None:
+            return GREYDOT, 2.6, None
+        strong = kmh(g.fxi) >= THRESHOLDS_KMH[0]
+        return (STRONG if strong else ACCENT), 3.6, f"{kmh(g.fxi)}" + (" *" if self.ctx.gust_gap(sd) else "")
+
     def draw(self):
         c, e, ctx = self.canv, self.ext, self.ctx
         w, h = fr_areamap.MAP_W_PT, fr_areamap.MAP_H_PT
@@ -109,19 +117,20 @@ class StationMap(Flowable):
             x, y = pt(s.lat, s.lon)
             if not (2 <= x <= w - 2 and 2 <= y <= h - 2):
                 continue
-            g = mf.max_gust(ctx.day_hours(sd))
-            strong = g is not None and kmh(g.fxi) >= THRESHOLDS_KMH[0]
-            c.setFillColor(STRONG if strong else (ACCENT if g else GREYDOT))
+            colour, radius, value = self.mark(sd)
+            c.setFillColor(colour)
             c.setStrokeColor(colors.white)
-            c.circle(x, y, 3.6 if g else 2.6, stroke=1, fill=1)
-            if not g:
+            c.circle(x, y, radius, stroke=1, fill=1)
+            if value is None:
                 continue
-            label = f"{station_label(s.name)[:20]} {kmh(g.fxi)}" + (" *" if ctx.gust_gap(sd) else "")
+            label = f"{station_label(s.name)[:20]} {value}"
             tw = c.stringWidth(label, "Helvetica-Bold", 6.6)
-            box = (x + 5, y - 4.5, x + 10 + tw, y + 5)
-            if box[2] > w - 2:
-                box = (x - 10 - tw, y - 4.5, x - 5, y + 5)
-            if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
+            free = lambda b: (b[0] > 2 and b[2] < w - 2 and b[1] > 2 and b[3] < h - 2 and not any(  # noqa: E731
+                b[0] < t[2] and t[0] < b[2] and b[1] < t[3] and t[1] < b[3] for t in taken))
+            box = next((b for b in ((x + 5, y - 4.5, x + 10 + tw, y + 5), (x - 10 - tw, y - 4.5, x - 5, y + 5),
+                                    (x - tw / 2 - 2.5, y - 15, x + tw / 2 + 2.5, y - 5.5),
+                                    (x - tw / 2 - 2.5, y + 5.5, x + tw / 2 + 2.5, y + 15)) if free(b)), None)
+            if box is None:
                 continue
             taken.append(box)
             c.setFillColor(colors.white, alpha=0.9)
@@ -430,6 +439,11 @@ def tiles_table(ctx) -> Table:
 class Legend(Flowable):
     ITEMS = [("site", "Adresse"), ("strong", "Rafale de 100 km/h ou plus"), ("weak", "Rafale inférieure"),
              ("none", "Sans mesure de rafale")]
+    NOTE = "Rafale max du jour en km/h ; * : heures manquantes"
+
+    def __init__(self, items=None, note=None):
+        super().__init__()
+        self.items, self.note = items or self.ITEMS, self.NOTE if note is None else note
 
     def wrap(self, aw, ah):
         return W, 14
@@ -438,7 +452,7 @@ class Legend(Flowable):
         c = self.canv
         x = 0
         c.setFont("Helvetica", 7)
-        for kind, label in self.ITEMS:
+        for kind, label in self.items:
             if kind == "site":
                 c.setFillColor(AMBER)
                 c.setStrokeColor(colors.HexColor("#0b1a2e"))
@@ -451,7 +465,7 @@ class Legend(Flowable):
             c.drawString(x + 11, 4.5, label)
             x += 18 + c.stringWidth(label, "Helvetica", 7)
         c.setFillColor(MUTED)
-        c.drawString(x + 4, 4.5, "Rafale max du jour en km/h ; * : heures manquantes")
+        c.drawString(x + 4, 4.5, self.note)
 
 
 def _note(text: str):
