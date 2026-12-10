@@ -65,11 +65,13 @@ carte.</li>
 l'adresse.</li>
 <li>La journée est celle de l'heure de Paris, de 0 h à 24 h (23 ou 25 heures aux changements d'heure). La veille et
 le lendemain sont ajoutés.</li>
-<li>Pour chaque phénomène (vent, pluie, orage et grêle, gel et neige, brouillard), la première page donne la valeur
-clé, sa station et sa distance ; les pages suivantes donnent tout, station par station et heure par heure. Les
-vitesses publiées en m/s sont converties en km/h (x 3,6). Rien d'autre n'est recalculé.</li>
-<li>Le type de sinistre choisi à la commande décide seulement de l'ordre de la première page : chaque relevé contient
-toutes les données.</li>
+<li>La première page répond en une phrase pour le type de sinistre (par exemple : seuil de 100 km/h atteint ou non à
+la station la plus proche), avec la carte, les chiffres clés et la courbe du jour. La deuxième page donne les
+constatations utiles au sinistre, avec la station et la distance de chacune ; les phénomènes sans rien de notable tiennent
+en une ligne. Les annexes techniques donnent le détail heure par heure, les sources et les lignes Météo-France telles
+que publiées. Les vitesses publiées en m/s sont converties en km/h (× 3,6). Rien d'autre n'est recalculé.</li>
+<li>Le type de sinistre choisi à la commande décide de ce que les deux premières pages mettent en avant : chaque relevé
+contient toutes les données.</li>
 <li>Les seuils de {T1} et {T2} km/h, les plus courants dans les contrats, sont vérifiés station par station.</li>
 <li>Chaque fichier utilisé est conservé avec son adresse, l'heure de récupération et son empreinte SHA-256 : le même
 jeu de données produit toujours le même PDF et la même référence.</li></ol>

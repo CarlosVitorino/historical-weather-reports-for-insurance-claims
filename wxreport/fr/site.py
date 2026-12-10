@@ -382,7 +382,7 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
                    "measurements show.")}</p></div>
 <table class="compare"><thead><tr><th></th><th>{t("Fichiers bruts (data.gouv.fr)", "Raw files (data.gouv.fr)")}</th><th class="us">{BRAND}</th>
 <th>{t("Prestataires privés (certificat ou attestation)", "Private providers (certificate)")}</th><th>{cert}</th></tr></thead><tbody>{body}</tbody></table>
-<div class="cmp-cards">{card(2, BRAND, True)}{card(3, priv)}{card(4, cert)}{card(1, raw)}</div>
+<div class="cmp-cards">{card(2, BRAND, True)}{card(3, priv)}{card(4, cert)}{card(1, raw).replace("cmp-card'", "cmp-card cmp-minor'", 1)}</div>
 </div></section>"""
 
     how = f"""<section id="how"><div class="wrap">

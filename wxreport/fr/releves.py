@@ -446,6 +446,6 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 <h2>{t("Questions fréquentes.", "Common questions.")}</h2></div><div class="faq">{faq}</div>
 <p class="rs-more">{t("Pour aller plus loin :", "To go further:")} <a href="{PREFIX}/guides/{r.guide}">{t("le guide", "the guide (in French)")}</a>.</p></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Autres relevés", "Other reports")}</p>
-<h2>{t("Pour un autre sinistre.", "For another claim.")}</h2></div><div class="rt-grid rt-three">{cards}</div>{credits}</div></section>
+<h2>{t("Pour un autre sinistre.", "For another claim.")}</h2></div><div class="rt-grid rt-three rt-compact">{cards}</div>{credits}</div></section>
 <section class="cta"><div class="wrap"><h2>{escape(name)}{t(" : le temps qu'il faisait chez vous ce jour-là.", ": the weather at your home that day.")}</h2>
 <p>{t(f"{price} le PDF, à partir des données publiques de Météo-France.", f"{price} per PDF, from Météo-France public data.")}</p>{_start(r.kind, t("Commencer", "Get started"), lang)}</div></section>"""
