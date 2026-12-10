@@ -1,5 +1,6 @@
 """The French site: /fr pages, hreflang, sitemap, storm pages and the order path with fake payments."""
 import gzip
+import json
 from datetime import date
 import re
 from dataclasses import replace
@@ -139,14 +140,17 @@ def test_storm_pages_are_released_a_few_a_day(tmp_path, monkeypatch):
     national = [_day("2023-11-02", 40)] + [_day(f"2024-{m:02d}-01", m) for m in range(1, 13)]
     data = {"towns": [(towns[0], recent), (towns[1], recent), (towns[2], old), (towns[3], recent)],
             "national": national}
-    # Only towns with 3 storm days in the last 3 years, and named storms + each year's 10 windiest days.
+    # Only towns with 3 storm days in the last 3 years, and named storms; unnamed dates are never indexed.
     wanted = storms.candidates(data, today)
     assert wanted[:3] == ["/fr/tempetes/2023-11-02", towns[0].path, towns[1].path]
-    assert towns[2].path not in wanted and len(wanted) == 1 + 3 + 10
-    assert "/fr/tempetes/2024-01-01" not in wanted and "/fr/tempetes/2024-02-01" not in wanted
+    assert towns[2].path not in wanted and len(wanted) == 1 + 3
+    assert not any(p.startswith("/fr/tempetes/2024-") for p in wanted)
     first = storms.release(db, data, today)
     assert first == set(wanted[:3]) and storms.release(db, data, today) == first      # same day: no more
-    assert storms.release(db, data, date(2026, 12, 10)) == set(wanted[:6])
+    assert storms.release(db, data, date(2026, 12, 10)) == set(wanted)
+    # A date page released before this rule stops being indexed.
+    db.set_meta("released", json.dumps({"/fr/tempetes/2024-12-01": "2026-12-01", **{p: "2026-12-09" for p in wanted}}))
+    assert "/fr/tempetes/2024-12-01" not in storms.release(db, data, date(2026, 12, 11))
 
 
 def test_daily_flags_hail_and_thunder(tmp_path):

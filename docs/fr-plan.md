@@ -120,10 +120,10 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
   - **Indexed slowly**, so a first full load (hundreds of pages) is not one sudden jump in the sitemap that search
     engines could read as mass-generated content. Every page is reachable at once, but a storm page is indexed and
     listed in the sitemap (and so sent to Bing by IndexNow) only once released: at most 15 a day
-    (`storms.DAILY_RELEASE`), named storms first, then towns by population, then the other great days; kept in
-    fr_wind.db meta `released`. Only ever released: towns with 3 storm days in the last 3 years, and national days
-    that are named storms or among each year's 10 windiest. A département page is indexed once one of its towns is.
-    The other day pages stay reachable but noindex.
+    (`storms.DAILY_RELEASE`), named storms first, then towns by population; kept in fr_wind.db meta `released`. Only ever
+    released: towns with 3 storm days in the last 3 years, and national days that are named storms. A département
+    page is indexed once one of its towns is. The other day pages stay reachable but noindex: unnamed dates were
+    "crawled, currently not indexed" by Google (December 2026), since nobody searches a storm by its date alone.
   - **Look-alike towns are not indexed** (`storms.lookalikes`): a town within 25 km of a larger town with 75% of
     the same storm days (shared / either). The Paris suburbs, a few km apart, share the same few stations and would
     repeat Paris's page; only the largest town of such a group is indexed, the others stay reachable but noindex.

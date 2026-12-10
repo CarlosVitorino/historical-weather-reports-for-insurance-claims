@@ -12,9 +12,11 @@ The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-p
 
 What search engines are told to index grows slowly, so a first full load does not put hundreds of new pages in the
 sitemap in one day (see release()): every page is reachable at once, but a page is indexed and listed in the sitemap
-only once released, at most DAILY_RELEASE a day, named storms first, then towns by population, then the other
-great national storm days. Only a town with CITY_MIN_DAYS storm days in the last INDEX_YEARS years, and only the
-named storms and the NATIONAL_PER_YEAR windiest days of each year, are ever released; other pages stay noindex.
+only once released, at most DAILY_RELEASE a day, named storms first, then towns by population. Only a town with
+CITY_MIN_DAYS storm days in the last INDEX_YEARS years, and only named storms among the national days, are ever
+released; other pages stay reachable but noindex. An unnamed date ("tempête du 20 novembre 2024") is not something
+people search for, and Google left those pages "crawled, currently not indexed" (December 2026): they serve visitors
+who arrive from a town page, not search.
 Nor is a look-alike town (lookalikes()): the Paris suburbs, a few km apart, share the same few stations, so their
 pages show the same storm days; only the largest town of such a group is indexed.
 """
@@ -37,7 +39,6 @@ from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
 INDEX_YEARS = 3                    # ... in the last this many years
-NATIONAL_PER_YEAR = 10             # national day pages indexed: named storms and each year's windiest days
 DAILY_RELEASE = 15                 # new storm pages released to search engines per day
 LOOKALIKE_KM = 25                  # a town page is not indexed when a larger town this close ...
 LOOKALIKE_SHARE = 0.75             # ... has this share of the same storm days (both ways: Jaccard index)
@@ -230,22 +231,12 @@ def lookalikes(towns: list[tuple["Commune", list[dict]]]) -> dict[str, "Commune"
     return out
 
 
-def major_days(national: list[dict]) -> list[dict]:
-    """The national day pages worth indexing: named storms, and each year's NATIONAL_PER_YEAR days with the most
-    lowland stations at STORM_KMH+. Most stations first."""
-    by_year: dict[str, list[dict]] = {}
-    for d in sorted(national, key=lambda d: (-d["n"], d["day"])):
-        by_year.setdefault(d["day"][:4], []).append(d)
-    keep = {d["day"] for ds in by_year.values() for d in ds[:NATIONAL_PER_YEAR]}
-    return [d for d in sorted(national, key=lambda d: (-d["n"], d["day"])) if d["day"] in keep or named_for(d["day"])]
-
-
 _last: tuple = (None, None, [])
 
 
 def candidates(data: dict, today: date) -> list[str]:
-    """Every storm page that may be indexed, in release order: named storms, towns (largest first), other great
-    national storm days (most stations first). Remembered for the same data and day (pages ask on every request)."""
+    """Every storm page that may be indexed, in release order: named storms, then towns (largest first).
+    Remembered for the same data and day (pages ask on every request)."""
     global _last
     d, t, out = _last
     if d is data and t == today:
@@ -256,13 +247,12 @@ def candidates(data: dict, today: date) -> list[str]:
 
 
 def _candidates(data: dict, today: date) -> list[str]:
-    major = major_days(data["national"])
-    named = [day_path(d["day"]) for d in major if named_for(d["day"])]
+    named = [day_path(d["day"]) for d in sorted(data["national"], key=lambda d: (-d["n"], d["day"]))
+             if named_for(d["day"])]
     same = lookalikes(data["towns"])
     towns = [c.path for c, days in sorted(data["towns"], key=lambda x: -x[0].population)
              if indexable(days, today) and c.insee not in same]
-    rest = [day_path(d["day"]) for d in major if not named_for(d["day"])]
-    return named + towns + rest
+    return named + towns
 
 
 _release_lock = threading.Lock()
