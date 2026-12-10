@@ -14,7 +14,7 @@ from reportlab.platypus import Flowable
 
 from ..pdf import ACCENT, INK, MUTED, RULE
 from . import THRESHOLDS_KMH
-from .fmt import PARIS, kmh
+from .fmt import PARIS, kmh, station_label
 
 STRONG = colors.HexColor("#a33a2b")
 RAIN = colors.HexColor("#3b7dd8")
@@ -177,7 +177,7 @@ class HourChart(Flowable):
 
 
 def _src(sd) -> list[str]:
-    return [sd.station.name.title(), sd.station.where] if sd else ["non mesuré"]
+    return [station_label(sd.station.name), sd.station.where] if sd else ["non mesuré"]
 
 
 def _rain_panel(ctx, height=56) -> Panel:

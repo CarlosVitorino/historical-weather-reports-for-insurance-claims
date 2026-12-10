@@ -131,6 +131,8 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .rt-three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1040px){.rt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px){.rt-grid,.rt-three{grid-template-columns:1fr}}
+@media (max-width:600px){.rt-compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rt-compact .rt-when,.rt-compact .rt-text{display:none}
+  .rt-compact .rt-body{padding:10px 12px;gap:0;font-size:.85rem}.rt-compact .rt-ph b{left:10px;right:10px;bottom:8px;font-size:.92rem}}
 .rt-card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--rule);border-radius:16px;overflow:hidden;
   text-decoration:none;color:var(--body);box-shadow:0 1px 2px rgba(7,17,31,.04);transition:transform .15s,box-shadow .15s,border-color .15s}
 .rt-card:hover{transform:translateY(-3px);border-color:#c6d0db;box-shadow:0 2px 4px rgba(7,17,31,.06),0 18px 40px rgba(7,17,31,.13)}

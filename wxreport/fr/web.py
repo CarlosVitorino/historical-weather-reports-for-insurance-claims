@@ -139,7 +139,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     @app.get(PREFIX, response_class=HTMLResponse)
     def fr_home(request: Request):
         log_view(request)
-        return page(f"Relevé météo à votre adresse pour l'assurance : tempête, grêle, pluie, gel — {price}",
+        return page(f"Relevé météo à l'adresse pour l'assurance, moins cher qu'un certificat d'intempérie — {price}",
                     fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
                     alternates=home_alternates(base),
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",

@@ -7,7 +7,7 @@ curve and number comes from the sample's snapshot.
 from html import escape
 
 from . import THRESHOLDS_KMH, meteofrance as mf, perils
-from .fmt import hm, kmh, num
+from .fmt import hm, kmh, num, station_label
 
 INK, FAINT, GRID = "#14202e", "#7b8899", "#e3e8ee"
 NAVY, NAVY2, AMBER, SKY = "#1c3554", "#9db4cc", "#f2a93b", "#3d7fc2"
@@ -76,10 +76,10 @@ def wind_svg(ctx, lang: str = "fr") -> tuple[str, str]:
              f'<text x="{gx + 8:.1f}" y="{gy + 3:.1f}" font-size="11" font-weight="600" fill="{INK}" '
              f'font-family="{SANS}">{kmh(g.fxi)} km/h · {hm(g.gust_at or g.t)}</text>')
     if lang == "en":
-        return (_svg(W, H, f"Gusts measured at {sd.station.name.title()} through the day", body),
+        return (_svg(W, H, f"Gusts measured at {station_label(sd.station.name)} through the day", body),
                 f"STATION {sd.station.name.upper()} · {where_en(sd.station.where).upper()} FROM THE ADDRESS · KM/H")
     cap = f"STATION {sd.station.name.upper()} · {sd.station.where.upper()} DE L'ADRESSE"
-    return _svg(W, H, f"Rafales mesurées à {sd.station.name.title()} pendant la journée", body), cap
+    return _svg(W, H, f"Rafales mesurées à {station_label(sd.station.name)} pendant la journée", body), cap
 
 
 def rain_svg(ctx, lang: str = "fr") -> tuple[str, str]:
@@ -124,8 +124,8 @@ def rows(ctx, lang: str = "fr") -> list[tuple[str, str]]:
         seen, _ = perils.observed(ctx, flags)
         if seen:
             st = seen[0].station
-            out.append((f"<b>{what_en}</b> · {st.name.title()}", where_en(st.where)) if lang == "en"
-                       else (f"<b>{what}</b> · {st.name.title()}", st.where))
+            out.append((f"<b>{what_en}</b> · {station_label(st.name)}", where_en(st.where)) if lang == "en"
+                       else (f"<b>{what}</b> · {station_label(st.name)}", st.where))
     if ctx.catnat:
         out.append((f"<b>Natural disaster</b> · {len(ctx.catnat)} decree(s)", "town") if lang == "en"
                    else (f"<b>Catastrophe naturelle</b> · {len(ctx.catnat)} arrêté(s)", "commune"))

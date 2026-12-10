@@ -50,3 +50,21 @@ def direction(deg: float | None) -> str:
     if deg is None:
         return "—"
     return f"{mf.compass_fr(deg)} ({int(round(deg))}°)"
+
+
+def station_label(name: str) -> str:
+    """A station's name as a reader expects it: Météo-France's file names are upper case and abbreviated
+    ("PTE DU RAZ", "ST-SEGAL S A", "LANDIVISIAU_DOUBLE"). The annex keeps the name as published."""
+    import re
+    s = name.replace("_", " ").title()
+    s = re.sub(r"\b(Du|De|Des|La|Le|Les|Sur|En|Aux?)\b", lambda m: m[1].lower(), s)
+    s = re.sub(r"^Pte\b\.?", "Pointe", s)
+    s = re.sub(r"\bSte([- ])", r"Sainte\1", re.sub(r"\bSt([- ])", r"Saint\1", s))
+    s = re.sub(r"\s+(S ?A|Sa)$", "", s)
+    s = re.sub(r"\s+Double$", " (2e capteur)", s)
+    return s[:1].upper() + s[1:]
+
+
+def plural(n: int, one: str, many: str | None = None) -> str:
+    """'1 station', '3 stations': the count with the word in the right number."""
+    return f"{n} {one if abs(n) < 2 else (many or one + 's')}"

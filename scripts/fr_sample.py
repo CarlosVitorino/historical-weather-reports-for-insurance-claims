@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from wxreport.fr import THRESHOLDS_KMH, art, meteofrance as mf, perils  # noqa: E402
 from wxreport.fr.report import build_pdf, gather  # noqa: E402
-from wxreport.fr.fmt import day_fr, kmh  # noqa: E402
+from wxreport.fr.fmt import day_fr, kmh, station_label  # noqa: E402
 
 ADDRESS, DAY = "10 Rue de Siam, 29200 Brest", "2023-11-02"
 OUT = ROOT / "wxreport/static/fr/exemple-releve.pdf"
@@ -39,7 +39,7 @@ def site_map(ctx) -> dict:
         if g is None or sd.station.distance_km > e.radius_mi * 1.2:     # the card is small: nearby stations only
             continue
         stations.append({"at": [round(sd.station.lat, 5), round(sd.station.lon, 5)],
-                         "name": f"{sd.station.name.title()} {kmh(g.fxi)}",
+                         "name": f"{station_label(sd.station.name)} {kmh(g.fxi)}",
                          "strong": kmh(g.fxi) >= THRESHOLDS_KMH[0]})
     facts = [list(t) for t in perils.tiles(ctx)]      # exactly the PDF's page-1 tiles
     return {"unit": "km", "site": [round(ctx.loc.lat, 5), round(ctx.loc.lon, 5)], "radius": e.radius_mi,
@@ -49,9 +49,9 @@ def site_map(ctx) -> dict:
 
 
 # The sample's pages shown on the landing page: (page, title).
-GALLERY = [(1, "Carte et chiffres clés", "Map and key facts"), (2, "Constatations", "Findings"),
-           (3, "La journée heure par heure", "The day hour by hour"),
-           (4, "Vigilance et phénomènes", "Warnings and observations"), (11, "Annexe : lignes publiées", "Annex: rows as published")]
+GALLERY = [(1, "Verdict, carte et journée", "Verdict, map and the day"), (2, "Constatations", "Findings"),
+           (4, "Annexes : heure par heure", "Annexes: hour by hour"),
+           (5, "Phénomènes, pluie, limites", "Observations, rain, limits"), (7, "Annexe : lignes publiées", "Annex: rows as published")]
 
 
 def pages_of(pdf: Path) -> int:

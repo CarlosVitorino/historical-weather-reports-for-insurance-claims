@@ -58,5 +58,5 @@ def collect(snap: Snapshot, citycode: str | None, day: date, margin_days: int = 
             out.append(a)
     total = data.get("results")
     note = None if out else (f"Aucun arrêté de catastrophe naturelle pour cette commune autour de cette date "
-                             f"({total if total is not None else 'aucune'} reconnaissance(s) au total pour la commune).")
+                             f"({'aucune reconnaissance' if not total else (str(total) + (' reconnaissance' if total == 1 else ' reconnaissances'))} au total pour la commune).")
     return sorted(out, key=lambda a: (a.start, a.code)), note
