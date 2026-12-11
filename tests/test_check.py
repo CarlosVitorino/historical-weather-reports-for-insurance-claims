@@ -45,8 +45,13 @@ def test_fr_calm_and_uncovered(tmp_path):
     calm = fr_check.result(db, *BREST, date(2023, 6, 10), "x", "29", lang="en", today=date(2026, 12, 1))
     assert calm.level == "calm" and "52 km/h" in calm.text and "water damage" in calm.text
     assert dict((k, s) for k, _, s in calm.tiles)["Warning"] == "in the report"   # that day's bulletins never read
-    assert fr_check.result(db, *BREST, date(2019, 5, 1), "x", today=date(2026, 12, 1)).level == "none"
-    assert fr_check.result(db, *BREST, date(2024, 5, 1), "x", today=date(2026, 12, 1)).level == "none"
+    old = fr_check.result(db, *BREST, date(2019, 5, 1), "x", today=date(2026, 12, 1))
+    assert old.level == "none" and "commence en 2020" in old.title
+    empty = fr_check.result(db, *BREST, date(2023, 5, 1), "x", today=date(2026, 12, 1))   # no reading that day
+    assert empty.level == "none" and "Aucune station" in empty.title
+    # After the last day loaded (the database is refreshed daily): say so, and up to when it goes.
+    later = fr_check.result(db, *BREST, date(2026, 12, 1), "x", lang="en", today=date(2026, 12, 11))
+    assert later.title == "This date isn't in the free check yet." and "3 November 2023" in later.text
 
 
 @pytest.fixture

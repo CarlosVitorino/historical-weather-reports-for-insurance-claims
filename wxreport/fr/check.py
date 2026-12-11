@@ -134,13 +134,18 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
            lang: str = "fr", today: date | None = None) -> Result:
     t = tr(lang)
     today = today or date.today()
-    if day < HISTORY_FROM or db is None:
-        return _none(lang)
+    if db is None:
+        return _none(lang, "empty")
+    if day < HISTORY_FROM:
+        return _none(lang, "old")
+    last = latest_day(db)
+    if last is None or day > last:
+        return _none(lang, "pending", last)
     days = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
     rows = around(db, lat, lon, days)
     s = summary(rows.get(day, []))
     if not s["n"] and not s["hail"] and not s["orage"]:
-        return _none(lang)
+        return _none(lang, "empty")
     by_day = {d: summary(r) for d, r in rows.items()}
     strip = [(day_short(d, lang), _bit(x, lang), check_href(path(lang), address, d, lat, lon, kind), d == day)
              for d, x in by_day.items()]
@@ -206,14 +211,34 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
     return Result(level, title, text, tiles, strip, first, max(s["n"] - 1, 0) if first else 0)
 
 
-def _none(lang: str) -> Result:
+def latest_day(db) -> date | None:
+    """The last day the gust database holds (it is refreshed once a day from Météo-France's "latest" files)."""
+    with closing(db._conn()) as c:
+        r = c.execute("SELECT MAX(day) d FROM daymax").fetchone()
+    return date.fromisoformat(r["d"]) if r and r["d"] else None
+
+
+def _none(lang: str, why: str, last: date | None = None) -> Result:
+    """No answer from the database. why: old (before HISTORY_FROM), pending (after the last day loaded), empty (no
+    station within RADIUS_KM had a reading that day). The report reads Météo-France's own files, so it still works."""
     t = tr(lang)
-    return Result("none", t("La vérification gratuite ne couvre pas cette date.", "The free check doesn't cover this "
-                            "date."),
-                  t(f"Notre base des rafales commence en {HISTORY_FROM.year} et s'arrête à la veille. Le relevé "
-                    "complet couvre toute date depuis 2000, à partir des fichiers horaires de Météo-France.",
-                    f"Our gust database starts in {HISTORY_FROM.year} and ends the day before yesterday. The full "
-                    "report covers any date since 2000, from Météo-France's hourly files."))
+    full = t("Le relevé complet lit directement les fichiers horaires de Météo-France : il couvre toute date depuis "
+             "2000 jusqu'à hier.", "The full report reads Météo-France's hourly files directly: it covers any date "
+             "from 2000 to yesterday.")
+    if why == "old":
+        return Result("none", t(f"La vérification gratuite commence en {HISTORY_FROM.year}.",
+                                f"The free check starts in {HISTORY_FROM.year}."), full)
+    if why == "pending":
+        upto = (t(f" Elle va pour l'instant jusqu'au {day_long(last, lang)}.", f" For now it goes up to "
+                  f"{day_long(last, lang)}.") if last else "")
+        return Result("none", t("Cette date n'est pas encore dans la vérification gratuite.",
+                                "This date isn't in the free check yet."),
+                      t("La base des rafales est mise à jour une fois par jour.", "The gust database is updated once "
+                        "a day.") + upto + " " + full)
+    return Result("none", t("Aucune station Météo-France proche n'a de mesure ce jour-là.",
+                            "No nearby Météo-France station has a reading for that day."),
+                  t(f"Aucune mesure dans notre base à moins de {RADIUS_KM} km. ", f"Nothing in our database within "
+                    f"{RADIUS_KM} km. ") + full)
 
 
 def page(lang: str, price: str, day: date) -> Page:
