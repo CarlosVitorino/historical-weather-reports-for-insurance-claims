@@ -4,12 +4,10 @@ Audience: adjusters, public adjusters, roofing contractors, attorneys and policy
 Principles: say each thing once, in plain words; show the product with real data (the hero map and the wind
 chart are drawn from the sample report by scripts/make_site_map.py); put the order form where people land.
 """
-import hashlib
 import json
 import re
 from datetime import date, timedelta
 from html import escape
-from pathlib import Path
 
 from . import BRAND, DOMAIN, SUPPORT_EMAIL
 from .brand import FAVICON, mark_svg
@@ -19,15 +17,7 @@ from .report_pages import CARDS as REPORT_CARDS, MENU as REPORT_MENU, SPECS as R
 from .reporttypes import TYPES, get as report_type
 
 PRICE = "$9.99"
-STATIC = Path(__file__).parent / "static"
-
-
-def asset(name: str) -> str:
-    """URL of a static file with a fingerprint of its contents, so browsers never run a stale copy after a deploy."""
-    path = STATIC / name
-    if not path.exists():
-        return f"/static/{name}"
-    return f"/static/{name}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:10]}"
+from .assets import STATIC, asset  # noqa: E402  (re-exported: pages import asset from here)
 SAMPLE = {
     "place": "Omaha, NE",
     "date": "April 26, 2024",
@@ -781,6 +771,88 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .sr-quote{margin:0 0 12px;padding:14px 18px;background:#fff;border-left:3px solid var(--navy-700);border-radius:0 10px 10px 0;
   color:var(--body);font-size:.93rem;line-height:1.65}
 .sr-src{margin-top:32px}
+/* the free check (wxreport/check.py): the form, the box in pages, the result page */
+.qc{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.95fr) auto;gap:8px;max-width:660px;padding:10px;
+  background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:var(--body)}
+.qc label{display:flex;flex-direction:column;gap:2px;margin:0;padding:9px 13px 7px;border:1px solid var(--rule);border-radius:10px;
+  font:500 .64rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);cursor:text;min-width:0}
+.qc label:focus-within{border-color:var(--navy-700);box-shadow:0 0 0 3px rgba(28,53,84,.14)}
+.qc input{margin:0;padding:2px 0;border:0;border-radius:0;font:500 1rem/1.35 var(--sans);letter-spacing:0;text-transform:none;
+  color:var(--ink);background:transparent;min-width:0}
+.qc input:focus{box-shadow:none;outline:none}
+.qc input::placeholder{color:#9aa7b6}
+.qc .ac ul{left:-14px;right:-14px;text-transform:none;letter-spacing:0;font-family:var(--sans)}
+.qc .btn{margin:0;padding:0 22px;border-radius:10px;white-space:nowrap}
+.qc-under{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:16px;font-size:.92rem;color:#8fa3b8}
+.qc-under a{color:#e4ebf3;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px}
+.qc-under a.qc-direct{color:#8fa3b8;text-decoration-color:rgba(143,163,184,.4)}
+.qc-box,.qc-plain{box-shadow:none;border:1px solid #f0d39f;max-width:none}
+.qcbox{margin:4px 0 18px;padding:16px 18px 18px;border-radius:14px;background:var(--amber-50);border:1px solid #f3d7a6;
+  text-align:left;scroll-margin-top:90px}
+.qcbox>b{display:block;color:var(--ink);font-size:1.02rem;margin:0 0 2px}
+.qcbox>p{margin:0 0 12px;color:var(--muted);font-size:.88rem;line-height:1.5}
+.qcbox.qc-page{padding:18px;margin-top:22px}
+.cta .qcbox{max-width:760px;margin:0 auto}
+.cta-check .qc{margin:0 auto;text-align:left}
+.hero-check{margin-top:clamp(20px,4vh,32px)}
+.qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
+  background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
+.qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
+.qc-sticky[hidden]{display:none}
+@media (min-width:761px){.qc-sticky{display:none!important}}
+.vr-wrap{padding-bottom:56px}
+.vr-head{margin-top:26px}
+.vr-head h1{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.03em;margin:6px 0 4px}
+.vr-head>p:last-child{margin:0;color:var(--muted)}
+.vr-verdict{display:flex;gap:14px;align-items:flex-start;margin:22px 0 18px;padding:18px 20px;border-radius:16px;
+  background:#fbeae7;border:1px solid #f0cfc8}
+.vr-verdict .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--red);margin-top:8px;
+  box-shadow:0 0 0 5px rgba(163,58,43,.15)}
+.vr-verdict b{display:block;color:var(--ink);font-size:1.2rem;letter-spacing:-.02em}
+.vr-verdict span{color:var(--body);font-size:.98rem}
+.vr-wind{background:var(--amber-50);border-color:#f3d7a6}.vr-wind .dot{background:var(--amber);box-shadow:0 0 0 5px rgba(242,169,59,.2)}
+.vr-calm{background:var(--green-50);border-color:#cfe6d9}.vr-calm .dot{background:var(--green);box-shadow:0 0 0 5px rgba(31,122,77,.15)}
+.vr-none{background:var(--navy-100);border-color:#d3dde8}.vr-none .dot{background:var(--navy-700);box-shadow:0 0 0 5px rgba(28,53,84,.12)}
+.vr-days{display:flex;gap:8px;margin:0 0 16px}
+.vr-days a{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;border:1px solid var(--rule);
+  border-radius:12px;background:#fff;text-decoration:none;color:var(--muted);font-size:.85rem}
+.vr-days a b{color:var(--ink);font-size:1rem;white-space:nowrap}
+.vr-days a[aria-current]{border-color:var(--navy-700);box-shadow:inset 0 0 0 1px var(--navy-700);background:var(--navy-100)}
+.vr-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+.vr-card{background:#fff;border:1px solid var(--rule);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.vr-card .sr-tiles{margin:0;border:0;border-bottom:1px solid var(--rule);border-radius:0}
+.vr-locked{position:relative;padding:16px 20px 18px}
+.vr-locked h2{font-size:1rem;margin:0 0 4px}
+.vr-locked>p{margin:0 0 10px;color:var(--muted);font-size:.86rem}
+.vr-locked .sr-list{margin:0}
+.vr-blur{filter:blur(4px);user-select:none;pointer-events:none}
+.vr-fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(rgba(255,255,255,0),#fff 75%)}
+.vr-buy{position:sticky;top:84px;background:var(--navy-900);color:#c9d5e3;border-radius:18px;padding:22px;box-shadow:var(--shadow)}
+.vr-buy .k{margin:0;font:500 .66rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--amber)}
+.vr-buy h2{color:#fff;font-size:1.25rem;letter-spacing:-.02em;margin:6px 0 10px}
+.vr-buy ul{margin:0 0 18px;padding:0;list-style:none;font-size:.9rem}
+.vr-buy li{display:flex;gap:9px;padding:5px 0}
+.vr-buy li:before{content:"";flex:none;width:6px;height:6px;margin-top:9px;border-radius:50%;background:var(--amber)}
+.vr-buy .btn{width:100%;padding:15px 18px}
+.vr-buy .fine{margin:12px 0 0;font-size:.8rem;color:#8fa3b8;line-height:1.5}
+.vr-buy .fine a{color:#e4ebf3}
+.vr-buy-soft .btn{background:#fff;color:var(--ink)}
+.vr-grid>.vr-buy:only-child{grid-column:1/-1;max-width:560px}
+.vr-again{margin:28px 0 0}
+.vr-again summary{cursor:pointer;color:var(--navy-700);font-weight:550}
+.vr-again .qc{margin-top:12px;box-shadow:none;border:1px solid var(--rule)}
+@media (max-width:760px){
+  .qc{grid-template-columns:1fr}.qc .btn{padding:15px}
+  .vr-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .vr-card{display:contents}   /* phones: the figures, then the report box, then the blurred list */
+  .vr-card .sr-tiles{order:0;border:1px solid var(--rule);border-radius:14px;background:#fff}
+  .vr-buy{position:static;order:1}
+  .vr-locked{order:2;background:#fff;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+  .vr-days{gap:6px}
+  .vr-days a{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:8px 10px}
+  .vr-days a b{white-space:normal;font-size:.92rem}
+  .vr-locked .sr-list li:nth-child(n+3){display:none}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
 """
 
@@ -996,17 +1068,17 @@ before paying {PRICE}.</p>
 
 
 def landing() -> str:
+    from . import check   # check imports this module (asset)
     s = SAMPLE
     facts = "".join(f'<div><dt>{escape(f["label"])}</dt><dd><b>{escape(f["value"])}</b>{escape(f["detail"])}</dd></div>'
                     for f in SAMPLE_PAGE1["facts"])
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">Weather reports · any US address</p>
 <h1>What the weather did at the loss site.</h1>
-<p class="lede">Measured gusts, warnings, hail and tornado reports for one address and date of loss, each with its
-distance from the property.</p>
-<div class="cta-row"><a class="btn btn-amber" href="/order">Get a report — {PRICE}</a>
-<a class="btn btn-ghost-dark" href="#sample">View a sample report</a></div>
-<ul class="assure"><li>Any US address</li><li>Delivered in about a minute</li><li>No subscription</li></ul></div>
+<p class="lede">Check for free whether hail, damaging wind or a tornado was reported near your address on the date of
+loss. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
+<div class="hero-check">{check.us_hero()}</div>
+<ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">
 <div class="rp-head">{mark_svg(24)}<div><div class="k">Sample report · page 1</div>
 <b>{escape(_pretty(SAMPLE_PAGE1["address"]))}</b><span>Date of loss: {SAMPLE_PAGE1["date"]}</span></div></div>
@@ -1126,8 +1198,9 @@ email.</span></div></li></ol></div></section>"""
 <div class="section-head center"><p class="eyebrow">FAQ</p><h2>Common questions.</h2></div>
 <div class="faq">{faq}</div></div></section>"""
 
-    cta = f"""<section class="cta"><div class="wrap"><h2>Get the weather record for your date of loss.</h2>
-<p>{PRICE} per report. Any US address.</p><a class="btn btn-amber" href="/order">Start your report</a></div></section>"""
+    cta = f"""<section class="cta cta-check"><div class="wrap"><h2>Was there a storm at your address?</h2>
+<p>Check for free. The full report is {PRICE}, for any US address.</p>
+{check.form(check.US_PATH, check.US_WORDS, "/api", variant="plain")}</div></section>"""
     reports = f"""<section class="alt" id="reports"><div class="wrap">
 <div class="section-head"><p class="eyebrow">Not a property?</p><h2>A report for your situation.</h2>
 <p class="lede">Short reports that answer one question, from the same public records.</p></div>
@@ -1179,6 +1252,7 @@ def article(page, related: list, extra: str = "") -> str:
 
 
 def reports_index() -> str:
+    from . import check
     rows = [("Property damage", "/", "Address and date", "The day, in local time", "Every record: stations, warnings, storm reports, hail, lightning, map, raw text")]
     rows += [(TYPES[s.slug].name, TYPES[s.slug].path, "Location, date and time" if TYPES[s.slug].time_label else
               "Location and date", s.covers, s.leads) for s in REPORT_SPECS]
@@ -1191,8 +1265,8 @@ address and date. The others are short and answer one question. {PRICE} for one 
 <section class="rs"><div class="wrap"><div class="rx-main"><div><p class="eyebrow">Our standard report</p><h2>Property damage</h2>
 <p class="lede">Hail, wind, warnings and lightning for one address and date of loss, each with its distance from the
 property. {SAMPLE["pages"]} pages in the sample.</p>
-<div class="cta-row"><a class="btn btn-amber" href="/order">Get a report — {PRICE}</a>
-<a class="btn btn-ghost" href="/">See this report</a></div></div>
+<div class="cta-row"><a class="btn btn-amber" href="{check.US_PATH}">Check an address for free</a>
+<a class="btn btn-ghost" href="/order">Order the report — {PRICE}</a></div></div>
 <a href="{SAMPLE["pdf"]}" target="_blank" rel="noopener"><img src="/static/sample-p1.webp" width="935" height="1210"
 alt="Page 1 of the sample property report"></a></div>
 <div class="section-head" style="margin:64px 0 28px"><p class="eyebrow">For specific cases</p>
@@ -1201,8 +1275,9 @@ alt="Page 1 of the sample property report"></a></div>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Compare</p><h2>What each report asks for and covers.</h2></div>
 <table class="rs-tbl"><thead><tr><th scope="col">Report</th><th scope="col">You enter</th><th scope="col">Period covered</th>
 <th scope="col">What's in it</th></tr></thead><tbody>{table}</tbody></table></div></section>
-<section class="cta"><div class="wrap"><h2>Not sure which one you need?</h2><p>Start with the standard report. It covers the
-whole day at any US address.</p><a class="btn btn-amber" href="/order">Start your report</a></div></section>"""
+<section class="cta cta-check"><div class="wrap"><h2>Not sure which one you need?</h2><p>Check your address for free first.
+The standard report covers the whole day at any US address.</p>
+{check.form(check.US_PATH, check.US_WORDS, "/api", variant="plain")}</div></section>"""
 
 
 def guides_index(pages: list) -> str:

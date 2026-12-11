@@ -17,6 +17,7 @@ from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..brand import mark_svg
 from ..site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, order_path, tr
+from . import check as fr_check
 from . import releves
 from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
 
@@ -251,9 +252,7 @@ _credits = credits
 def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     t = tr(lang)
     order = order_path(lang)
-    sample_btn = (f'<a class="btn btn-ghost-dark" href="{SAMPLE_PDF}" target="_blank" rel="noopener">'
-                  f'{t("Voir un exemple", "View a sample")}</a>' if has_sample else
-                  f'<a class="btn btn-ghost-dark" href="#contenu">{t("Ce que contient le relevé", "What the report holds")}</a>')
+    sample_href = "#exemple" if has_sample else "#contenu"
     card = _sample_card(lang) or f"""<div class="rp rp-auto"><div class="rp-head">{mark_svg(24)}<div><div class="k">Ce que dit la première page</div>
 <b>Votre adresse, la date du sinistre</b><span>Heure de Paris, de 0 h à 24 h</span></div></div>
 <div class="rp-foot"><span>Données publiques Météo-France</span><a href="{PREFIX}/methodologie">Comment c'est fait →</a></div>
@@ -261,17 +260,14 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">{t("Relevé météo · toute adresse en France", "Weather report · any address in France")}</p>
 <h1>{t("Quel temps faisait-il chez vous le jour du sinistre ?", "What was the weather at your home on the day of the loss?")}</h1>
-<p class="lede">{t("Ce qu'on attend d'un certificat d'intempérie (la station, sa distance, la rafale et son heure), "
-                   "et bien plus : vent, pluie, orage et grêle, gel, neige, verglas, brouillard mesurés et observés "
-                   "par Météo-France autour de votre adresse ce jour-là, la pluie tombée sur votre adresse même et "
-                   "les vigilances en vigueur. Un PDF daté et sourcé, pour votre déclaration de sinistre ou pour "
-                   "contester un refus.",
-                   "Wind, rain, thunderstorms and hail, frost, snow, ice, fog: what Météo-France, the French weather "
-                   "service, measured and observed around your address that day, the rain that fell on your address "
-                   "itself and the warnings in force. A dated, sourced PDF in French, the language of your insurance "
-                   "claim, to file it or to challenge a refusal.")}</p>
-<div class="cta-row"><a class="btn btn-amber" href="{order}">{t("Obtenir mon relevé", "Get my report")} — {price}</a>{sample_btn}</div>
-<ul class="assure"><li>{t("France métropolitaine et Corse", "Mainland France and Corsica")}</li><li>{t(f"Toute date depuis {MIN_DATE.year}", f"Any date since {MIN_DATE.year}")}</li><li>{t("PDF en une minute environ", "PDF in about a minute")}</li></ul></div>
+<p class="lede">{t("Vérifiez gratuitement ce que Météo-France a mesuré près de votre adresse ce jour-là : rafales, "
+                   "orage, grêle, vigilance. Si c'est utile pour votre dossier, le relevé PDF complet (station, "
+                   "distance, heure de la rafale, pluie à l'adresse, gel, neige) est à " + price + ".",
+                   "Check for free what Météo-France measured near your address that day: gusts, thunderstorms, hail, "
+                   "warnings. If it helps your claim, the full PDF report (station, distance, time of the gust, rain "
+                   "at the address, frost, snow) is " + price + ", in French, the language of your claim.")}</p>
+<div class="hero-check">{fr_check.hero(lang, sample_href=sample_href, order_href=order)}</div>
+<ul class="assure"><li>{t("France métropolitaine et Corse", "Mainland France and Corsica")}</li><li>{t("Résultat en quelques secondes", "Answer in seconds")}</li><li>{t(f"Relevé PDF dès {MIN_DATE.year}", f"PDF report for any date since {MIN_DATE.year}")}</li></ul></div>
 {card}</div>
 <div class="hero-strip"><div class="wrap"><span>{t("Construit à partir des données publiques de", "Built from public data by")}</span><b>Météo-France</b>
 <b>Base Adresse Nationale</b><b>Géorisques</b></div></div></section>"""
@@ -469,10 +465,10 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     faq_html = f"""<section class="alt" id="faq"><div class="wrap">
 <div class="section-head center"><p class="eyebrow">Questions</p><h2>{t("Questions fréquentes.", "Common questions.")}</h2></div>
 <div class="faq">{faq}</div></div></section>"""
-    cta = f"""<section class="cta"><div class="wrap"><h2>{t("Le temps qu'il faisait chez vous, le jour du sinistre.", "The weather at your home, on the day of the loss.")}</h2>
-<p>{t(f"{price} le relevé. Toute adresse en France métropolitaine, toute date depuis {MIN_DATE.year}.",
-      f"{price} per report. Any address in mainland France, any date since {MIN_DATE.year}.")}</p>
-<a class="btn btn-amber" href="{order}">{t("Commencer", "Get started")}</a></div></section>"""
+    cta = f"""<section class="cta cta-check"><div class="wrap"><h2>{t("Le temps qu'il faisait chez vous, le jour du sinistre.", "The weather at your home, on the day of the loss.")}</h2>
+<p>{t(f"Vérifiez gratuitement. Le relevé complet est à {price}, pour toute adresse en France métropolitaine.",
+      f"Check for free. The full report is {price}, for any address in mainland France.")}</p>
+{fr_check.check_form(fr_check.path(lang), fr_check.words(lang), fr_check.api(lang), variant="plain")}</div></section>"""
     return hero + what + claims + sample + compare + how + faq_html + cta
 
 
@@ -568,8 +564,8 @@ href="{home(lang)}">{t("Accueil", "Home")}</a> / {t("Relevés", "Reports")}</nav
                    "Wind, hourly rain at the address, observed thunderstorms and hail, frost, snow, ice, fog and "
                    "warnings, station by station with distance and direction.")} {art.get("pages", "")}
 {t("pages dans l'exemple.", "pages in the sample.")}</p>
-<div class="cta-row"><a class="btn btn-amber" href="{order}">{t("Obtenir mon relevé", "Get my report")} — {price}</a>
-<a class="btn btn-ghost" href="{home(lang)}">{t("Voir ce relevé", "See this report")}</a></div></div>
+<div class="cta-row"><a class="btn btn-amber" href="{fr_check.path(lang)}">{t("Vérifier une adresse gratuitement", "Check an address for free")}</a>
+<a class="btn btn-ghost" href="{order}">{t("Commander le relevé", "Order the report")} — {price}</a></div></div>
 <a href="{SAMPLE_PDF}" target="_blank" rel="noopener"><img src="{asset("fr/exemple-p1.webp")}" width="935" height="1322"
 alt="{t("Page 1 de l'exemple de relevé", "Page 1 of the sample report")}"></a></div>
 <div class="section-head" style="margin:64px 0 28px"><p class="eyebrow">{t("Par type de sinistre", "By type of claim")}</p>
@@ -582,6 +578,6 @@ alt="{t("Page 1 de l'exemple de relevé", "Page 1 of the sample report")}"></a><
 <p class="fine">{t("Tous les relevés contiennent toutes les mesures du jour : seul l'ordre change.",
                    "Every report holds every measurement of the day: only the order changes.")}</p></div></section>
 <section class="cta"><div class="wrap"><h2>{t("Vous ne savez pas lequel choisir ?", "Not sure which one you need?")}</h2>
-<p>{t("Prenez le relevé complet : il couvre toute la journée, à toute adresse en France.",
-      "Take the full report: it covers the whole day at any address in France.")}</p>
-<a class="btn btn-amber" href="{order}">{t("Commencer mon relevé", "Start my report")}</a></div></section>"""
+<p>{t("Vérifiez d'abord votre adresse gratuitement. Le relevé complet couvre toute la journée, à toute adresse en France.",
+      "Check your address for free first. The full report covers the whole day at any address in France.")}</p>
+{fr_check.check_form(fr_check.path(lang), fr_check.words(lang), fr_check.api(lang), variant="plain")}</div></section>"""

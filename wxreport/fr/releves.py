@@ -13,6 +13,7 @@ from pathlib import Path
 from ..brand import mark_svg
 from ..site import asset
 from . import EN_PREFIX, PREFIX, THRESHOLDS_KMH, home, order_path, tr
+from . import check as fr_check
 
 UPDATED = date(2026, 12, 8)
 ART = Path(__file__).resolve().parent.parent / "static" / "fr" / "art.json"
@@ -406,6 +407,24 @@ def _start(kind: str, label: str, lang: str) -> str:
     return f'<a class="btn btn-amber" href="{order_path(lang)}?type={kind}">{label}</a>'
 
 
+def _hero_action(r: "Releve", price: str, sample_btn: str, pdf: str, lang: str) -> str:
+    """Wind and hail: the free check first (fr/check.py), the report after it. Rain, frost and road accidents need
+    what only the report reads, so their pages keep the direct order button."""
+    t = tr(lang)
+    if r.kind in fr_check.CHECK_KINDS:
+        return (f'<div class="hero-check">{fr_check.hero(lang, r.kind, sample_href=pdf or f"{home(lang)}#exemple",
+                                                          order_href=f"{order_path(lang)}?type={r.kind}")}</div>')
+    return f'<div class="cta-row">{_start(r.kind, t("Obtenir ce relevé", "Get this report") + f" — {price}", lang)}{sample_btn}</div>'
+
+
+def _end_action(r: "Releve", lang: str) -> str:
+    t = tr(lang)
+    if r.kind in fr_check.CHECK_KINDS:
+        return fr_check.check_form(fr_check.path(lang), fr_check.words(lang), fr_check.api(lang), kind=r.kind,
+                                   variant="plain")
+    return _start(r.kind, t("Commencer", "Get started"), lang)
+
+
 def body(r: Releve, price: str, cards: str, credits: str, lang: str = "fr") -> str:
     t = tr(lang)
     f = (lambda k: _en(r, k)) if lang == "en" else (lambda k: getattr(r, k))
@@ -426,7 +445,7 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
     return f"""<section class="hero rh"><div class="wrap rh-main"><div>
 <nav class="crumbs" aria-label="{t("Fil d'Ariane", "Breadcrumb")}"><a href="{home(lang)}">{t("Accueil", "Home")}</a> / {escape(name)}</nav>
 <p class="eyebrow">{escape(eyebrow)}</p><h1>{escape(f("h1"))}</h1><p class="lede">{escape(f("lede"))}</p>
-<div class="cta-row">{_start(r.kind, t("Obtenir ce relevé", "Get this report") + f" — {price}", lang)}{sample_btn}</div>
+{_hero_action(r, price, sample_btn, pdf, lang)}
 <ul class="assure"><li>{t("Toute adresse en France métropolitaine", "Any address in mainland France")}</li><li>{t("PDF en une minute environ", "PDF in about a minute")}</li><li>{t("Sans abonnement", "No subscription")}</li></ul>
 <p class="rh-up">{t(f"Mis à jour le {UPDATED.day} décembre {UPDATED.year}", f"Updated {UPDATED.day} December {UPDATED.year}")}</p></div>
 {_sample_card(a, lang) if a else ""}</div></section>
@@ -449,5 +468,5 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 <p class="rs-more">{t("Pour aller plus loin :", "To go further:")} <a href="{PREFIX}/guides/{r.guide}">{t("le guide", "the guide (in French)")}</a>.</p></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Autres relevés", "Other reports")}</p>
 <h2>{t("Pour un autre sinistre.", "For another claim.")}</h2></div><div class="rt-grid rt-three rt-compact">{cards}</div>{credits}</div></section>
-<section class="cta"><div class="wrap"><h2>{escape(name)}{t(" : le temps qu'il faisait chez vous ce jour-là.", ": the weather at your home that day.")}</h2>
-<p>{t(f"{price} le PDF, à partir des données publiques de Météo-France.", f"{price} per PDF, from Météo-France public data.")}</p>{_start(r.kind, t("Commencer", "Get started"), lang)}</div></section>"""
+<section class="cta cta-check"><div class="wrap"><h2>{escape(name)}{t(" : le temps qu'il faisait chez vous ce jour-là.", ": the weather at your home that day.")}</h2>
+<p>{t(f"{price} le PDF, à partir des données publiques de Météo-France.", f"{price} per PDF, from Météo-France public data.")}</p>{_end_action(r, lang)}</div></section>"""

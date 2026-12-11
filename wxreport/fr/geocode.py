@@ -109,7 +109,8 @@ def find(q: str) -> dict | None:
     if not hits or hits[0]["score"] < MIN_SCORE or not in_metropole(hits[0]["lat"], hits[0]["lon"]):
         return None
     h = hits[0]
-    return {"label": h["label"], "lat": round(h["lat"], 6), "lon": round(h["lon"], 6), "source": "ban"}
+    return {"label": h["label"], "lat": round(h["lat"], 6), "lon": round(h["lon"], 6), "source": "ban",
+            "dep": from_citycode(h["citycode"])}
 
 
 def reverse(lat: float, lon: float) -> dict:

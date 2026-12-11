@@ -157,7 +157,7 @@ def test_storm_pages(tmp_path):
     assert "<title>Plano, TX hail storm history: 4 storm days since 2022 — Storm Reports</title>" in plano
     assert "The largest hail was 2.75 inches (baseball size) on June 2, 2024." in plano
     assert '<h2 id="storm-title">Wednesday, October 21, 2026</h2>' in plano and '<span class="sr-pill">Latest</span>' in plano
-    assert 'href="/order?loss_date=2026-10-21"' in plano
+    assert 'action="/check"' in plano and 'value="2026-10-21"' in plano   # the free check, on the storm's date
     assert "Plano since 2022<span> · within 8 mi of the center</span>" in re.sub(r"\s+", " ", plano)   # city record
     # Oct 21, 2026 (2.00 in: latest-storm heading and history row) and Jun 2, 2024 (2.75 in)
     assert plano.count("Major storm") == 3
@@ -225,7 +225,7 @@ def test_city_page_shows_any_storm_day(tmp_path):
     assert page.status_code == 200 and '<h2 id="storm-title">Sunday, June 2, 2024</h2>' in page.text
     assert '<meta name="robots" content="noindex">' in page.text
     assert '<link rel="canonical" href="https://reports.test/storm-reports/tx/plano">' in page.text
-    assert 'href="/order?loss_date=2024-06-02"' in page.text
+    assert 'name="date" required value="2024-06-02"' in page.text
     assert '<a class="sr-tolatest" href="/storm-reports/tx/plano#storm" data-day>Latest storm →</a>' in page.text
     assert '<a href="/storm-reports/tx/plano?day=2024-06-02#storm" data-day aria-current="true">' in page.text
     assert page.text.count('aria-current="true"') == 1

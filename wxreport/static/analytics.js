@@ -7,6 +7,8 @@
    Events are fixed words, never anything a visitor typed:
      order_cta      a link to the order page        where: header | menu | hero | storm_card | storm_page | guide | page
      order_submit   the address form is sent         (pressed, not succeeded)
+     check_submit   the free check form is sent      where: hero | storm_card | storm_page | guide | page | result
+     check_order    the report button on a free check result   level: storm | wind | calm | none
      sample_report  the sample PDF is opened         where: nav | menu | page
      storm_day      another storm day on a city page via: chip | list | pager | latest   (storm-city.js)
      storm_filter   the Storm Reports filters        (storm-filters.js)
@@ -44,6 +46,7 @@
 
   function where(el) {
     if (el.closest(".mnav-panel")) return "menu";
+    if (el.closest(".vr-again")) return "result";
     if (el.closest("header.top")) return "header";
     if (el.closest(".hero")) return "hero";
     if (el.closest(".sr-panel")) return "storm_card";
@@ -56,11 +59,13 @@
     var a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
     var path = a.pathname || "";
+    if (a.hasAttribute("data-check-order")) { weTrack("check_order", { level: a.getAttribute("data-level") || "" }); return; }
     if (path === "/order") weTrack("order_cta", { where: where(a) });
     else if (/sample-report\.pdf$/.test(path)) weTrack("sample_report", { where: where(a) === "header" ? "nav" : where(a) === "menu" ? "menu" : "page" });
   }, true);
 
   document.addEventListener("submit", function (e) {
     if (e.target && e.target.id === "order-form") weTrack("order_submit");
+    else if (e.target && e.target.classList && e.target.classList.contains("qc")) weTrack("check_submit", { where: where(e.target) });
   }, true);
 })();

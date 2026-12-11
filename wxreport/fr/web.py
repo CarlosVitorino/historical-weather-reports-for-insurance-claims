@@ -5,7 +5,7 @@ Private (noindex): /fr/commande/<id>/<token> (confirm + pay), /fr/commandes/<id>
 API for the order form: /api/fr/suggest, /api/fr/geocode, /api/fr/reverse (French address service, proxied).
 """
 import shutil
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
@@ -13,12 +13,12 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from .. import seo, site, store as store_mod
+from .. import check, seo, site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
-from . import (EN_PREFIX, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
+from . import (EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
                price_label, price_text, releves, storm_pages, storms, tr, wind)
-from . import site as fr_site
+from . import check as fr_check, site as fr_site
 from ..timewin import local_day
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -186,6 +186,83 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                     alternates=pair_alternates(base, order_path("fr"), order_path("en")),
                     description=f"Enter the property's address in France and the date of loss. Check the location "
                                 f"before paying {p}; the PDF is ready in about a minute.")
+
+    def check_view(request: Request, lang: str):
+        """La vérification gratuite: adresse + date → une réponse courte tirée de fr_wind.db, puis le relevé."""
+        t = tr(lang)
+        log_view(request, "check_view")
+        q = request.query_params
+        address = " ".join((q.get("address") or "").split())[:200]
+        date_ = q.get("date") or ""
+        kind = q.get("type") if q.get("type") in KINDS else ""
+        yesterday = date.today() - timedelta(days=1)
+        w = fr_check.words(lang)
+        f = lambda **k: check.form(fr_check.path(lang), w, fr_check.api(lang), kind=kind, variant="plain",  # noqa: E731
+                                   max_day=yesterday, min_day=MIN_DATE, **k)
+        title = t("Vérification gratuite d'une adresse — Weather Evidence", "Free check for an address in France — "
+                  "Weather Evidence")
+        alt = {"fr": fr_check.path("fr") + (f"?{request.url.query}" if request.url.query else ""),
+               "en": fr_check.path("en") + (f"?{request.url.query}" if request.url.query else "")}
+
+        def ask(error: str = "", reason: str = ""):
+            if reason:
+                store.log("check_error", request.state.vid, reason=reason, market="fr")
+            try:
+                d0 = date.fromisoformat(date_)
+            except ValueError:
+                d0 = None
+            body = check.ask_page(
+                t("Que s'est-il passé chez vous ce jour-là ?", "What happened at your address that day?"),
+                t(f"Entrez l'adresse et la date : on vous dit gratuitement ce que les stations Météo-France les plus "
+                  f"proches ont mesuré. Le relevé complet est à {prices[lang]}.",
+                  f"Enter the address and the date: we tell you for free what the nearest Météo-France stations "
+                  f"measured. The full report is {prices[lang]}."),
+                f(address=address, day=d0), error, t("Vérification gratuite", "Free check"))
+            return page(title, body, lang=lang, alt=alt)
+
+        if not address and not date_:
+            return ask()
+        try:
+            day = date.fromisoformat(date_)
+        except ValueError:
+            return ask(t("Indiquez la date du sinistre.", "Enter the date of the loss."), "bad_date")
+        if day > yesterday:
+            return ask(t("Choisissez une date passée : la vérification porte sur des journées terminées.",
+                         "Pick a past date: the check covers days that are over."), "future_date")
+        if day < MIN_DATE:
+            return ask(t(f"Les relevés couvrent les dates depuis {MIN_DATE.year}.",
+                         f"Reports cover dates from {MIN_DATE.year}."), "date_too_old")
+        try:
+            lat, lon = float(q.get("lat") or ""), float(q.get("lon") or "")
+        except ValueError:
+            lat = lon = None
+        label, dep = address, None
+        if lat is not None and lon is not None and geocode.in_metropole(lat, lon):
+            near = geocode.reverse(lat, lon)
+            dep = near.get("dep")
+        else:
+            hit = geocode.find(address)
+            if hit is None:
+                return ask(t("Adresse introuvable. Choisissez-la dans les suggestions, ou ajoutez le code postal et la "
+                             "ville.", "We couldn't find that address. Pick it from the suggestions, or add the "
+                             "postcode and town."), "address_not_found")
+            lat, lon, label, dep = hit["lat"], hit["lon"], hit["label"] or address, hit.get("dep")
+        r = fr_check.result(db, lat, lon, day, label, dep, kind, lang)
+        store.log("check", request.state.vid, market="fr", level=r.level)
+        oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
+              "type": kind or {"storm": "tempete", "wind": "tempete"}.get(r.level, "") or "", "from": "check"}
+        oq = {k: v for k, v in oq.items() if v}
+        body = check.result_page(label, r, fr_check.page(lang, prices[lang], day), f"{order_path(lang)}?{urlencode(oq)}",
+                                 f(address=label, day=day))
+        return page(title, body, lang=lang, alt=alt)
+
+    @app.get(fr_check.PATHS["fr"], response_class=HTMLResponse)
+    def fr_check_page(request: Request):
+        return check_view(request, "fr")
+
+    @app.get(fr_check.PATHS["en"], response_class=HTMLResponse)
+    def fr_check_page_en(request: Request):
+        return check_view(request, "en")
 
     @app.get(f"{PREFIX}/guides", response_class=HTMLResponse)
     def fr_guides(request: Request):

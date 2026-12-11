@@ -219,18 +219,9 @@ def narratives(reports: list[dict]) -> str:
 
 
 def cta(day: date | None = None, where: str = "") -> str:
-    if day:
-        head = "Was your property in this storm?"
-        text = (f"Get the records for one address on {long_date(day)}: wind measured at nearby stations, NWS warnings, "
-                f"storm reports, hail and lightning, each with its distance from the property. PDF, {PRICE}.")
-        href = f"/order?loss_date={day.isoformat()}"
-    else:
-        head = f"Check one address{' in ' + where if where else ''} on one date"
-        text = ("Wind measured at nearby stations, NWS warnings, storm reports, hail and lightning for one address and "
-                f"date of loss, each with its distance from the property. PDF, {PRICE}.")
-        href = "/order"
-    return (f'<aside class="cta-box"><div><b>{escape(head)}</b><span>{text}</span></div>'
-            f'<a class="btn btn-amber" href="{href}">Check an address</a></aside>')
+    """The free check, where the storm pages used to link to the order form."""
+    from . import check   # check imports site, which imports this module's neighbours
+    return check.us_box(PRICE, day, where)
 
 
 def major_tag(day: dict) -> str:
@@ -442,6 +433,7 @@ def day_strip(city: City, days: list[dict], selected: dict) -> str:
 
 def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], synced: str | None) -> str:
     """One storm day near the city, in full, as its own card. The page swaps this card when another day is picked."""
+    from . import check
     tz = ZoneInfo(city.tz)
     i = next(n for n, d in enumerate(days) if d is selected)
     d, latest = selected, days[0]
@@ -462,13 +454,11 @@ def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], 
     return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
 <header class="sr-ph"><p class="sr-pk">Storm near {escape(city.name)}</p>
 <h2 id="storm-title">{d["day"]:%A}, {long_date(d["day"])}</h2><div class="sr-pills">{pills}</div></header>
-{day_strip(city, days, d)}<div class="sr-pb">{figures}{status}
+{day_strip(city, days, d)}<div class="sr-pb">{figures}{status}{check.us_box(PRICE, d["day"], sticky=True)}
 {storm_map(d["reports"], tz, f"Map of the storm reports near {city.name} on {long_date(d['day'])}", city)}
 <h3 class="sr-pt">{plural(d["n"], "report")}</h3>{report_list(d["reports"], tz, city, top=6)}{also_hit(also)}
 {narratives(d["reports"]) if d["reviewed"] else ""}</div>
-<footer class="sr-pf"><div class="sr-porder"><b>Was your property in this storm?</b><span>Records for one address on
-{long_date(d["day"])}: station wind, NWS warnings, storm reports, hail and lightning. PDF, {PRICE}.</span></div>
-<a class="btn btn-amber" href="/order?loss_date={d["day"].isoformat()}">Check an address</a>{car_link(d)}
+<footer class="sr-pf">{car_link(d)}
 <nav class="sr-pager" aria-label="Other storms near {escape(city.name)}">{newer}{older}</nav></footer></article>"""
 
 

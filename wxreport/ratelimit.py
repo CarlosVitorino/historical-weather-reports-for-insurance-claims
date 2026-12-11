@@ -15,6 +15,9 @@ RULES = {
     "GET /api/geocode": (30, 600),
     "GET /api/reverse": (60, 600),
     "POST /order/": (20, 600),         # checkout clicks: each one creates a creem checkout session
+    "GET /check": (30, 600),           # the free check: a geocoder call and a local database read each
+    "GET /fr/verifier": (30, 600),
+    "GET /fr/en/check": (30, 600),
 }
 
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from . import BRAND
+from .check import us_box
 from .report import MIN_DATE
 from .storms import HISTORY_FROM
 
@@ -50,9 +51,7 @@ def _storms(text: str, kind: str = "") -> str:
 
 
 
-CTA = f"""<div class="cta-box"><div><b>Get these records for one address and date</b>
-<span>Stations, warnings, storm reports, Storm Events, radar hail and lightning in one PDF, each with its distance
-and direction from the property. {PRICE}.</span></div><a class="btn btn-amber" href="/order">Start a report</a></div>"""
+CTA = us_box(PRICE)
 
 
 METHODOLOGY = Page(
@@ -180,7 +179,7 @@ GUIDE_NOAA = Page(
     body=f"""
 <p class="lede">There are two ways. Get every record in one PDF, or find each one yourself across
 several NOAA and NWS sites, working out distances and time zones as you go.</p>
-<p><b>The fast way:</b> <a href="/order">enter your address and date</a> and get storm reports, NOAA Storm Events,
+<p><b>The fast way:</b> <a href="/check">enter your address and date</a> and get storm reports, NOAA Storm Events,
 station wind, warnings, radar hail and lightning in one PDF, each with its distance and direction from the property.
 {PRICE}, ready in about a minute.</p>
 <p><b>Prefer to do it yourself?</b> These records are public and free. Here is where to find each one.</p>
@@ -277,7 +276,7 @@ GUIDE_WIND = Page(
     body=f"""
 <p class="lede">No one measures the wind at every house. The closest you can get is the nearest weather station that
 recorded that day, plus any measured gusts reported nearby. We can find them for you, or you can do it by hand.</p>
-<p><b>The fast way:</b> <a href="/order">enter your address and date</a> and get the nearest stations with their distance
+<p><b>The fast way:</b> <a href="/check">enter your address and date</a> and get the nearest stations with their distance
 and direction, the wind charted through the day and the peak gust, plus warnings and storm reports nearby. {PRICE},
 ready in about a minute.</p>
 <p><b>Prefer to do it yourself?</b> Station records are public and free. Here is how to find and read them.</p>
@@ -428,7 +427,7 @@ GUIDE_INSURER = Page(
     body=f"""
 <p class="lede">When you file a weather claim, the adjuster checks your claimed date of loss against archived records.
 Here is what they look at, why dates get disputed, and how to make sure the records match what you say happened. You can also
-<a href="/order">pull those records for your address</a> before you file.</p>
+<a href="/check">check the records for your address</a> before you file.</p>
 
 <h2>1. What they check</h2>
 <p>The {SPC_REPORTS} list hail, wind and tornado reports for each day, with times and positions. The

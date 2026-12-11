@@ -9,6 +9,7 @@ from datetime import date
 
 from ..content import Page
 from . import MIN_DATE, PREFIX, THRESHOLDS_KMH
+from . import check as fr_check
 
 UPDATED = date(2026, 12, 9)
 T1, T2 = THRESHOLDS_KMH
@@ -25,6 +26,9 @@ MEDIATION = _a("https://www.mediation-assurance.org", "La Médiation de l'Assura
 
 
 def cta(price: str, kind: str = "") -> str:
+    """Wind and hail guides: the free check. Rain, frost and road guides: the order form (the check can't answer)."""
+    if kind in fr_check.CHECK_KINDS:
+        return fr_check.box("fr", price, kind=kind)
     href = f"{PREFIX}/commande" + (f"?type={kind}" if kind else "")
     return (f'<div class="cta-box"><div><b>Le temps qu\'il faisait à votre adresse, le jour du sinistre</b>'
             f'<span>Vent, pluie à l\'adresse heure par heure, orage et grêle observés, gel, neige, verglas, '

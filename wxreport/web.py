@@ -9,17 +9,18 @@ import re
 import secrets
 import shutil
 from collections import Counter
-from datetime import date, datetime, timezone
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import check, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -28,12 +29,12 @@ from .suggest import reverse, suggest
 from .report import MIN_DATE
 from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
-from .timewin import local_day
+from .timewin import local_day, timezone_for
 from .fr import is_fr, storms as fr_storms, web as fr_web, wind as fr_wind
 import os
 
 PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/", "/fr/commande/",
-                 "/fr/commandes/")   # never indexed
+                 "/fr/commandes/", "/check", "/fr/verifier", "/fr/en/check")   # never indexed
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VISITOR_COOKIE = "vid"
 NO_STATS_COOKIE = "nostats"   # set by the "Don't count this browser" switch in /admin
@@ -48,6 +49,13 @@ def inner_page(title: str, heading: str, body: str, refresh: int | None = None, 
                map_assets: bool = False) -> HTMLResponse:
     eb = f'<p class="eyebrow">{escape(eyebrow)}</p>' if eyebrow else ""
     return page(title, site.inner(f"{eb}<h1>{escape(heading)}</h1>{body}"), refresh, map_assets)
+
+
+def _day_or_none(s: str) -> date | None:
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        return None
 
 
 def _float(s: str | None) -> float | None:
@@ -141,6 +149,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                 detail[k] = request.query_params[k][:100]
         if request.url.path != "/":
             detail["path"] = request.url.path
+        if request.query_params.get("from") == "check":
+            detail["from"] = "check"   # the order page, opened from a free check result
         store.log(kind, request.state.vid, **detail)
 
     base = cfg.base_url
@@ -342,6 +352,63 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         @app.get(f"/{cfg.indexnow_key}.txt", response_class=PlainTextResponse)
         def indexnow_key():   # proves to IndexNow that the key belongs to this site
             return cfg.indexnow_key
+
+    @app.get(check.US_PATH, response_class=HTMLResponse)
+    def check_page(request: Request, address: str = "", date_: str = Query("", alias="date"), lat: str = "",
+                   lon: str = "", type: str = ""):
+        """The free check: address + date → a short answer from storms.db, then the report (prefilled)."""
+        log_view(request, "check_view")
+        kind = reporttypes.get(type).slug if type else ""
+        address = " ".join(address.split())[:200]
+        yesterday = date.today() - timedelta(days=1)
+        f = lambda **k: check.form(check.US_PATH, check.US_WORDS, "/api", kind=kind, variant="plain",  # noqa: E731
+                                   max_day=yesterday, **k)
+        title = f"Free storm check for an address — {site.BRAND}"
+
+        def ask(error: str = "", reason: str = ""):
+            if reason:
+                store.log("check_error", request.state.vid, reason=reason, market="us")
+            return page(title, check.ask_page(
+                "Was there a storm at your address?", "Enter the address and the date. We look up the hail, wind "
+                "and tornado reports near it that day, for free. The full report is " + site.PRICE + ".",
+                f(address=address, day=_day_or_none(date_)), error, "Free check"))
+
+        if not address and not date_:
+            return ask()
+        try:
+            day = date.fromisoformat(date_)
+        except ValueError:
+            return ask("Enter the date of loss.", "bad_date")
+        if day > yesterday:
+            return ask("Pick a date that is over: the check covers past days only.", "future_date")
+        try:
+            flat, flon = _float(lat), _float(lon)
+        except ValueError:
+            flat = flon = None
+        label = address
+        if flat is None or flon is None:
+            hit = find(address)
+            if hit is None:
+                results, _ = suggest(address)
+                exact = [r for r in results if r.get("exact")]
+                hit = exact[0] if exact else None
+            if hit is None:
+                return ask("We couldn't find that address. Pick it from the suggestions, or add the city, state "
+                           "and ZIP code.", "address_not_found")
+            flat, flon, label = hit["lat"], hit["lon"], hit.get("label") or address
+        try:
+            tz = timezone_for(flat, flon)
+        except ValueError:
+            return ask("That place isn't in the US. The check covers US addresses.", "outside_us")
+        r = check.us_result(storm_db, flat, flon, tz, day, label, kind)
+        store.log("check", request.state.vid, market="us", level=r.level)
+        q = {"address": label, "loss_date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
+             "from": "check"}
+        if kind:
+            q["type"] = kind
+        p = replace(check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · storm reports within "
+                    f"{check.US_RADIUS_MI} miles", buy_button=f"Get the full report · {site.PRICE}")
+        return page(title, check.result_page(label, r, p, "/order?" + urlencode(q), f(address=label, day=day)))
 
     @app.post("/order", response_class=HTMLResponse)
     def order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
