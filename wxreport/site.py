@@ -88,7 +88,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .ndrop summary::-webkit-details-marker{display:none}
 .ndrop summary:hover,.ndrop[open] summary{color:#fff}
 .ndrop[open] summary svg:last-child{transform:rotate(180deg)}
-.nregion summary{padding:6px 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px;font:500 .8rem/1 var(--mono);letter-spacing:.04em}
+.nregion summary{box-sizing:border-box;height:34px;padding:0 10px;border:1px solid rgba(195,207,220,.28);border-radius:8px;font:500 .8rem/1 var(--mono);letter-spacing:.04em}
 .nregion summary:hover,.nregion[open] summary{border-color:rgba(195,207,220,.6)}
 .nregion .ndrop-panel{left:auto;right:0;min-width:300px;padding:10px}
 .rg-h{margin:2px 8px 6px;font:500 .68rem/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
@@ -228,7 +228,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
   .top nav .mnav-panel a:hover{color:#fff}
   .top nav .mnav-panel a:last-child{border-bottom:0}
 }
-@media (max-width:420px){.top .btn{padding:8px 11px;font-size:.84rem}.top .nav-price{display:none}}
+@media (max-width:420px){.top .btn{padding:0 11px;font-size:.84rem}.top .nav-price{display:none}}
 .top nav>.btn{white-space:nowrap}
 @media (max-width:420px){.top .brand{font-size:.95rem}.top .wrap{padding:0 16px}}
 
@@ -240,7 +240,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .btn-amber{background:var(--amber);color:#1b1205}.btn-amber:hover{background:#f6b856}
 .btn-navy{background:var(--navy-800);color:#fff}.btn-navy:hover{background:var(--navy-700)}
 .btn-ghost{background:#fff;color:var(--navy-800);border:1px solid #c6d0db}.btn-ghost:hover{border-color:var(--navy-700)}
-.top .btn{padding:9px 14px;font-size:.9rem}
+.top .btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:8px;font-size:.88rem;line-height:1}   /* the height of the region menu */
 .btn-block{width:100%}
 .linkbtn{background:none;border:0;padding:0;font:500 .88rem var(--sans);color:var(--sky);cursor:pointer;
   display:inline-flex;align-items:center;gap:6px}
@@ -667,11 +667,10 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   .sr-intro .lede{font-size:1rem}
   .sr-wrap .sr-record{margin-top:18px;padding:10px 10px 10px}.sr-rk{margin:0 4px 8px}
   .sr-rk span{display:none}
-  .sr-wrap .sr-record .sr-tiles,.sr-wrap .sr-pb .sr-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .sr-wrap .sr-record .sr-tiles div,.sr-wrap .sr-pb .sr-tiles div{padding:9px 8px;border-bottom:0;border-right:1px solid var(--rule)}
-  .sr-wrap .sr-record .sr-tiles div:last-child,.sr-wrap .sr-pb .sr-tiles div:last-child{border-right:0}
-  .sr-wrap .sr-record .sr-tiles dt,.sr-wrap .sr-pb .sr-tiles dt{font-size:.54rem;letter-spacing:.02em;min-height:2.6em}
-  .sr-wrap .sr-record .sr-tiles dd b,.sr-wrap .sr-pb .sr-tiles dd b{font-size:1.02rem;white-space:nowrap}
+  .sr-wrap .sr-record .sr-tiles,.sr-wrap .sr-pb .sr-tiles{grid-template-columns:1fr 1fr}   /* 2 x 2: figures stay legible */
+  .sr-wrap .sr-record .sr-tiles div,.sr-wrap .sr-pb .sr-tiles div{padding:9px 12px}
+  .sr-wrap .sr-record .sr-tiles dt,.sr-wrap .sr-pb .sr-tiles dt{font-size:.6rem;letter-spacing:.04em}
+  .sr-wrap .sr-record .sr-tiles dd b,.sr-wrap .sr-pb .sr-tiles dd b{font-size:1.12rem;white-space:nowrap}
   .sr-wrap .sr-record .sr-tiles dd span,.sr-wrap .sr-pb .sr-tiles dd span{display:none}
   .sr-pb .sr-tiles{margin-bottom:12px}
   .sr-pt{margin:14px 0 8px}
@@ -772,7 +771,8 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   color:var(--body);font-size:.93rem;line-height:1.65}
 .sr-src{margin-top:32px}
 /* the free check (wxreport/check.py): the form, the box in pages, the result page */
-.qc{display:grid;grid-template-columns:minmax(0,1fr) minmax(168px,auto) auto;gap:8px;max-width:660px;padding:10px;
+.qcw{container-type:inline-size}
+.qc{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:660px;padding:10px;
   background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:var(--body)}
 .qc label{display:flex;flex-direction:column;gap:2px;margin:0;padding:9px 13px 7px;border:1px solid var(--rule);border-radius:10px;
   font:500 .64rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);cursor:text;min-width:0}
@@ -782,7 +782,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qc input:focus{box-shadow:none;outline:none}
 .qc input::placeholder{color:#9aa7b6}
 .qc .ac ul{left:-14px;right:-14px;text-transform:none;letter-spacing:0;font-family:var(--sans)}
-.qc .btn{margin:0;padding:0 22px;border-radius:10px;white-space:nowrap}
+.qc .btn{margin:0;padding:14px 22px;border-radius:10px;white-space:nowrap}
 .qc label.qc-date{position:relative}
 .qc-dtext{width:100%;padding-right:22px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231c3554' stroke-width='1.6' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E") right center/16px no-repeat!important;cursor:pointer}
 .qc-cal{position:absolute;z-index:1100;top:calc(100% + 6px);right:0;width:300px;padding:12px;background:#fff;border:1px solid var(--rule);
@@ -824,29 +824,42 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .cta .qcbox{max-width:760px;margin:0 auto}
 .cta-check .qc{margin:0 auto;text-align:left;max-width:760px}
 .hero-check{margin-top:clamp(20px,4vh,32px)}
-/* The hero form as one slim bar: the fields share the white bar, split by a rule, the button sits inside it. */
-@media (min-width:761px){
-  .qc-hero{grid-template-columns:minmax(0,1fr) 150px auto;gap:0;padding:5px;border-radius:14px;align-items:stretch}
-  .qc-hero label{border:0;border-radius:10px;padding:8px 14px 6px;gap:1px}
-  .qc-hero label+label{position:relative}
-  .qc-hero label+label::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--rule)}
-  .qc-hero label:focus-within{box-shadow:none;background:var(--navy-100)}
-  .qc-hero label:focus-within::before{opacity:0}
-  .qc-hero input{padding:0;font-size:.98rem}
-  .qc-hero .btn{margin-left:5px;padding:0 18px;border-radius:10px}
-  .qc-hero label.qc-date{padding-right:10px}
+/* Every check form (hero, page boxes, bottom of pages, result page) sizes itself to the room it has, not to the screen:
+   narrow, the fields stack; from 380 px the address and date share a row and the button takes the next; from 500 px
+   it is one slim bar, fields split by a rule, the button inside it. */
+/* Narrow, inside a coloured box: no white frame around the fields, which already have their own. */
+@container (max-width:379px){
+  .qc-box,.qc-plain{padding:0;background:none;border:0}
+  .qc-box label,.qc-plain label{background:#fff}
 }
-/* A narrow hero column (small laptops, the report-type pages): the fields keep one row, the button gets its own. */
-.hero-check{container-type:inline-size}
-@media (min-width:761px){@container (max-width:500px){
-  .qc-hero{grid-template-columns:minmax(0,1fr) 150px}
-  .qc-hero .btn{grid-column:1/-1;margin:5px 0 0;padding:12px}
-}}
+@container (min-width:380px){
+  .qc{grid-template-columns:minmax(0,1fr) 150px;gap:0;padding:5px;border-radius:14px;align-items:stretch}
+  .qc label{border:0;border-radius:10px;padding:8px 14px 6px;gap:1px}
+  .qc label+label{position:relative}
+  .qc label+label::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--rule)}
+  .qc label:focus-within{box-shadow:none;background:var(--navy-100)}
+  .qc label:focus-within::before{opacity:0}
+  .qc input{padding:0;font-size:.98rem}
+  .qc label.qc-date{padding-right:10px}
+  .qc .btn{grid-column:1/-1;margin:5px 0 0;padding:12px}
+}
+@container (min-width:500px){
+  .qc{grid-template-columns:minmax(0,1fr) 150px auto}
+  .qc .btn{grid-column:auto;margin:0 0 0 5px;padding:0 18px}
+}
 .qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
 .qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
 .qc-sticky[hidden]{display:none}
 @media (min-width:761px){.qc-sticky{display:none!important}}
+/* Phones: a row of cards scrolls sideways instead of stacking into a long page (the next card peeks in). */
+@media (max-width:700px){
+  .grid3,.rt-grid:not(.rt-compact),.cmp-cards,.rs-who,.rs-guides .glist{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
+    margin-left:-24px;margin-right:-24px;padding:4px 24px 14px;scroll-padding:0 24px;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch}
+  .grid3::-webkit-scrollbar,.rt-grid::-webkit-scrollbar,.cmp-cards::-webkit-scrollbar,.rs-who::-webkit-scrollbar,.rs-guides .glist::-webkit-scrollbar{display:none}
+  .grid3>*,.rt-grid:not(.rt-compact)>*,.cmp-cards>*,.rs-who>*,.rs-guides .glist>*{flex:0 0 84%;min-width:0;scroll-snap-align:start}
+}
 .vr-wrap{padding-bottom:56px}
 .vr-head{margin-top:26px}
 .vr-head h1{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.03em;margin:6px 0 4px}
@@ -899,9 +912,8 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .vr-again{margin:20px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule);border-radius:16px}
 .vr-again summary{cursor:pointer;color:var(--navy-700);font-weight:550}
 .vr-again[open] summary{margin-bottom:12px}
-.vr-again .qc{max-width:none;box-shadow:none;border:0;padding:0}
+.vr-again .qc{max-width:none;box-shadow:none}
 @media (max-width:760px){
-  .qc{grid-template-columns:1fr}.qc .btn{padding:15px}
   .vr-grid{grid-template-columns:minmax(0,1fr);gap:14px}
   .vr-card{display:contents}   /* phones: the figures, then the report box, then the blurred list */
   .vr-card .sr-tiles{order:0;border:1px solid var(--rule);border-radius:14px;background:#fff}

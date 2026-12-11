@@ -379,7 +379,7 @@ def box(lang: str, price: str, day: date | None = None, where: str = "", kind: s
     if day:
         d = f"{'1er' if day.day == 1 else day.day} {MOIS[day.month - 1]} {day.year}" if lang != "en" else \
             f"{day.day} {day:%B %Y}"
-        return check_box(t(f"Et chez vous, le {d} ?", f"And at your address, on {d}?"),
+        return check_box(t(f"Et chez vous, le {d}\u00a0?", f"And at your address, on {d}?"),
                          t(f"Entrez votre adresse : on vous dit gratuitement ce que les stations les plus proches ont "
                            f"mesuré ce jour-là. Le relevé complet est à {price}.",
                            f"Enter your address: we tell you for free what the nearest stations measured that day. "

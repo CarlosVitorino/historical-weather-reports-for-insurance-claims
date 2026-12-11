@@ -55,7 +55,7 @@ def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str 
     day_v = day.isoformat() if day else ""
     lim = (f' max="{max_day.isoformat()}"' if max_day else "") + (f' min="{min_day.isoformat()}"' if min_day else "")
     kind_f = f'<input type="hidden" name="type" value="{escape(kind, quote=True)}">' if kind else ""
-    out = (f'<form class="qc qc-{variant}" method="get" action="{action}" data-api="{api}" data-locale="{w.locale}" '
+    out = (f'<div class="qcw"><form class="qc qc-{variant}" method="get" action="{action}" data-api="{api}" data-locale="{w.locale}" '
            f'novalidate>'
            f'<label class="qc-addr">{escape(address_label or w.address)}<span class="ac">'
            f'<input name="address" autocomplete="off" required value="{escape(address, quote=True)}" '
@@ -63,7 +63,7 @@ def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str 
            f'aria-expanded="false"><ul class="qc-list" role="listbox" hidden></ul></span></label>'
            f'<label class="qc-date">{escape(w.date)}<input type="date" name="date" required value="{day_v}"{lim}></label>'
            f'<input type="hidden" name="lat"><input type="hidden" name="lon">{kind_f}'
-           f'<button class="btn btn-amber" type="submit">{escape(w.button)}</button></form>'
+           f'<button class="btn btn-amber" type="submit">{escape(w.button)}</button></form></div>'
            f'<script defer src="{asset("check.js")}"></script>')
     if variant == "hero":
         direct = (f'<a class="qc-direct" href="{order_href}">{escape(w.order_direct)}</a>' if order_href else "")
