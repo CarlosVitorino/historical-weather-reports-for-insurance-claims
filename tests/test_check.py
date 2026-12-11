@@ -7,7 +7,8 @@ import requests
 from fastapi.testclient import TestClient
 
 from test_storms import PLANO, make_client
-from wxreport import check, config, geo, web
+from wxreport import check, checkdata as checkdata_us, config, geo, web
+from wxreport.sources import ghcnh
 from wxreport.snapshot import SourceUnavailable
 from wxreport.fr import check as fr_check, checkdata, geocode, meteofrance as mf, wind
 
@@ -150,19 +151,81 @@ def test_fr_hooks(fr_client):
     assert 'action="/fr/en/check"' in fr_client.get("/fr/en").text
 
 
-def test_us_check(tmp_path, monkeypatch):
-    client = make_client(tmp_path)
+def us_sds(start: date, days: int = 3, gust_ms: float | None = 9.0, rain_mm: float = 0.0, temp: float = 10.0,
+           wx: dict | None = None) -> list:
+    """Fake GHCNh hours at two stations near Plano: routine METARs at :53 UTC from `start`, 00Z."""
+    out = []
+    for sid, icao, name, la, lo in (("USW00053914", "KADS", "DALLAS ADDISON AP", 32.968, -96.836),
+                                    ("USW00003970", "KTKI", "MCKINNEY MUNI AP", 33.177, -96.590)):
+        st = ghcnh.Station(sid, name, la, lo, 196.0, "TX", icao, geo.distance_mi(*PLANO, la, lo),
+                           geo.bearing_deg(*PLANO, la, lo))
+        obs = []
+        for i in range(24 * (days + 1)):
+            t = datetime.combine(start, datetime.min.time(), timezone.utc) + timedelta(hours=i, minutes=53)
+            tok = (wx or {}).get((icao, i), [])
+            vals = {"temperature": temp + (i % 24) / 3, "precipitation": rain_mm,
+                    "wind_gust": gust_ms if (gust_ms and icao == "KTKI" and i % 24 == 20) else None}
+            obs.append(ghcnh.Obs(t, "FM15", vals, {}, {}, [], tok, "METAR K 000000Z", None))
+        out.append(ghcnh.StationDay(st, obs, edge=obs))
+    return out
+
+
+def test_us_weather_any_day():
+    tz = "America/Chicago"
+    calm = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", today=date(2026, 12, 11),
+                           sds=us_sds(date(2026, 11, 30)))
+    assert calm.level == "calm" and calm.title == "Nothing remarkable near this address that day."
+    assert "That day near the address: 50 to 64 °F, no precipitation, strongest gust 20 mph." in calm.text
+    tiles = dict((k, (v, s)) for k, v, s in calm.tiles)
+    assert tiles["Temperatures"] == ("50 / 64 °F", "Dallas Addison Ap · 8.0 mi")
+    assert tiles["Strongest gust"] == ("20 mph", "Mckinney Muni Ap · 12.8 mi")
+    assert tiles["Storm reports"] == ("—", "not checked for this date")          # no storms.db: say so, not "none"
+    assert [v for _, v, _, _ in calm.days] == ["20 mph · 0 in"] * 3
+    assert calm.first_row[0] == "20 mph gust" and calm.more_rows == 1
+    wind = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), gust_ms=27))
+    assert wind.level == "storm" and "60 mph at Mckinney Muni Ap, 12.8 mi NE" in wind.text
+    rain = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), rain_mm=2.0))
+    assert rain.title == "Heavy rain fell near this address that day." and "1.89 in" in rain.text
+    ts = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x",
+                         sds=us_sds(date(2026, 11, 30), wx={("KADS", 24 + 20): ["+TSRA"]}))
+    assert ts.title.startswith("A thunderstorm") and dict((k, v) for k, v, _ in ts.tiles)["Observed"] == "Thunderstorm"
+    cold = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), temp=-6))
+    assert cold.title == "It froze near this address that day."
+    assert check.us_result(None, *PLANO, tz, date(2019, 5, 1), "x").title == "The free check starts in 2020."
+    assert "No weather station" in check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=[]).title
+
+
+@pytest.fixture
+def us_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(checkdata_us, "ready", lambda *a: True)
+    monkeypatch.setattr(checkdata_us, "stations", lambda lat, lon, tz, day: us_sds(day - timedelta(days=2), days=4))
+    return make_client(tmp_path)
+
+
+def test_us_check(us_client, monkeypatch):
+    client = us_client
     monkeypatch.setattr(web, "find", lambda q: pytest.fail("the point was given"))
     r = client.get("/check", params={"address": "1 Main St, Plano, TX", "date": "2026-10-21", "lat": PLANO[0],
                                      "lon": PLANO[1]})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
     assert "A severe storm was reported near this address that day." in r.text and "2.00 in" in r.text
-    assert "preliminary" in r.text
+    assert "preliminary" in r.text and "That day near the address:" in r.text
     assert 'href="/order?address=1+Main+St%2C+Plano%2C+TX&amp;loss_date=2026-10-21&amp;lat=33.070000' in r.text
     calm = client.get("/check", params={"address": "x", "date": "2025-01-05", "lat": PLANO[0], "lon": PLANO[1]})
-    assert "No hail, wind or tornado reports within 10 miles that day." in calm.text
+    assert "Nothing remarkable near this address that day." in calm.text
+    assert "No hail, wind or tornado reports within 10 miles." in calm.text
     old = client.get("/check", params={"address": "x", "date": "2018-01-05", "lat": PLANO[0], "lon": PLANO[1]})
-    assert "doesn&#x27;t cover this date" in old.text
+    assert "The free check starts in 2020." in old.text
+
+
+def test_us_check_loads_on_demand(us_client, monkeypatch):
+    monkeypatch.setattr(checkdata_us, "ready", lambda *a: False)
+    q = {"address": "x", "date": "2026-10-21", "lat": PLANO[0], "lon": PLANO[1]}
+    r = us_client.get("/check", params=q)
+    assert "data-load=" in r.text and "/check/result?" in r.text and "severe storm" not in r.text
+    part = us_client.get("/check/result", params=q)
+    assert "A severe storm was reported" in part.text and "<html" not in part.text
+    assert part.headers["x-robots-tag"] == "noindex, nofollow"
 
 
 def test_us_hooks(tmp_path):

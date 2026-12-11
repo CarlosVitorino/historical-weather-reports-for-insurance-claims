@@ -1,9 +1,11 @@
 """The free check: one address and one date in, a short answer out, and the paid report offered after it.
 
-The check reads only the local databases the storm pages already keep (storms.db in the US, fr_wind.db in France),
-so it costs no request to a weather source; only the address lookup goes out. It deliberately shows the headline
-(how strong, how far) and keeps for the report what makes it a document: times, every station or report with its
-distance and direction, station measurements, warnings, radar hail, lightning, rain and the PDF itself.
+The check reads the weather the nearest stations measured that day, on demand, from the same public files the report
+reads (NOAA GHCNh in the US: checkdata.py; Météo-France's hourly files in France: fr/checkdata.py), plus the storm
+reports the storm pages already keep (storms.db). The first check around a place and date downloads those files, so
+the page shows a progress state meanwhile. It deliberately shows the headline (how much, how strong, how far) and
+keeps for the report what makes it a document: times, every station or report with its distance and direction,
+the hour-by-hour log, warnings, radar hail, lightning and the PDF itself.
 
 This module holds the look shared by both markets (the form, the result page) and the US numbers.
 wxreport/fr/check.py holds the French numbers and words.
@@ -16,9 +18,12 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from .geo import bearing_deg, compass, distance_mi
+from .snapshot import SourceUnavailable
+from .timewin import local_day
 from .assets import asset
 
 US_PATH = "/check"
+US_PART_PATH = "/check/result"     # the answer alone, loaded into the page while it shows progress
 US_RADIUS_MI = 10          # storm reports this close to the address count
 US_HISTORY_FROM = date(2021, 1, 1)   # storms.HISTORY_FROM: the storm reports database starts here
 
@@ -220,79 +225,199 @@ def us_summary(reports: list[dict]) -> dict:
             "reviewed": bool(reports) and all(r["source"] == "ncei" for r in reports)}
 
 
-def _us_bit(s: dict) -> str:
-    """What one day looks like in a word, for the day-before / day-after links."""
+SEVERE_GUST_MPH = 58          # NWS severe thunderstorm wind
+WIND_MPH = 40
+HEAVY_PRECIP_IN = 1.5
+FREEZE_F = 32.0
+
+
+def _tokens(sd, *parts) -> bool:
+    return any(any(p in tok for p in parts) for o in sd.obs for tok in o.wx_raw)
+
+
+def us_weather(sds: list, d: date, tz: str) -> dict:
+    """One local day at the stations nearest the address (checkdata.stations): temperatures and precipitation at
+    the nearest station measuring them through the day, the strongest gust, and what the stations reported
+    (thunderstorm, hail, snow, freezing rain). Metric in, US units out."""
+    from . import checkdata, units
+    ld = local_day(d, tz)
+    out = {"tmin": None, "tmax": None, "t_st": None, "precip": None, "trace": False, "p_st": None, "gust": None,
+           "gust_st": None, "thunder": None, "hail": None, "snow": None, "ice": None, "stations": []}
+    for full in sds:                                  # nearest first
+        sd = checkdata.day_of(full, ld)
+        if not sd.obs:
+            continue
+        st = sd.station
+        out["stations"].append(st)
+        temps = [o for o in sd.obs if o.values.get("temperature") is not None]
+        if out["t_st"] is None and len({o.t.replace(minute=0) for o in temps}) >= 18:
+            vals = [o.values["temperature"] for o in temps]
+            out["tmin"], out["tmax"], out["t_st"] = units.f(min(vals)), units.f(max(vals)), st
+        p = sd.precipitation(ld)
+        if out["p_st"] is None and p and p[1] >= 20:
+            out["precip"], out["trace"], out["p_st"] = units.inch(p[0]), p[3], st
+        g = sd.peak_gust()
+        if g and (out["gust"] is None or units.mph(g[1]) > out["gust"]):
+            out["gust"], out["gust_st"] = units.mph(g[1]), st
+        for key, parts in (("thunder", ("TS",)), ("hail", ("GR",)), ("ice", ("FZRA", "FZDZ", "PL"))):
+            if out[key] is None and _tokens(sd, *parts):
+                out[key] = st
+        if out["snow"] is None and any("SN" in t and not t.startswith(("BL", "DR")) for o in sd.obs for t in o.wx_raw):
+            out["snow"] = st
+    return out
+
+
+def _st(st) -> str:
+    return st.name.title()
+
+
+def _mi(st) -> str:
+    return f"{st.distance_mi:.1f} mi {compass(st.bearing)}"
+
+
+def _inch(w: dict) -> str:
+    v = w["precip"]
+    if v < 0.005:
+        return "trace" if w["trace"] else "0 in"
+    return f"{v:.2f} in"
+
+
+def _us_bit(s: dict, w: dict | None) -> str:
+    """What one day looks like, for the day-before / day-after links."""
     if s["tornado"]:
         return "Tornado"
     if s["big_hail"] and s["big_hail"]["magnitude"]:
         return f'{s["big_hail"]["magnitude"]:.2f} in hail'
-    if s["big_wind"]:
-        return f'{s["big_wind"]["magnitude"]:.0f} mph'
-    if s["n"]:
-        return "Reports"
-    return "No reports"
+    bits = []
+    if w and w["gust"] is not None:
+        bits.append(f'{w["gust"]:.0f} mph')
+    elif s["big_wind"]:
+        bits.append(f'{s["big_wind"]["magnitude"]:.0f} mph')
+    if w and w["p_st"]:
+        bits.append(_inch(w))
+    return " · ".join(bits) or ("Reports" if s["n"] else "—")
 
 
 def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind: str = "",
-              today: date | None = None) -> Result:
-    from .storm_pages import hail_name   # storm_pages imports site, which is fine here but keeps start-up light
+              today: date | None = None, sds: list | None = None) -> Result:
+    """The answer for one address and day: the weather the nearest stations measured (GHCNh, read on demand when
+    sds is not given) and the storm reports near it (storms.db)."""
+    from . import checkdata
+    from .storm_pages import hail_name, what   # storm_pages imports site: keep start-up light
     today = today or date.today()
-    if day < US_HISTORY_FROM or db is None or not db.get_meta("synced"):
-        return Result("none", "The free check doesn't cover this date.",
-                      f"Our storm report database starts in {US_HISTORY_FROM.year}. The full report reads the NOAA "
-                      "and NWS records directly: it covers any date from 2000 to yesterday.")
-    reports = us_reports(db, lat, lon, tz, day - timedelta(days=1), min(day + timedelta(days=1), today))
-    by_day = {d: us_summary([r for r in reports if r["day"] == d]) for d in
-              (day - timedelta(days=1), day, day + timedelta(days=1)) if d <= today}
-    s = by_day[day]
-    days = [(f"{d:%a} {d:%b} {d.day}", _us_bit(x), check_href(US_PATH, address, d, lat, lon, kind), d == day)
-            for d, x in by_day.items()]
+    full = ("The full report reads the NOAA and NWS records directly: it covers any date from 2000 to yesterday.")
+    if day < checkdata.FREE_FROM:
+        return Result("none", f"The free check starts in {checkdata.FREE_FROM.year}.", full)
+    if sds is None:
+        try:
+            sds = checkdata.stations(lat, lon, tz, day)
+        except SourceUnavailable:
+            sds = None
+    have_reports = db is not None and day >= US_HISTORY_FROM and bool(db.get_meta("synced"))
+    span = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
+    reports = us_reports(db, lat, lon, tz, span[0], span[-1]) if have_reports else []
+    by_day = {d: (us_summary([r for r in reports if r["day"] == d]), us_weather(sds or [], d, tz)) for d in span}
+    s, w = by_day[day]
+    if not w["stations"] and not have_reports:
+        if sds is None:
+            return Result("none", "NOAA's station data isn't answering right now.",
+                          "Please try again in a few minutes. " + full)
+        return Result("none", f"No weather station within {checkdata.RADIUS_MI:.0f} miles reported that day.", full)
+    days = [(f"{d:%a} {d:%b} {d.day}", _us_bit(x, y), check_href(US_PATH, address, d, lat, lon, kind), d == day)
+            for d, (x, y) in by_day.items()]
     bh, bw = s["big_hail"], s["big_wind"]
+    gust, gst = w["gust"] or 0, w["gust_st"]
+    seen = [(n, w[k]) for n, k in (("Hail", "hail"), ("Thunderstorm", "thunder"), ("Freezing rain", "ice"),
+                                   ("Snow", "snow")) if w[k] is not None]
+    frost = w["tmin"] is not None and w["tmin"] < FREEZE_F
+    precip = w["precip"] or 0
+    # The fourth tile: storm reports first (what adjusters ask about), else what the stations saw.
+    if s["n"]:
+        top_r = (min(s["tornado"], key=lambda r: r["mi"]) if s["tornado"] else bh if bh and bh["magnitude"] else
+                 bw or bh or min(s["damage"], key=lambda r: r["mi"]))
+        rep_tile = ("Storm reports", what(top_r) if s["n"] == 1 else f'{s["n"]} reports',
+                    f'nearest {top_r["mi"]:.1f} mi {compass(top_r["bearing"])}' if s["n"] > 1 else
+                    f'{top_r["mi"]:.1f} mi {compass(top_r["bearing"])}')
+    elif seen:
+        rep_tile = ("Observed", seen[0][0], f"at {_st(seen[0][1])}, {seen[0][1].distance_mi:.1f} mi")
+    else:
+        rep_tile = ("Storm reports", "None" if have_reports else "—",
+                    f"within {US_RADIUS_MI} mi" if have_reports else "not checked for this date")
     tiles = [
-        ("Largest hail", f'{bh["magnitude"]:.2f} in' if bh and bh["magnitude"] else ("Reported" if bh else "—"),
-         f'{bh["mi"]:.1f} mi {compass(bh["bearing"])}' if bh else "none reported"),
-        ("Strongest wind", f'{bw["magnitude"]:.0f} mph' if bw else ("Damage" if s["damage"] else "—"),
-         f'{bw["mi"]:.1f} mi {compass(bw["bearing"])}' if bw else
-         (f'{len(s["damage"])} damage report{"s" if len(s["damage"]) > 1 else ""}' if s["damage"] else "none reported")),
-        ("Tornadoes", str(len(s["tornado"])), "reported" if s["tornado"] else "none reported"),
-        ("Storm reports", str(s["n"]), f"within {US_RADIUS_MI} mi")]
-    if s["tornado"] or (bh and (bh["magnitude"] or 0) >= 1.0) or (bw and bw["magnitude"] >= 58):
-        level = "storm"
-        bits = []
+        ("Temperatures", f'{w["tmin"]:.0f} / {w["tmax"]:.0f} °F' if w["t_st"] else "—",
+         f'{_st(w["t_st"])} · {w["t_st"].distance_mi:.1f} mi' if w["t_st"] else "no reading"),
+        ("Precipitation", _inch(w) if w["p_st"] else "—",
+         f'{_st(w["p_st"])} · {w["p_st"].distance_mi:.1f} mi' if w["p_st"] else "no reading"),
+        ("Strongest gust", f"{gust:.0f} mph" if gst else "—",
+         f"{_st(gst)} · {gst.distance_mi:.1f} mi" if gst else "no gust reported"),
+        rep_tile]
+    bits = []
+    if w["t_st"]:
+        bits.append(f'{w["tmin"]:.0f} to {w["tmax"]:.0f} °F')
+    if w["p_st"]:
+        bits.append(f"{_inch(w)} of precipitation" if _inch(w) != "0 in" else "no precipitation")
+    if gst:
+        bits.append(f"strongest gust {gust:.0f} mph")
+    day_line = ("That day near the address: " + ", ".join(bits) + ".") if bits else ""
+    prelim = (" These are preliminary reports; the reviewed NOAA record follows a few months later."
+              if s["n"] and not s["reviewed"] else "")
+    severe_report = s["tornado"] or (bh and (bh["magnitude"] or 0) >= 1.0) or (bw and bw["magnitude"] >= 58)
+    if severe_report:
+        level, title = "storm", "A severe storm was reported near this address that day."
+        rb = []
         if bh and bh["magnitude"]:
             n = hail_name(bh["magnitude"])
-            bits.append(f'hail up to {bh["magnitude"]:.2f} in{" (" + n + ")" if n else ""} '
-                        f'{bh["mi"]:.1f} mi from the address')
+            rb.append(f'hail up to {bh["magnitude"]:.2f} in{" (" + n + ")" if n else ""} '
+                      f'{bh["mi"]:.1f} mi from the address')
         if bw:
-            bits.append(f'a {bw["magnitude"]:.0f} mph gust {bw["mi"]:.1f} mi away')
+            rb.append(f'a {bw["magnitude"]:.0f} mph gust {bw["mi"]:.1f} mi away')
         if s["tornado"]:
-            bits.append(f'{len(s["tornado"])} tornado report{"s" if len(s["tornado"]) > 1 else ""}')
-        title = "A severe storm was reported near this address that day."
-        text = (f"Storm reports within {US_RADIUS_MI} miles include " + _and(bits) + "." +
-                (" These are preliminary reports; the reviewed NOAA record follows a few months later."
-                 if not s["reviewed"] else ""))
+            rb.append(f'{len(s["tornado"])} tornado report{"s" if len(s["tornado"]) > 1 else ""}')
+        lead = f"Storm reports within {US_RADIUS_MI} miles include " + _and(rb) + "." + prelim
+    elif gust >= SEVERE_GUST_MPH or w["hail"]:
+        level = "storm"
+        if gust >= SEVERE_GUST_MPH:
+            title = "A damaging wind gust was measured near this address that day."
+            lead = (f"{gust:.0f} mph at {_st(gst)}, {_mi(gst)} of the address. The National Weather Service "
+                    f"counts {SEVERE_GUST_MPH} mph as severe.")
+        else:
+            title = "Hail was reported at a station near this address that day."
+            lead = f"At {_st(w['hail'])}, {_mi(w['hail'])} of the address."
     elif s["n"]:
+        level, title = "wind", "Storm reports near this address that day."
+        lead = (f"{s['n']} report{'s' if s['n'] > 1 else ''} within {US_RADIUS_MI} miles, below the severe "
+                f"thresholds (1 in hail, 58 mph wind).{prelim}")
+    elif gust >= WIND_MPH:
+        level, title = "wind", "Strong wind was measured near this address that day."
+        lead = f"Up to {gust:.0f} mph at {_st(gst)}, {_mi(gst)} of the address."
+    elif precip >= HEAVY_PRECIP_IN:
+        level, title = "wind", "Heavy rain fell near this address that day."
+        lead = f"{_inch(w)} at {_st(w['p_st'])}. The full report adds the hour-by-hour amounts."
+    elif w["thunder"]:
+        level, title = "wind", "A thunderstorm was reported near this address that day."
+        lead = f"At {_st(w['thunder'])}, {_mi(w['thunder'])} of the address."
+    elif w["ice"] or w["snow"] or frost:
         level = "wind"
-        title = "Storm reports near this address that day."
-        text = (f"{s['n']} report{'s' if s['n'] > 1 else ''} within {US_RADIUS_MI} miles, below the severe "
-                f"thresholds (1 in hail, 58 mph wind). The full report adds what stations measured.")
+        title = ("Freezing rain fell near this address that day." if w["ice"] else
+                 "Snow fell near this address that day." if w["snow"] else
+                 "It froze near this address that day.")
+        lead = "The full report gives the temperature and precipitation hour by hour."
     else:
-        level = "calm"
-        title = f"No hail, wind or tornado reports within {US_RADIUS_MI} miles that day."
-        text = ("Storm reports depend on someone seeing and reporting the storm. The full report also checks the "
-                "wind measured at the nearest stations, NWS warnings, radar hail signatures and lightning.")
+        level, title = "calm", "Nothing remarkable near this address that day."
+        lead = ("" if not have_reports else f"No hail, wind or tornado reports within {US_RADIUS_MI} miles.")
+    text = " ".join(x for x in (lead, day_line) if x)
     first = None
-    if s["tornado"]:
-        top = min(s["tornado"], key=lambda r: r["mi"])
-    elif bh and (bh["magnitude"] or 0) >= 1.0:
-        top = bh
-    else:
-        top = bw or bh or (min(s["damage"], key=lambda r: r["mi"]) if s["damage"] else None)
-    if top:
-        from .storm_pages import what
+    if s["n"]:
+        top = (min(s["tornado"], key=lambda r: r["mi"]) if s["tornado"] else
+               bh if bh and (bh["magnitude"] or 0) >= 1.0 else
+               bw or bh or (min(s["damage"], key=lambda r: r["mi"]) if s["damage"] else None))
         first = (what(top), f'{top["mi"]:.1f} mi {compass(top["bearing"])} of the address',
                  "Preliminary NWS report" if top["source"] != "ncei" else "NOAA Storm Events")
-    return Result(level, title, text, tiles, days, first, max(s["n"] - 1, 0) if first else 0)
+    elif gst:
+        first = (f"{gust:.0f} mph gust", f"{_st(gst)} · {_mi(gst)} of the address",
+                 f"Station {gst.icao or gst.id}")
+    more = (s["n"] + len(w["stations"]) - 1) if first else 0
+    return Result(level, title, text, tiles, days, first, more)
 
 
 def _and(xs: list[str]) -> str:
@@ -300,8 +425,8 @@ def _and(xs: list[str]) -> str:
 
 
 US_PAGE = Page(
-    eyebrow="Free check", scope="", list_title="Every report, in the full report",
-    list_sub="Time of each report, its distance and direction from the address, who reported it.",
+    eyebrow="Free check", scope="", list_title="Station by station and report by report, in the full report",
+    list_sub="Time of each gust and storm report, its distance and direction from the address.",
     buy_kicker="Full report · PDF", buy_title="The document for your claim",
     buy_points=["Wind measured at the nearest named stations, hour by hour",
                 "Every storm report with time, distance and direction",
@@ -323,9 +448,9 @@ def us_box(price: str, day: date | None = None, where: str = "", kind: str = "",
              address_label="Your address" if day else "", address_ph="Your address")
     if day:
         return box("Was your property in this storm?",
-                   f"Enter your address: we check the storm reports near it on {day:%B} {day.day}, {day.year}, for free. The full "
-                   f"report is {price}.", f, f"Your address on {day:%b} {day.day}?" if sticky else "", "Check for free")
+                   f"Enter your address: we check the wind measured near it on {day:%B} {day.day}, {day.year}, and the "
+                   f"storm reports, for free. The full report is {price}.", f, f"Your address on {day:%b} {day.day}?" if sticky else "", "Check for free")
     return box(f"Check one address{' in ' + where if where else ''} on one date",
-               f"Free: the hail, wind and tornado reports near it that day. The full report, with measured wind, "
-               f"warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky
+               f"Free: the temperatures, rain and wind the nearest stations measured that day, and the storm "
+               f"reports near it. The full report, hour by hour with warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky
                else "", "Check for free")
