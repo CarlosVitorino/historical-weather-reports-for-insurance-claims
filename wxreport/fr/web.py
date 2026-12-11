@@ -18,7 +18,8 @@ from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
 from . import (EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
                price_label, price_text, releves, storm_pages, storms, tr, wind)
-from . import check as fr_check, site as fr_site
+from . import check as fr_check, checkdata, site as fr_site
+from .departements import DEPARTEMENTS
 from ..timewin import local_day
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -187,10 +188,11 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                     description=f"Enter the property's address in France and the date of loss. Check the location "
                                 f"before paying {p}; the PDF is ready in about a minute.")
 
-    def check_view(request: Request, lang: str):
+    def check_view(request: Request, lang: str, partial: bool = False):
         """La vérification gratuite: adresse + date → une réponse courte tirée de fr_wind.db, puis le relevé."""
         t = tr(lang)
-        log_view(request, "check_view")
+        if not partial:
+            log_view(request, "check_view")
         q = request.query_params
         address = " ".join((q.get("address") or "").split())[:200]
         date_ = q.get("date") or ""
@@ -236,10 +238,10 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
             lat, lon = float(q.get("lat") or ""), float(q.get("lon") or "")
         except ValueError:
             lat = lon = None
-        label, dep = address, None
+        label, dep = address, (q.get("dep") if q.get("dep") in DEPARTEMENTS else None)
         if lat is not None and lon is not None and geocode.in_metropole(lat, lon):
-            near = geocode.reverse(lat, lon)
-            dep = near.get("dep")
+            if dep is None:
+                dep = geocode.reverse(lat, lon).get("dep")
         else:
             hit = geocode.find(address)
             if hit is None:
@@ -247,13 +249,34 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                              "ville.", "We couldn't find that address. Pick it from the suggestions, or add the "
                              "postcode and town."), "address_not_found")
             lat, lon, label, dep = hit["lat"], hit["lon"], hit["label"] or address, hit.get("dep")
-        r = fr_check.result(db, lat, lon, day, label, dep, kind, lang)
-        store.log("check", request.state.vid, market="fr", level=r.level)
-        oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
-              "type": kind or {"storm": "tempete", "wind": "tempete"}.get(r.level, "") or "", "from": "check"}
-        oq = {k: v for k, v in oq.items() if v}
-        body = check.result_page(label, r, fr_check.page(lang, prices[lang], day), f"{order_path(lang)}?{urlencode(oq)}",
-                                 f(address=label, day=day))
+        P = fr_check.page(lang, prices[lang], day)
+
+        def answer(address_or_none):
+            r = fr_check.result(db, lat, lon, day, label, dep, kind, lang)
+            store.log("check", request.state.vid, market="fr", level=r.level)
+            oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
+                  "type": kind or r.kind, "from": "check"}
+            oq = {k: v for k, v in oq.items() if v}
+            return check.result_page(address_or_none, r, P, f"{order_path(lang)}?{urlencode(oq)}",
+                                     f(address=label, day=day))
+
+        if partial:      # the answer alone, loaded into the page by static/check.js
+            return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
+        if day < checkdata.FREE_FROM or checkdata.ready(lat, lon, dep, day):
+            return page(title, answer(label), lang=lang, alt=alt)
+        pq = {"address": label, "date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "dep": dep or "",
+              "type": kind}
+        part = fr_check.part_path(lang) + "?" + urlencode({k: v for k, v in pq.items() if v})
+        body = check.loading_page(label, P, part, t("Lecture des mesures Météo-France…", "Reading Météo-France's "
+                                                    "measurements…"),
+                                  [t("Recherche des stations autour de votre adresse", "Finding the stations around "
+                                     "your address"),
+                                   t("Téléchargement des mesures horaires de Météo-France", "Downloading Météo-France's "
+                                     "hourly measurements"),
+                                   t("Lecture de la veille, du jour et du lendemain", "Reading the day before, the day "
+                                     "and the day after")],
+                                  t("La lecture des mesures a échoué. Réessayez dans quelques minutes.",
+                                    "Reading the measurements failed. Please try again in a few minutes."))
         return page(title, body, lang=lang, alt=alt)
 
     @app.get(fr_check.PATHS["fr"], response_class=HTMLResponse)
@@ -263,6 +286,14 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     @app.get(fr_check.PATHS["en"], response_class=HTMLResponse)
     def fr_check_page_en(request: Request):
         return check_view(request, "en")
+
+    @app.get(fr_check.part_path("fr"), response_class=HTMLResponse)
+    def fr_check_part(request: Request):
+        return check_view(request, "fr", partial=True)
+
+    @app.get(fr_check.part_path("en"), response_class=HTMLResponse)
+    def fr_check_part_en(request: Request):
+        return check_view(request, "en", partial=True)
 
     @app.get(f"{PREFIX}/guides", response_class=HTMLResponse)
     def fr_guides(request: Request):

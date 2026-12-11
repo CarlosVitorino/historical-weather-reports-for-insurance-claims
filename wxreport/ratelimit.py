@@ -18,6 +18,8 @@ RULES = {
     "GET /check": (30, 600),           # the free check: a geocoder call and a local database read each
     "GET /fr/verifier": (30, 600),
     "GET /fr/en/check": (30, 600),
+    "GET /fr/verifier/resultat": (30, 600),   # reads Météo-France files (cached) for the answer
+    "GET /fr/en/check/result": (30, 600),
 }
 
 
