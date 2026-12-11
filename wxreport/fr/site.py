@@ -260,14 +260,14 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">{t("Relevé météo · toute adresse en France", "Weather report · any address in France")}</p>
 <h1>{t("Quel temps faisait-il chez vous le jour du sinistre ?", "What was the weather at your home on the day of the loss?")}</h1>
-<p class="lede">{t("Vérifiez gratuitement ce que Météo-France a mesuré près de votre adresse ce jour-là : rafales, "
-                   "orage, grêle, vigilance. Si c'est utile pour votre dossier, le relevé PDF complet (station, "
+<p class="lede">{t("Vérifiez gratuitement ce que Météo-France a mesuré près de votre adresse ce jour-là : "
+                   "températures, pluie, rafales, orage, grêle. Si c'est utile pour votre dossier, le relevé PDF complet (station, "
                    "distance, heure de la rafale, pluie à l'adresse, gel, neige) est à " + price + ".",
-                   "Check for free what Météo-France measured near your address that day: gusts, thunderstorms, hail, "
-                   "warnings. If it helps your claim, the full PDF report (station, distance, time of the gust, rain "
+                   "Check for free what Météo-France measured near your address that day: temperatures, rain, gusts, "
+                   "thunderstorms, hail. If it helps your claim, the full PDF report (station, distance, time of the gust, rain "
                    "at the address, frost, snow) is " + price + ", in French, the language of your claim.")}</p>
 <div class="hero-check">{fr_check.hero(lang, sample_href=sample_href, order_href=order)}</div>
-<ul class="assure"><li>{t("France métropolitaine et Corse", "Mainland France and Corsica")}</li><li>{t("Résultat en quelques secondes", "Answer in seconds")}</li><li>{t(f"Relevé PDF dès {MIN_DATE.year}", f"PDF report for any date since {MIN_DATE.year}")}</li></ul></div>
+<ul class="assure"><li>{t("France métropolitaine et Corse", "Mainland France and Corsica")}</li><li>{t("Résultat en secondes", "Answer in seconds")}</li><li>{t(f"Relevé PDF dès {MIN_DATE.year}", f"Reports from {MIN_DATE.year}")}</li></ul></div>
 {card}</div>
 <div class="hero-strip"><div class="wrap"><span>{t("Construit à partir des données publiques de", "Built from public data by")}</span><b>Météo-France</b>
 <b>Base Adresse Nationale</b><b>Géorisques</b></div></div></section>"""

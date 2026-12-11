@@ -772,7 +772,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   color:var(--body);font-size:.93rem;line-height:1.65}
 .sr-src{margin-top:32px}
 /* the free check (wxreport/check.py): the form, the box in pages, the result page */
-.qc{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.95fr) auto;gap:8px;max-width:660px;padding:10px;
+.qc{display:grid;grid-template-columns:minmax(0,1fr) minmax(168px,auto) auto;gap:8px;max-width:660px;padding:10px;
   background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:var(--body)}
 .qc label{display:flex;flex-direction:column;gap:2px;margin:0;padding:9px 13px 7px;border:1px solid var(--rule);border-radius:10px;
   font:500 .64rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);cursor:text;min-width:0}
@@ -795,6 +795,17 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .cta .qcbox{max-width:760px;margin:0 auto}
 .cta-check .qc{margin:0 auto;text-align:left}
 .hero-check{margin-top:clamp(20px,4vh,32px)}
+/* The hero form as one slim bar: the fields share the white bar, split by a rule, the button sits inside it. */
+@media (min-width:761px){
+  .qc-hero{grid-template-columns:minmax(0,1fr) 172px auto;gap:0;padding:5px;border-radius:14px;align-items:stretch}
+  .qc-hero label{border:0;border-radius:10px;padding:8px 14px 6px;gap:1px}
+  .qc-hero label+label{position:relative}
+  .qc-hero label+label::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--rule)}
+  .qc-hero label:focus-within{box-shadow:none;background:var(--navy-100)}
+  .qc-hero label:focus-within::before{opacity:0}
+  .qc-hero input{padding:0;font-size:.98rem}
+  .qc-hero .btn{margin-left:5px;padding:0 20px;border-radius:10px}
+}
 .qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
 .qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
@@ -1090,8 +1101,8 @@ def landing() -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">Weather reports · any US address</p>
 <h1>What the weather did at the loss site.</h1>
-<p class="lede">Check for free whether hail, damaging wind or a tornado was reported near your address on the date of
-loss. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
+<p class="lede">Check for free what the nearest weather stations measured on the date of loss, and whether hail,
+damaging wind or a tornado was reported near your address. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
 <div class="hero-check">{check.us_hero()}</div>
 <ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">
