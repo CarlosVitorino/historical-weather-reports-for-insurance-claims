@@ -130,16 +130,18 @@ def result_page(address: str, r: Result, p: Page, order_href: str, again_form: s
               f'<ul class="sr-list">{rows}</ul>{"<div class=vr-fade></div>" if r.more_rows else ""}</div>'
               if rows else "")
     points = "".join(f"<li>{escape(x)}</li>" for x in p.buy_points)
-    buy = (f'<aside class="vr-buy{" vr-buy-soft" if r.level in ("calm", "none") else ""}"><p class="k">'
-           f'{escape(p.buy_kicker)}</p><h2>{escape(p.buy_title)}</h2><ul>{points}</ul>'
-           f'<a class="btn btn-amber" href="{escape(order_href, quote=True)}" data-check-order data-level="{r.level}">{escape(p.buy_button)}</a>'
-           f'<p class="fine">{escape(p.buy_fine)} <a href="{p.sample_href}">{escape(p.sample)}</a></p></aside>')
     card = f'<div class="vr-card">{tiles}{locked}</div>' if (tiles or locked) else ""
+    cls = "vr-buy" + (" vr-buy-soft" if r.level == "calm" else "") + ("" if card else " vr-buy-wide")
+    buy = (f'<aside class="{cls}"><div class="vr-bt"><p class="k">{escape(p.buy_kicker)}</p><h2>{escape(p.buy_title)}'
+           f'</h2><ul>{points}</ul></div><div class="vr-ba"><a class="btn btn-amber" href="{escape(order_href, quote=True)}" '
+           f'data-check-order data-level="{r.level}">{escape(p.buy_button)}</a>'
+           f'<p class="fine">{escape(p.buy_fine)} <a href="{p.sample_href}">{escape(p.sample)}</a></p></div></aside>')
+    grid = f'<div class="vr-grid">{card}{buy}</div>' if card else buy
     return f"""<div class="sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(p.eyebrow)}</p>
 <h1>{escape(address)}</h1><p>{escape(p.scope)}</p></header>
 <div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(r.text)}</span></div></div>
-{days}<div class="vr-grid">{card}{buy}</div>
-<details class="vr-again"><summary>{escape(p.again)}</summary>{again_form}</details></div>"""
+{days}{grid}
+<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details></div>"""
 
 
 def ask_page(heading: str, lede: str, form_html: str, error: str = "", eyebrow: str = "") -> str:
@@ -216,8 +218,8 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     today = today or date.today()
     if day < US_HISTORY_FROM or db is None or not db.get_meta("synced"):
         return Result("none", "The free check doesn't cover this date.",
-                      f"Our storm report database starts in {US_HISTORY_FROM.year}. The full report covers any date "
-                      "from 2000 on, from the original NOAA and NWS records.")
+                      f"Our storm report database starts in {US_HISTORY_FROM.year}. The full report reads the NOAA "
+                      "and NWS records directly: it covers any date from 2000 to yesterday.")
     reports = us_reports(db, lat, lon, tz, day - timedelta(days=1), min(day + timedelta(days=1), today))
     by_day = {d: us_summary([r for r in reports if r["day"] == d]) for d in
               (day - timedelta(days=1), day, day + timedelta(days=1)) if d <= today}
