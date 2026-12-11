@@ -85,18 +85,9 @@ def order_href(day: date, kind: str = "tempete") -> str:
 
 
 def cta(price: str, day: date | None = None, where: str = "") -> str:
-    if day:
-        head = "Votre logement était-il dans cette tempête ?"
-        text = (f"Les mesures pour une adresse le {day_fr(day)} : rafales aux stations proches, pluie à l'adresse, "
-                f"orage et grêle observés, vigilances, avec distance et direction. PDF, {price}.")
-        href = order_href(day)
-    else:
-        head = f"Vérifier une adresse{' à ' + where if where else ''} à une date"
-        text = ("Rafales aux stations proches, pluie à l'adresse, orage et grêle observés et vigilances Météo-France "
-                f"pour une adresse et une date de sinistre, avec distance et direction. PDF, {price}.")
-        href = f"{PREFIX}/commande"
-    return (f'<aside class="cta-box"><div><b>{escape(head)}</b><span>{escape(text)}</span></div>'
-            f'<a class="btn btn-amber" href="{href}">Obtenir mon relevé</a></aside>')
+    """The free check (fr/check.py), where the storm pages used to link to the order form."""
+    from . import check as fr_check   # check imports storms, which this module's callers load first
+    return fr_check.box("fr", price, day, where)
 
 
 def claim_guides() -> str:
@@ -335,6 +326,7 @@ def _vig_tile(d: dict) -> tuple[str, str, str]:
 
 
 def storm_panel(town: Commune, days: list[dict], selected: dict, national: set[str], price: str) -> str:
+    from . import check as fr_check
     i = next(n for n, d in enumerate(days) if d is selected)
     d, latest = selected, days[0]
     href = lambda x: day_href(town, x["day"], latest["day"])  # noqa: E731
@@ -359,15 +351,11 @@ def storm_panel(town: Commune, days: list[dict], selected: dict, national: set[s
     return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
 <header class="sr-ph"><p class="sr-pk">Tempête près de {escape(town.name)}</p>
 <h2 id="storm-title">{long(d["day"]).capitalize()}</h2><div class="sr-pills">{pills}</div></header>
-{day_strip(town, days, d)}<div class="sr-pb">{figures}
+{day_strip(town, days, d)}<div class="sr-pb">{figures}{fr_check.box("fr", price, d["day"], kind=kind, sticky=True)}
 {storm_map(d["stations"], f"Carte des stations Météo-France près de {town.name} le {day_fr(d['day'])}", town)}
 <h3 class="sr-pt">{plural(len(d["stations"]), "station")} à moins de {town.radius_km:.0f} km</h3>
 {station_list(d["stations"], town, d["day"])}{france}</div>
-<footer class="sr-pf"><div class="sr-porder"><b>Votre logement était-il dans cette tempête ?</b><span>Les mesures pour
-une adresse le {day_fr(d["day"])} : rafales aux stations proches, pluie à l'adresse, orage et grêle observés,
-vigilances. PDF, {price}.</span></div>
-<a class="btn btn-amber" href="{order_href(d["day"], kind)}">Obtenir mon relevé</a>
-<nav class="sr-pager" aria-label="Autres tempêtes près de {escape(town.name)}">{newer}{older}</nav></footer></article>"""
+<footer class="sr-pf"><nav class="sr-pager" aria-label="Autres tempêtes près de {escape(town.name)}">{newer}{older}</nav></footer></article>"""
 
 
 def storm_days_list(town: Commune, days: list[dict], selected: dict) -> str:
