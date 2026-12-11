@@ -807,6 +807,12 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   .qc-hero .btn{margin-left:5px;padding:0 18px;border-radius:10px}
   .qc-hero label.qc-date{padding-right:10px}
 }
+/* A narrow hero column (small laptops, the report-type pages): the fields keep one row, the button gets its own. */
+.hero-check{container-type:inline-size}
+@media (min-width:761px){@container (max-width:500px){
+  .qc-hero{grid-template-columns:minmax(0,1fr) 150px}
+  .qc-hero .btn{grid-column:1/-1;margin:5px 0 0;padding:12px}
+}}
 .qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
 .qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
