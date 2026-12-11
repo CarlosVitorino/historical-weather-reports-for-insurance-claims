@@ -30,7 +30,7 @@ it, change it, and press **Save** inside that row.
 |---|---|---|
 | Account Status | Reload the page after reactivating; it should no longer say "Cancelled" | — |
 | Time zone | **Leave it.** It can't be changed. WET is one hour behind Paris | It only shifts when the daily budget "day" starts. We use no ad schedule |
-| Auto-tagging | Open it, **untick** "Tag the URL that people click…", Save | We use our own UTM tags. The site drops `gclid` anyway |
+| Auto-tagging | Open it, **tick** "Tag the URL that people click…", Save | Adds `gclid` to each ad click. The server keeps it for the Purchase import (step 2b); UTM tags still work alongside |
 | Tracking | Open it, paste the suffix below into **Final URL suffix**, leave "Tracking template" empty, Save | Every ad click then arrives tagged with campaign, ad group and keyword |
 | Negative keywords | Open it, paste the list from step 3, Save | Account-level negatives apply to both campaigns at once |
 | Auto-apply | Already **Turned off**. Leave it | Stops Google adding broad keywords or raising budgets by itself |
@@ -62,6 +62,32 @@ but the page gives the exact amount, deadline and progress.
   sale still applies. Reaching 400 € only makes sense if sales have started by about week 4. Then the credit
   effectively pays for the next 400 € of clicks.
 - Note the deadline. Re-check this decision at week 4.
+
+## 2b. The Purchase conversion (imported, no Google tag)
+
+Paid orders reach Google Ads as **offline click conversions**: the server keeps the ad's `gclid`, the buyer ticks an
+optional box before paying, and the script `deploy/google-ads/purchase-conversions.js` uploads those sales every hour.
+How it works: `wxreport/adclicks.py`.
+
+1. **Goals → Conversions → Summary → + Create conversion action.** If a flow offering "Set up with a Google tag" is
+   open, press **Cancel** (or the ✕) first: that path makes a website action that needs the tag.
+2. Choose **Import** → **Other data sources or CRMs** → **Track conversions from clicks** → **Continue**. If Google
+   offers *Data Manager* instead, pick the *Google Ads click conversions file / clicks* option there.
+3. Settings:
+   - Goal and action optimization: **Purchase**.
+   - Conversion name: **Purchase** (exactly; the script uses this name, or set `ADS_CONVERSION_NAME`).
+   - Value: **Use different values for each conversion**, default **14.99 EUR**.
+   - Count: **One**.
+   - Click-through conversion window: **90 days**.
+   - Attribution: leave the default (data-driven).
+4. **Save and continue**, then **Done**. Skip "upload a file now": the script does it.
+5. **Goals → Summary**: on **Purchase**, make sure it says *Primary* (Account default). On **Phone call leads**, open
+   the ⋮ menu → **Set as secondary** (or remove the goal). We have no phone line.
+6. **Admin → Account settings → Auto-tagging**: ticked (step 1).
+7. Script: step 6, second script.
+
+With *Maximize clicks* the conversions don't change bidding; they show which campaigns and keywords sold. Bid on them
+(Maximize conversions or target CPA) only after about 15–30 imported sales.
 
 ## 3. Negative keywords (account level, both campaigns)
 
@@ -105,8 +131,8 @@ animaux
 
 1. Objective: **Create a campaign without guidance** (Créer une campagne sans objectif).
 2. Campaign type: **Search** (Réseau de Recherche). Untick the conversion goal boxes if offered.
-   - You will see "No conversion tracking" warnings. **Ignore them.** We measure sales in Umami and /admin.
-   - Don't install the Google tag: our privacy pages promise no ad cookies.
+   - Conversion goal: keep **Purchase** (step 2b). Don't install the Google tag: our privacy pages promise no ad
+     cookies.
 3. Name: **FR evergreen**.
 4. Bidding (Enchères):
    - Click *Or, select a bid strategy directly* (Ou sélectionnez directement une stratégie) → **Manual CPC** (CPC

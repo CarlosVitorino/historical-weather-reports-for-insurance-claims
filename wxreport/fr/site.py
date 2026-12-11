@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 
-from .. import BRAND, DOMAIN, SUPPORT_EMAIL
+from .. import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
 from ..brand import mark_svg
 from ..site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, order_path, tr
@@ -500,6 +500,7 @@ def confirm(o: dict, price: str, oid: str, token: str, back: str, payments_ready
     "le relevé m'est livré (article L221-28 du Code de la consommation).",
     "I ask for the report to be delivered immediately and I acknowledge that I lose my 14-day right of withdrawal once "
     "it is delivered (article L221-28 of the French Consumer Code).")}</label>
+{adclicks.consent_box(lang) if any(o.get(k) for k in adclicks.KEYS) else ""}
 <div class="actions"><button class="btn btn-amber" type="submit">{t("Commander et payer", "Order and pay")} {price}</button>
 <a class="btn btn-ghost" href="{escape(back, quote=True)}">{t("Modifier", "Edit")}</a></div></form>
 <p class="fine">{t("Le relevé est centré sur le point affiché. Si ce n'est pas le bien, choisissez Modifier et placez le point sur le bâtiment.",

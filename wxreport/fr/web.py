@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from .. import check, seo, site, store as store_mod
+from .. import adclicks, check, seo, site, store as store_mod
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
 from . import (EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
@@ -561,7 +561,8 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
             v["address"] = f"Point sur la carte {flat:.5f}, {flon:.5f}"
         o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
                                loss_date=day.isoformat(), lat=flat, lon=flon, report_type=f"fr-{kind}",
-                               event_time=None, lang=lang)
+                               event_time=None, lang=lang,
+                               **store.latest_click(request.state.vid, adclicks.WINDOW_DAYS))
         created.append(o["id"])
         req = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon,
                "report_type": f"fr-{kind}", "event_time": None}
@@ -622,7 +623,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return confirm_page(o, oid, token)
 
     @app.post(PREFIX + "/commande/{oid}/{token}/paiement")
-    def fr_checkout(request: Request, oid: str, token: str, consent: str = Form("")):
+    def fr_checkout(request: Request, oid: str, token: str, consent: str = Form(""), ads_ok: str = Form("")):
         from .. import payments
         o = order_or_404(oid, token)
         if o["status"] not in ("draft", "checkout"):
@@ -633,6 +634,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                 "rétractation.", "To receive the report now, tick the box: immediate delivery ends the right of "
                 "withdrawal."))
         store.log("consent_fr", request.state.vid, oid, text="L221-28 13° waiver accepted")
+        adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
         store.log("checkout_click", request.state.vid, oid, market="fr")
         if cfg.fake_payments:
             if store.transition(oid, ("draft", "checkout"), "paid", paid_at=store_mod.now(),

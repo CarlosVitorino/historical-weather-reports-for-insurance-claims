@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import check, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import adclicks, check, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -152,6 +152,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         if request.query_params.get("from") == "check":
             detail["from"] = "check"   # the order page, opened from a free check result
         store.log(kind, request.state.vid, **detail)
+        if clicks := adclicks.from_query(request.query_params):   # Google Ads auto-tagging; kept apart, see adclicks
+            store.log("ad_click", request.state.vid, **clicks)
 
     base = cfg.base_url
 
@@ -476,7 +478,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
 
         o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
                                loss_date=day.isoformat(), lat=flat, lon=flon, report_type=kind.slug,
-                               event_time=event_time if kind.time_label else None)
+                               event_time=event_time if kind.time_label else None,
+                               **store.latest_click(request.state.vid, adclicks.WINDOW_DAYS))
         created.append(o["id"])
         request_ = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon}
         snap = Snapshot.open(request_, root=order_dir(cfg, o["id"]) / "snapshots")
@@ -518,6 +521,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         unavailable = "" if (cfg.payments_ready or cfg.fake_payments) else \
             '<p class="err">Payments are not configured on this server yet.</p>'
         price = f"${cfg.price_cents / 100:.2f}"
+        ads_box = adclicks.consent_box("en") if any(o.get(k) for k in adclicks.KEYS) else ""
         lat, lon = o.get("site_lat"), o.get("site_lon")
         cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}" role="img" '
                 f'aria-label="Map of the report location"></div>') if lat is not None else ""
@@ -526,9 +530,9 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
 <dt>Report</dt><dd>{escape(kind.name)}</dd>
 <dt>{escape(kind.date_label)}</dt><dd>{d:%B} {d.day}, {d.year}{at}</dd><dt>Deliver to</dt><dd>{escape(o['email'])}</dd>
 <dt>Price</dt><dd><b>{price}</b> · one report, no subscription</dd></dl>{unavailable}
-<div class="actions"><form method="post" action="/order/{oid}/{token}/checkout">
-<button class="btn btn-amber" type="submit">Pay {price} securely</button></form>
-<a class="btn btn-ghost" href="{escape(back, quote=True)}">Change details</a></div>
+<form method="post" action="/order/{oid}/{token}/checkout">{ads_box}<div class="actions">
+<button class="btn btn-amber" type="submit">Pay {price} securely</button>
+<a class="btn btn-ghost" href="{escape(back, quote=True)}">Change details</a></div></form>
 <p class="fine">The report is centred on the location shown. If it isn't the property, choose Change details and
 place a pin on the building.</p>
 <p class="fine">Payment is processed by Creem (creem.io), our reseller and merchant of record, which also issues your
@@ -536,10 +540,11 @@ receipt. By paying you agree to our <a href="/terms">Terms</a> and <a href="/ref
 is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_assets=True)
 
     @app.post("/order/{oid}/{token}/checkout")
-    def checkout(request: Request, oid: str, token: str):
+    def checkout(request: Request, oid: str, token: str, ads_ok: str = Form("")):
         o = order_or_404(oid, token)
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
+        adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
         store.log("checkout_click", request.state.vid, oid)
         if cfg.fake_payments:
             if store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=cfg.price_cents,
@@ -558,6 +563,19 @@ is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_a
 <div class="actions"><a class="btn btn-navy" href="/order/{oid}/{token}">Try again</a></div></div>""")
         store.update(oid, status="checkout", checkout_id=co.get("id"))
         return RedirectResponse(co["checkout_url"], status_code=303)
+
+    @app.get("/api/ads-conversions.json")
+    @app.get("/api/ads-conversions.csv")
+    def ads_conversions(request: Request, key: str = "", days: int = 7):
+        """Paid orders the buyer agreed to report, for the Google Ads Script (wxreport/adclicks.py).
+        Same secret as the storm targets (ADS_TARGETS_KEY); without it the endpoint doesn't exist."""
+        if not cfg.ads_targets_key or not secrets.compare_digest(key.encode(), cfg.ads_targets_key.encode()):
+            raise HTTPException(404)
+        rows = adclicks.conversions(store, max(1, days), cfg.ads_conversion_name)
+        headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+        if request.url.path.endswith(".csv"):
+            return PlainTextResponse(adclicks.to_csv(rows), media_type="text/csv; charset=utf-8", headers=headers)
+        return Response(json.dumps({"conversions": rows}), media_type="application/json", headers=headers)
 
     @app.get("/orders/{oid}/{token}", response_class=HTMLResponse)
     def status(oid: str, token: str):

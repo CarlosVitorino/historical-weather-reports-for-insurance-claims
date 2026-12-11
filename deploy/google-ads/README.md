@@ -1,4 +1,10 @@
-# Google Ads: French storm-surge campaign
+# Google Ads scripts
+
+Two scripts, both reading our own server, neither needing a developer token:
+- `fr-storm-surge.js`: the French storm-surge campaign's places (below).
+- `purchase-conversions.js`: paid orders as the "Purchase" conversion (last section).
+
+## French storm-surge campaign
 
 `fr-storm-surge.js` is a Google Ads Script that runs every hour. It shows the "FR storm surge" campaign only where a
 storm hit France in the last 42 days, and pauses the campaign when there has been no storm. Its data comes from our
@@ -43,3 +49,32 @@ place, ready for Google Ads Editor's location import).
   its France target and is not managed by the script.
 - Départements are targeted by Google's own location id, matched by name with accents ignored. If a name doesn't
   match, the script logs it and uses a 45 km circle around the préfecture.
+
+## Purchase conversions (`purchase-conversions.js`)
+
+Paid orders become Google Ads **offline click conversions**, with no Google tag and no ad cookie. How the server
+gets the click id and what it sends: `wxreport/adclicks.py`. Only buyers who came from an ad and ticked "tell Google
+Ads this purchase came from its ad" before paying are sent. Google needs granted *Ad User Data* consent to count an
+EEA conversion, so that box is what makes the upload count.
+
+Setup (once):
+1. Google Ads: auto-tagging on, and an imported conversion action named **Purchase** (`docs/google-ads-setup-fr.md`,
+   step 2b).
+2. Server: `ADS_TARGETS_KEY` is already set for the storm script, and the same key opens
+   `https://weatherevidence.com/api/ads-conversions.json?key=…` (and `.csv`). Optional: `ADS_CONVERSION_NAME` if the
+   action has another name.
+3. Tools → Bulk actions → Scripts → **+**. Paste `purchase-conversions.js` and put the key in `CONFIG.URL`.
+   Authorise it and **Run** with `DRY_RUN: true`.
+4. Tools → Bulk actions → **Uploads**: the preview lists the rows with no errors (with no sale yet it says "Nothing
+   to upload" in the script log; that's fine).
+5. Set `DRY_RUN: false`, save, and set the frequency to **Hourly**.
+
+What to expect:
+- Imported sales appear in Goals → Conversions about 3 hours after an upload, dated at the original ad click.
+- The script re-sends the last 3 days each hour. Google counts a click id + conversion name + time once.
+- Refunds after an upload are not taken back. At this volume, adjust by hand if needed.
+- iPhone clicks that carry only `gbraid`/`wbraid` (no `gclid`) are kept but not sent: the file import has no column
+  for them. The script logs how many there were.
+- If Google rejects the *Ad User Data* or *Ad Personalization* column in the preview, the account's upload template
+  has other column names: download it from Goals → Uploads and match the names in the script.
+- Manual fallback: download `/api/ads-conversions.csv?key=…&days=90` and upload it in Goals → Conversions → Uploads.
