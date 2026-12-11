@@ -15,7 +15,8 @@ RULES = {
     "GET /api/geocode": (30, 600),
     "GET /api/reverse": (60, 600),
     "POST /order/": (20, 600),         # checkout clicks: each one creates a creem checkout session
-    "GET /check": (30, 600),           # the free check: a geocoder call and a local database read each
+    "GET /check": (30, 600),           # the free check: a geocoder call, then station files read on demand
+    "GET /check/result": (30, 600),
     "GET /fr/verifier": (30, 600),
     "GET /fr/en/check": (30, 600),
     "GET /fr/verifier/resultat": (30, 600),   # reads Météo-France files (cached) for the answer

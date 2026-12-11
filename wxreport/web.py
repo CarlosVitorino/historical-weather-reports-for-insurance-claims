@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import check, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import check, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -353,25 +353,28 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         def indexnow_key():   # proves to IndexNow that the key belongs to this site
             return cfg.indexnow_key
 
-    @app.get(check.US_PATH, response_class=HTMLResponse)
-    def check_page(request: Request, address: str = "", date_: str = Query("", alias="date"), lat: str = "",
-                   lon: str = "", type: str = ""):
-        """The free check: address + date → a short answer from storms.db, then the report (prefilled)."""
-        log_view(request, "check_view")
-        kind = reporttypes.get(type).slug if type else ""
-        address = " ".join(address.split())[:200]
+    def check_view(request: Request, partial: bool = False):
+        """The free check: address + date → the day's weather at the nearest stations and the storm reports near
+        it, then the report (prefilled). The station data is read on demand (checkdata): when it isn't on disk yet,
+        the page shows a progress state and static/check.js loads the answer from /check/result."""
+        if not partial:
+            log_view(request, "check_view")
+        q = request.query_params
+        address = " ".join((q.get("address") or "").split())[:200]
+        date_, lat, lon = q.get("date") or "", q.get("lat"), q.get("lon")
+        kind = reporttypes.get(q.get("type")).slug if q.get("type") else ""
         yesterday = date.today() - timedelta(days=1)
         f = lambda **k: check.form(check.US_PATH, check.US_WORDS, "/api", kind=kind, variant="plain",  # noqa: E731
                                    max_day=yesterday, **k)
-        title = f"Free storm check for an address — {site.BRAND}"
+        title = f"Free weather check for an address — {site.BRAND}"
 
         def ask(error: str = "", reason: str = ""):
             if reason:
                 store.log("check_error", request.state.vid, reason=reason, market="us")
             return page(title, check.ask_page(
-                "Was there a storm at your address?", "Enter the address and the date. We look up the hail, wind "
-                "and tornado reports near it that day, for free. The full report is " + site.PRICE + ".",
-                f(address=address, day=_day_or_none(date_)), error, "Free check"))
+                "What was the weather at your address that day?", "Enter the address and the date. We tell you for "
+                "free what the nearest weather stations measured and which storm reports were made near it. The full "
+                "report is " + site.PRICE + ".", f(address=address, day=_day_or_none(date_)), error, "Free check"))
 
         if not address and not date_:
             return ask()
@@ -400,15 +403,37 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             tz = timezone_for(flat, flon)
         except ValueError:
             return ask("That place isn't in the US. The check covers US addresses.", "outside_us")
-        r = check.us_result(storm_db, flat, flon, tz, day, label, kind)
-        store.log("check", request.state.vid, market="us", level=r.level)
-        q = {"address": label, "loss_date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
-             "from": "check"}
-        if kind:
-            q["type"] = kind
-        p = replace(check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · storm reports within "
-                    f"{check.US_RADIUS_MI} miles", buy_button=f"Get the full report · {site.PRICE}")
-        return page(title, check.result_page(label, r, p, "/order?" + urlencode(q), f(address=label, day=day)))
+        p = replace(check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · the nearest weather stations",
+                    buy_button=f"Get the full report · {site.PRICE}")
+
+        def answer(address_or_none):
+            r = check.us_result(storm_db, flat, flon, tz, day, label, kind)
+            store.log("check", request.state.vid, market="us", level=r.level)
+            oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
+                  "from": "check"}
+            if kind:
+                oq["type"] = kind
+            return check.result_page(address_or_none, r, p, "/order?" + urlencode(oq), f(address=label, day=day))
+
+        if partial:
+            return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
+        if day < checkdata.FREE_FROM or checkdata.ready(flat, flon, tz, day):
+            return page(title, answer(label))
+        pq = {"address": label, "date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}", "type": kind}
+        part = check.US_PART_PATH + "?" + urlencode({k: v for k, v in pq.items() if v})
+        return page(title, check.loading_page(
+            label, p, part, "Reading the station measurements…",
+            ["Finding the weather stations around the address", "Downloading NOAA's hourly station records",
+             "Reading the day before, the day and the day after"],
+            "Reading the measurements failed. Please try again in a few minutes."))
+
+    @app.get(check.US_PATH, response_class=HTMLResponse)
+    def check_page(request: Request):
+        return check_view(request)
+
+    @app.get(check.US_PART_PATH, response_class=HTMLResponse)
+    def check_part(request: Request):
+        return check_view(request, partial=True)
 
     @app.post("/order", response_class=HTMLResponse)
     def order(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),

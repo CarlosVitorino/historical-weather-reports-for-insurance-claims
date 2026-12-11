@@ -264,7 +264,11 @@ def parse_psv(text: str, window: LocalDay, after: timedelta = timedelta(hours=1)
 
 
 def nearest_stations(snap: Snapshot, lat: float, lon: float) -> list[Station]:
-    text = snap.fetch("ghcnh_station_list", STATION_LIST).decode("utf-8", "replace")
+    return stations_near(snap.fetch("ghcnh_station_list", STATION_LIST).decode("utf-8", "replace"), lat, lon)
+
+
+def stations_near(text: str, lat: float, lon: float) -> list[Station]:
+    """US stations of the station list within MAX_RADIUS_MI, nearest first."""
     found = []
     for row in csv.DictReader(io.StringIO(text)):
         if not row["GHCN_ID"].startswith("US"):
@@ -278,6 +282,10 @@ def nearest_stations(snap: Snapshot, lat: float, lon: float) -> list[Station]:
                                  row["STATE"], row["ICAO"], d, bearing_deg(lat, lon, slat, slon)))
     found.sort(key=lambda s: (s.distance_mi, s.id))
     return found
+
+
+def year_url(station_id: str, year: int) -> str:
+    return f"{BASE}/access/by-year/{year}/psv/GHCNh_{station_id}_{year}.psv"
 
 
 def history(snap: Snapshot, st: Station, start: datetime, end: datetime) -> tuple[list[Obs], str | None]:

@@ -26,7 +26,7 @@ MEDIATION = _a("https://www.mediation-assurance.org", "La Médiation de l'Assura
 
 
 def cta(price: str, kind: str = "") -> str:
-    """Wind and hail guides: the free check. Rain, frost and road guides: the order form (the check can't answer)."""
+    """The free check box (every claim type); the order form for a kind outside CHECK_KINDS."""
     if kind in fr_check.CHECK_KINDS:
         return fr_check.box("fr", price, kind=kind)
     href = f"{PREFIX}/commande" + (f"?type={kind}" if kind else "")

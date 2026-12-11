@@ -772,7 +772,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   color:var(--body);font-size:.93rem;line-height:1.65}
 .sr-src{margin-top:32px}
 /* the free check (wxreport/check.py): the form, the box in pages, the result page */
-.qc{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.95fr) auto;gap:8px;max-width:660px;padding:10px;
+.qc{display:grid;grid-template-columns:minmax(0,1fr) minmax(168px,auto) auto;gap:8px;max-width:660px;padding:10px;
   background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:var(--body)}
 .qc label{display:flex;flex-direction:column;gap:2px;margin:0;padding:9px 13px 7px;border:1px solid var(--rule);border-radius:10px;
   font:500 .64rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);cursor:text;min-width:0}
@@ -783,7 +783,32 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qc input::placeholder{color:#9aa7b6}
 .qc .ac ul{left:-14px;right:-14px;text-transform:none;letter-spacing:0;font-family:var(--sans)}
 .qc .btn{margin:0;padding:0 22px;border-radius:10px;white-space:nowrap}
-.qc-under{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:16px;font-size:.92rem;color:#8fa3b8}
+.qc label.qc-date{position:relative}
+.qc-dtext{width:100%;padding-right:22px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231c3554' stroke-width='1.6' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E") right center/16px no-repeat!important;cursor:pointer}
+.qc-cal{position:absolute;z-index:1100;top:calc(100% + 6px);right:0;width:300px;padding:12px;background:#fff;border:1px solid var(--rule);
+  border-radius:14px;box-shadow:0 18px 50px rgba(10,22,40,.28);font:400 .9rem/1.2 var(--sans);letter-spacing:0;text-transform:none;
+  color:var(--ink);cursor:default}
+.qc-cal[hidden]{display:none}
+.qc-cal-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.qc-cal-head select{flex:1;min-width:0;margin:0;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:#fff;
+  font:500 .9rem var(--sans);color:var(--ink);text-transform:capitalize}
+.qc-cal-head select.qc-cal-y{flex:0 0 78px}
+.qc-cal-nav{flex:0 0 30px;height:30px;margin:0;padding:0;border:0;border-radius:8px;background:none;font-size:1.3rem;line-height:1;
+  color:var(--navy-700);cursor:pointer}
+.qc-cal-nav:hover{background:var(--navy-100)}
+.qc-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.qc-cal-grid span{padding:4px 0;font:500 .66rem/1.4 var(--mono);color:var(--faint);text-transform:uppercase}
+.qc-cal-grid button{height:34px;margin:0;padding:0;border:0;border-radius:8px;background:none;font:500 .9rem var(--sans);color:var(--ink);
+  cursor:pointer}
+.qc-cal-grid button:hover:not([disabled]){background:var(--navy-100)}
+.qc-cal-grid button:focus-visible{outline:2px solid var(--navy-700);outline-offset:-2px}
+.qc-cal-grid button[aria-pressed=true]{background:var(--navy-700);color:#fff}
+.qc-cal-grid button[disabled]{color:#c4ccd6;cursor:default}
+.qc-cal-foot{display:flex;justify-content:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid var(--rule)}
+.qc-cal-foot button{margin:0;padding:6px 10px;border:0;border-radius:8px;background:var(--amber-50);font:550 .85rem var(--sans);
+  color:var(--ink);cursor:pointer}
+.qc-cal-foot button:hover{background:#fde9c4}
+.qc-under{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:14px;font-size:.88rem;color:#8fa3b8}
 .qc-under a{color:#e4ebf3;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px}
 .qc-under a.qc-direct{color:#8fa3b8;text-decoration-color:rgba(143,163,184,.4)}
 .qc-box,.qc-plain{box-shadow:none;border:1px solid #f0d39f;max-width:none}
@@ -793,8 +818,26 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qcbox>p{margin:0 0 12px;color:var(--muted);font-size:.88rem;line-height:1.5}
 .qcbox.qc-page{padding:18px;margin-top:22px}
 .cta .qcbox{max-width:760px;margin:0 auto}
-.cta-check .qc{margin:0 auto;text-align:left}
+.cta-check .qc{margin:0 auto;text-align:left;max-width:760px}
 .hero-check{margin-top:clamp(20px,4vh,32px)}
+/* The hero form as one slim bar: the fields share the white bar, split by a rule, the button sits inside it. */
+@media (min-width:761px){
+  .qc-hero{grid-template-columns:minmax(0,1fr) 150px auto;gap:0;padding:5px;border-radius:14px;align-items:stretch}
+  .qc-hero label{border:0;border-radius:10px;padding:8px 14px 6px;gap:1px}
+  .qc-hero label+label{position:relative}
+  .qc-hero label+label::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--rule)}
+  .qc-hero label:focus-within{box-shadow:none;background:var(--navy-100)}
+  .qc-hero label:focus-within::before{opacity:0}
+  .qc-hero input{padding:0;font-size:.98rem}
+  .qc-hero .btn{margin-left:5px;padding:0 18px;border-radius:10px}
+  .qc-hero label.qc-date{padding-right:10px}
+}
+/* A narrow hero column (small laptops, the report-type pages): the fields keep one row, the button gets its own. */
+.hero-check{container-type:inline-size}
+@media (min-width:761px){@container (max-width:500px){
+  .qc-hero{grid-template-columns:minmax(0,1fr) 150px}
+  .qc-hero .btn{grid-column:1/-1;margin:5px 0 0;padding:12px}
+}}
 .qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
 .qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
@@ -1090,8 +1133,8 @@ def landing() -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">Weather reports · any US address</p>
 <h1>What the weather did at the loss site.</h1>
-<p class="lede">Check for free whether hail, damaging wind or a tornado was reported near your address on the date of
-loss. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
+<p class="lede">Check for free what the nearest weather stations measured on the date of loss, and whether hail,
+damaging wind or a tornado was reported near your address. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
 <div class="hero-check">{check.us_hero()}</div>
 <ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">
