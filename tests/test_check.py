@@ -1,14 +1,15 @@
 """The free check (wxreport/check.py, wxreport/fr/check.py): the answer, what it keeps for the report, the hooks."""
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import requests
 from fastapi.testclient import TestClient
 
 from test_storms import PLANO, make_client
-from wxreport import check, config, web
-from wxreport.fr import check as fr_check, geocode, wind
+from wxreport import check, config, geo, web
+from wxreport.snapshot import SourceUnavailable
+from wxreport.fr import check as fr_check, checkdata, geocode, meteofrance as mf, wind
 
 BREST = (48.3904, -4.4861)
 STATIONS = {"29075001": ("BREST-GUIPAVAS", 48.4442, -4.4119, 94.0), "29190001": ("LANVEOC", 48.2817, -4.4450, 85.0),
@@ -27,37 +28,82 @@ def fr_db(tmp_path) -> wind.WindDB:
     return db
 
 
+def sds_for(gusts: dict, rain: float = 0.6, temp: float = 9.0, ww: dict | None = None) -> list:
+    """Fake hours for the stations above, 31 Oct .. 4 Nov 2023 (UTC). gusts: {(num, "2023-11-02"): km/h}."""
+    out = []
+    for num, (name, la, lo, alt) in STATIONS.items():
+        dist, bearing = geo.distance_mi(*BREST, la, lo) * 1.609344, geo.bearing_deg(*BREST, la, lo)
+        hours = []
+        t0 = datetime(2023, 10, 31, 0, tzinfo=timezone.utc)
+        for i in range(24 * 5):
+            t = t0 + timedelta(hours=i + 1)
+            g = gusts.get((num, (t - timedelta(hours=1)).date().isoformat()))
+            hours.append(mf.Hour(t=t, fxi=None if g is None else (g if i % 24 == 3 else min(g, 20)) / 3.6, rr1=rain,
+                                 temp=temp + (i % 24) / 6, tn=temp - 1, ww=(ww or {}).get((num, i))))
+        out.append(mf.StationDay(mf.Station(num, name, la, lo, alt, dist, bearing), hours))
+    return sorted(out, key=lambda sd: sd.station.distance_km)
+
+
+STORM = {("29075001", "2023-11-02"): 156, ("29190001", "2023-11-02"): 171, ("29214001", "2023-11-02"): 95,
+         ("29058001", "2023-11-02"): 210, ("29075001", "2023-11-01"): 74, ("29075001", "2023-11-03"): 68}
+
+
 def test_fr_storm_day(tmp_path):
     r = fr_check.result(fr_db(tmp_path), *BREST, date(2023, 11, 2), "10 rue de Siam, Brest", "29",
-                        today=date(2026, 12, 1))
+                        today=date(2026, 12, 1), sds=sds_for(STORM))
     assert r.level == "storm" and "171 km/h" in r.text and "Lanveoc" in r.text and "Ciarán" in r.text
-    assert "2 sur 3" in r.text or "2 station" in r.text
+    assert "2 stations sur 3" in r.text                         # the summit station (210) does not count
+    assert "Ce jour-là près de chez vous : de 8 à 13 °C, 14,4 mm de pluie" in r.text and "Vigilance rouge" in r.text
     tiles = dict((k, (v, s)) for k, v, s in r.tiles)
-    assert tiles["Plus forte rafale"][0] == "171 km/h"          # the summit station (210) does not count
-    assert tiles["Vigilance"][0] == "Rouge" and tiles["Orage, grêle"][0] == "Orage"
-    assert [(lbl, v) for lbl, v, _, _ in r.days] == [("mer. 1 nov.", "74 km/h"), ("jeu. 2 nov.", "171 km/h"),
-                                                       ("ven. 3 nov.", "68 km/h")]
-    assert r.first_row[0] == "171 km/h" and r.more_rows == 1          # Landivisiau is 29 km away
+    assert tiles["Plus forte rafale"][0] == "171 km/h" and tiles["Températures"][0] == "8 / 13 °C"
+    assert tiles["Observé"][0] == "Orage"                       # the daily flag from fr_wind.db
+    assert [(lbl, v) for lbl, v, _, _ in r.days] == [("mer. 1 nov.", "74 km/h · 14,4 mm"),
+                                                       ("jeu. 2 nov.", "171 km/h · 14,4 mm"),
+                                                       ("ven. 3 nov.", "68 km/h · 14,4 mm")]
+    assert r.first_row[0] == "171 km/h" and r.more_rows == 3 and r.kind == "tempete"
 
 
-def test_fr_calm_and_uncovered(tmp_path):
-    db = fr_db(tmp_path)
-    calm = fr_check.result(db, *BREST, date(2023, 6, 10), "x", "29", lang="en", today=date(2026, 12, 1))
-    assert calm.level == "calm" and "52 km/h" in calm.text and "water damage" in calm.text
-    assert dict((k, s) for k, _, s in calm.tiles)["Warning"] == "in the report"   # that day's bulletins never read
-    old = fr_check.result(db, *BREST, date(2019, 5, 1), "x", today=date(2026, 12, 1))
+def test_fr_any_day_gets_the_weather():
+    # A quiet day still answers: temperatures, rain, gust, in English too.
+    calm = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", lang="en", today=date(2026, 12, 1),
+                           sds=sds_for({("29075001", "2023-11-02"): 40}, rain=0.1, temp=12))
+    assert calm.level == "calm" and "That day near your address: 11 to 16 °C, 2.4 mm of rain, strongest gust 40 " \
+                                    "km/h." in calm.text
+    assert dict((k, s) for k, _, s in calm.tiles)["Temperatures"] == "Summit · 1.5 km"
+    # No database at all (a fresh install): the day is still read.
+    nodb = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
+                           sds=sds_for({}, rain=0.0, temp=-3))
+    assert nodb.level == "wind" and nodb.title == "Il a gelé près de chez vous ce jour-là." and nodb.kind == "gel"
+    assert dict((k, v) for k, v, _ in nodb.tiles)["Plus forte rafale"] == "—"
+    rain = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
+                           sds=sds_for({}, rain=2.0))
+    assert rain.title.startswith("De fortes pluies") and "48 mm" in rain.text and rain.kind == "eau"
+    hail = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
+                           sds=sds_for({}, ww={("29075001", 24 * 2 + 15): 90}))
+    assert hail.title.startswith("De la grêle") and "Brest-Guipavas" in hail.text and hail.kind == "grele"
+    # The day after today has no strip entry; yesterday's check works.
+    recent = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2023, 11, 3), sds=sds_for({}))
+    assert len(recent.days) == 2
+
+
+def test_fr_no_answer(tmp_path, monkeypatch):
+    old = fr_check.result(None, *BREST, date(2019, 5, 1), "x", today=date(2026, 12, 1))
     assert old.level == "none" and "commence en 2020" in old.title
-    empty = fr_check.result(db, *BREST, date(2023, 5, 1), "x", today=date(2026, 12, 1))   # no reading that day
+    empty = fr_check.result(None, *BREST, date(2023, 5, 1), "x", today=date(2026, 12, 1), sds=[])
     assert empty.level == "none" and "Aucune station" in empty.title
-    # After the last day loaded (the database is refreshed daily): say so, and up to when it goes.
-    later = fr_check.result(db, *BREST, date(2026, 12, 1), "x", lang="en", today=date(2026, 12, 11))
-    assert later.title == "This date isn't in the free check yet." and "3 November 2023" in later.text
+
+    def down(*a):
+        raise SourceUnavailable("x")
+    monkeypatch.setattr(checkdata, "stations", down)
+    assert "ne répond pas" in fr_check.result(None, *BREST, date(2023, 5, 1), "x", today=date(2026, 12, 1)).title
 
 
 @pytest.fixture
 def fr_client(tmp_path, monkeypatch):
     cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, fake_payments=True)
     monkeypatch.setattr(requests, "get", lambda *a, **k: pytest.fail("no network in tests"))
+    monkeypatch.setattr(checkdata, "ready", lambda *a: True)
+    monkeypatch.setattr(checkdata, "stations", lambda *a: sds_for(STORM))
     monkeypatch.setattr(geocode, "find", lambda q: {"label": "10 Rue de Siam 29200 Brest", "lat": BREST[0],
                                                     "lon": BREST[1], "source": "ban", "dep": "29"})
     app = web.create_app(cfg, wind_db=fr_db(tmp_path))
@@ -80,6 +126,18 @@ def test_fr_check_page(fr_client):
     assert empty.status_code == 200 and 'action="/fr/verifier"' in empty.text
     future = fr_client.get("/fr/verifier", params={"address": "x", "date": "2999-01-01"})
     assert 'class="err"' in future.text
+
+
+def test_fr_check_loads_on_demand(fr_client, monkeypatch):
+    """Data not fetched yet: the page answers at once with a progress state, then the result part fills it."""
+    monkeypatch.setattr(checkdata, "ready", lambda *a: False)
+    r = fr_client.get("/fr/verifier", params={"address": "x", "date": "2023-11-02"})
+    assert r.status_code == 200 and "data-load=" in r.text and "Une tempête" not in r.text
+    assert "/fr/verifier/resultat?" in r.text and "dep=29" in r.text
+    part = fr_client.get("/fr/verifier/resultat", params={"address": "x", "date": "2023-11-02", "lat": BREST[0],
+                                                         "lon": BREST[1], "dep": "29"})
+    assert part.status_code == 200 and "Une tempête a été mesurée" in part.text and "<html" not in part.text
+    assert part.headers["x-robots-tag"] == "noindex, nofollow"
 
 
 def test_fr_hooks(fr_client):

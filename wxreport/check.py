@@ -86,6 +86,7 @@ class Result:
     days: list[tuple[str, str, str, bool]] = field(default_factory=list)   # (label, value, href, current)
     first_row: tuple[str, str, str] | None = None   # (headline, where, meta) of the strongest item, time withheld
     more_rows: int = 0              # how many more items the report lists
+    kind: str = ""                  # the claim type the answer points to (the order form's type), if any
 
 
 @dataclass(frozen=True)
@@ -110,13 +111,19 @@ PLACEHOLDER_ROWS = [("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", 
                     ("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m")]
 
 
-def result_page(address: str, r: Result, p: Page, order_href: str, again_form: str) -> str:
+def _bits(v: str) -> str:
+    """'34 km/h · 2 mm' with each figure kept whole: on a phone they stack instead of breaking mid-figure."""
+    return '<i aria-hidden="true"> · </i>'.join(f"<span>{escape(x)}</span>" for x in v.split(" · "))
+
+
+def result_page(address: str | None, r: Result, p: Page, order_href: str, again_form: str) -> str:
+    """The result page; with address None, only its answer (what the progress state is replaced with)."""
     tiles = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
                     for k, v, s in r.tiles)
     tiles = f'<dl class="sr-tiles">{tiles}</dl>' if tiles else ""
     cur_attr = ' aria-current="true"'
     days = "".join(f'<a href="{escape(h, quote=True)}"{cur_attr if cur else ""}><span>{escape(lbl)}'
-                   f'</span><b>{escape(v)}</b></a>' for lbl, v, h, cur in r.days)
+                   f'</span><b>{_bits(v)}</b></a>' for lbl, v, h, cur in r.days)
     days = f'<nav class="vr-days" aria-label="{escape(p.days_label, quote=True)}">{days}</nav>' if days else ""
     rows = ""
     if r.first_row:
@@ -137,11 +144,25 @@ def result_page(address: str, r: Result, p: Page, order_href: str, again_form: s
            f'data-check-order data-level="{r.level}">{escape(p.buy_button)}</a>'
            f'<p class="fine">{escape(p.buy_fine)} <a href="{p.sample_href}">{escape(p.sample)}</a></p></div></aside>')
     grid = f'<div class="vr-grid">{card}{buy}</div>' if card else buy
-    return f"""<div class="sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(p.eyebrow)}</p>
-<h1>{escape(address)}</h1><p>{escape(p.scope)}</p></header>
-<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(r.text)}</span></div></div>
+    body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(r.text)}</span></div></div>
 {days}{grid}
-<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details></div>"""
+<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>"""
+    return body if address is None else _head(address, p) + f'<div class="vr-body">{body}</div></div>'
+
+
+def _head(address: str, p: "Page") -> str:
+    return (f'<div class="sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(p.eyebrow)}</p>'
+            f'<h1>{escape(address)}</h1><p>{escape(p.scope)}</p></header>')
+
+
+def loading_page(address: str, p: "Page", url: str, working: str, steps: list[str], failed: str) -> str:
+    """The result page before its answer: the address and date at once, then a progress state while the server
+    reads the measurements; static/check.js loads `url` (the answer alone) into the page."""
+    li = "".join(f"<li>{escape(x)}</li>" for x in steps)
+    return (_head(address, p) + f'<div class="vr-body" data-load="{escape(url, quote=True)}" '
+            f'data-failed="{escape(failed, quote=True)}" aria-live="polite" aria-busy="true">'
+            f'<div class="vr-loading"><b>{escape(working)}</b><div class="vr-bar"><i></i></div><ol>{li}</ol></div>'
+            f'</div></div><script defer src="{asset("check.js")}"></script>')
 
 
 def ask_page(heading: str, lede: str, form_html: str, error: str = "", eyebrow: str = "") -> str:

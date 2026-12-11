@@ -60,7 +60,7 @@ def station_label(name: str) -> str:
     s = re.sub(r"\b(Du|De|Des|La|Le|Les|Sur|En|Aux?)\b", lambda m: m[1].lower(), s)
     s = re.sub(r"^Pte\b\.?", "Pointe", s)
     s = re.sub(r"\bSte([- ])", r"Sainte\1", re.sub(r"\bSt([- ])", r"Saint\1", s))
-    s = re.sub(r"\s+(S ?A|Sa)$", "", s)
+    s = re.sub(r"\s+(S ?A|Sa|Sapc)$", "", s)
     s = re.sub(r"\s+Double$", " (2e capteur)", s)
     return s[:1].upper() + s[1:]
 

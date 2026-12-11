@@ -84,3 +84,35 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
+
+/* The result page's answer, when the server still has to read the measurements: the page shows the address and a
+   progress state at once, then loads the answer (data-load) in its place. The steps light up one after another
+   while waiting; they are honest about the order of the work, not about its exact progress. */
+(function () {
+  "use strict";
+  function load(box) {
+    if (box.dataset.started) return;
+    box.dataset.started = "1";
+    var steps = box.querySelectorAll(".vr-loading li"), i = 0;
+    function tick() {
+      if (i > 0 && steps[i - 1]) { steps[i - 1].classList.remove("on"); steps[i - 1].classList.add("done"); }
+      if (steps[i]) steps[i].classList.add("on");
+      if (i < steps.length - 1) i++;
+    }
+    tick();
+    var timer = setInterval(tick, 2500);
+    fetch(box.getAttribute("data-load"), { headers: { "Accept": "text/html" } }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      clearInterval(timer); box.innerHTML = html; box.removeAttribute("aria-busy");
+    }).catch(function () {
+      clearInterval(timer);
+      box.innerHTML = '<p class="err" role="alert"></p>';
+      box.querySelector(".err").textContent = box.getAttribute("data-failed") || "";
+      box.removeAttribute("aria-busy");
+    });
+  }
+  function init() { Array.prototype.forEach.call(document.querySelectorAll(".vr-body[data-load]"), load); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

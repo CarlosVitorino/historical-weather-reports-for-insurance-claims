@@ -817,6 +817,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .vr-days a{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;border:1px solid var(--rule);
   border-radius:12px;background:#fff;text-decoration:none;color:var(--muted);font-size:.85rem}
 .vr-days a b{color:var(--ink);font-size:1rem;white-space:nowrap}
+.vr-days a b i{font-style:normal}
 .vr-days a[aria-current]{border-color:var(--navy-700);box-shadow:inset 0 0 0 1px var(--navy-700);background:var(--navy-100)}
 .vr-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:stretch}
 .vr-card{background:#fff;border:1px solid var(--rule);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
@@ -841,6 +842,13 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .vr-buy-wide ul{columns:2;column-gap:28px;margin:0}
 .vr-buy-wide li{break-inside:avoid}
 .vr-buy-wide .vr-ba .fine{margin-top:10px}
+.vr-loading{padding:26px 24px;background:#fff;border:1px solid var(--rule);border-radius:16px;margin:22px 0 0}
+.vr-loading b{display:block;color:var(--ink);font-size:1.1rem}
+.vr-bar{height:6px;margin:14px 0 16px;border-radius:99px;background:var(--navy-100);overflow:hidden}
+.vr-bar i{display:block;height:100%;width:35%;border-radius:99px;background:var(--amber);animation:vr-bar 1.4s ease-in-out infinite}
+@keyframes vr-bar{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+.vr-loading ol{margin:0;padding:0 0 0 18px;color:var(--muted);font-size:.9rem;line-height:1.8}
+.vr-loading li.on{color:var(--ink);font-weight:550}.vr-loading li.done{color:var(--faint)}
 .vr-again{margin:20px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule);border-radius:16px}
 .vr-again summary{cursor:pointer;color:var(--navy-700);font-weight:550}
 .vr-again[open] summary{margin-bottom:12px}
@@ -856,6 +864,8 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
   .vr-buy-wide{grid-template-columns:1fr}.vr-buy-wide ul{columns:1}
   .vr-days a{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:8px 10px}
   .vr-days a b{white-space:normal;font-size:.92rem}
+  .vr-days a b span{display:block;white-space:nowrap}
+  .vr-days a b i{display:none}
   .vr-locked .sr-list li:nth-child(n+3){display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}

@@ -11,12 +11,15 @@ from math import cos, radians
 
 from ..check import Page, Result, Words, box as check_box, check_href, form as check_form
 from ..geo import bearing_deg
+from ..snapshot import SourceUnavailable
+from . import checkdata
 from . import EN_PREFIX, MIN_DATE, PREFIX, home, tr
+from .fmt import station_label
 from .storms import km
 from .wind import EXPOSED, HISTORY_FROM, STORM_KMH, lowland, named_for
 
 PATHS = {"fr": f"{PREFIX}/verifier", "en": f"{EN_PREFIX}/check"}
-RADIUS_KM = 25
+RADIUS_KM = checkdata.RADIUS_KM
 WIND_KMH = 80                       # the lower of the two thresholds French policies use (fr.THRESHOLDS_KMH)
 MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 JOURS_COURT = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
@@ -37,12 +40,18 @@ def path(lang: str) -> str:
     return PATHS["en" if lang == "en" else "fr"]
 
 
+def part_path(lang: str) -> str:
+    """The answer alone, which the result page loads once the measurements are read."""
+    return path(lang) + ("/result" if lang == "en" else "/resultat")
+
+
 def api(lang: str) -> str:
     return "/api/fr"
 
 
-def fmt_km(x: float) -> str:
-    return f"{x:.0f} km" if x >= 10 else f"{x:.1f} km".replace(".", ",")
+def fmt_km(x: float, lang: str = "fr") -> str:
+    s = f"{x:.0f} km" if x >= 10 else f"{x:.1f} km"
+    return s if lang == "en" else s.replace(".", ",")
 
 
 def kmh(v: float) -> str:
@@ -110,135 +119,211 @@ def vigilance(db, day: date, dep: str | None) -> int | None:
     return max(r["wind"], r["orage"]) if r else 1
 
 
-def summary(rows: list[dict]) -> dict:
-    low = [r for r in rows if r["low"] and r["gust"] is not None]
-    top = low[0] if low else None
-    return {"top": top, "n": len(low), "n_storm": sum(1 for r in low if r["gust"] >= STORM_KMH - 1e-6),
-            "hail": sorted((r for r in rows if r["grele"]), key=lambda r: r["km"]),
-            "orage": sorted((r for r in rows if r["orag"]), key=lambda r: r["km"])}
+HAIL_WW = {27, 87, 88, 89, 90, 93, 94, 96, 99}          # perils.HAIL_WW: hail, now or in the past hour
+THUNDER_WW = {17, 29, *range(91, 100)}                  # perils.THUNDER_WW
+SNOW_WW = {*range(70, 80), 68, 69, 83, 84, 85, 86}      # snow, sleet or snow showers
+HEAVY_RAIN_MM = 30
+FROST_C = 0.0
+
+
+def flags(db, lat: float, lon: float, day: date) -> tuple[set[str], set[str]]:
+    """Station numbers that observed hail, and a thunderstorm, that day (the daily files, via fr_wind.db)."""
+    if db is None:
+        return set(), set()
+    try:
+        rows = around(db, lat, lon, [day]).get(day, [])
+    except Exception:            # the database is a bonus here, never a reason to fail the check
+        return set(), set()
+    return {r["num"] for r in rows if r["grele"]}, {r["num"] for r in rows if r["orag"]}
+
+
+def day_summary(sds: list, day: date, hail_nums: set[str] = frozenset(), storm_nums: set[str] = frozenset()) -> dict:
+    """One local day around the address, from the stations' hours: temperatures and rain at the nearest station
+    measuring them, the strongest lowland gust, and what was observed (thunderstorm, hail, snow)."""
+    start, end = checkdata.utc(day)
+    out = {"tmin": None, "tmax": None, "t_st": None, "rain": None, "rain_st": None, "gust": None, "gust_st": None,
+           "n": 0, "n_storm": 0, "thunder": None, "hail": None, "snow": None, "stations": []}
+    for sd in sds:                                   # nearest first
+        hours = sd.within(start, end)
+        if not hours:
+            continue
+        st = sd.station
+        out["stations"].append(st)
+        temps = [h.temp for h in hours if h.temp is not None]
+        if out["t_st"] is None and len(temps) >= 18:
+            lows = [h.tn for h in hours if h.tn is not None] + temps
+            out["tmin"], out["tmax"], out["t_st"] = min(lows), max(temps), st
+        rain = [h.rr1 for h in hours if h.rr1 is not None]
+        if out["rain_st"] is None and len(rain) >= 20:
+            out["rain"], out["rain_st"] = round(sum(rain), 1), st
+        gusts = [h.fxi for h in hours if h.fxi is not None]
+        if gusts and lowland(st.num, st.alt):
+            g = max(gusts) * 3.6
+            out["n"] += 1
+            out["n_storm"] += g >= STORM_KMH - 1e-6
+            if out["gust"] is None or g > out["gust"]:
+                out["gust"], out["gust_st"] = g, st
+        ww = {h.ww for h in hours if h.ww is not None}
+        if out["hail"] is None and (ww & HAIL_WW or st.num in hail_nums):
+            out["hail"] = st
+        if out["thunder"] is None and (ww & THUNDER_WW or st.num in storm_nums):
+            out["thunder"] = st
+        if out["snow"] is None and (ww & SNOW_WW or any((h.snow_cm or 0) > 0 for h in hours)):
+            out["snow"] = st
+    return out
 
 
 def _bit(s: dict, lang: str) -> str:
-    if s["top"]:
-        return kmh(s["top"]["gust"])
-    if s["hail"]:
-        return tr(lang)("Grêle", "Hail")
-    return "—"
+    bits = []
+    if s["gust"] is not None:
+        bits.append(kmh(s["gust"]))
+    if s["rain"] is not None:
+        bits.append(mm(s["rain"], lang))
+    return " · ".join(bits) or "—"
 
 
-def name(r: dict) -> str:
-    return r["name"].title()
+def stn(st) -> str:
+    return station_label(st.name)
+
+
+def at(st, lang: str) -> str:
+    return f"{stn(st)} · {fmt_km(st.distance_km, lang)}"
+
+
+def mm(v: float, lang: str) -> str:
+    return (f"{v:.1f} mm" if lang == "en" else f"{v:.1f} mm".replace(".", ",")).replace(",0 mm", " mm").replace(
+        ".0 mm", " mm")
+
+
+def deg(v: float, lang: str) -> str:
+    s = f"{v:.0f}"
+    return "0" if s == "-0" else s
 
 
 def result(db, lat: float, lon: float, day: date, address: str, dep: str | None = None, kind: str = "",
-           lang: str = "fr", today: date | None = None) -> Result:
+           lang: str = "fr", today: date | None = None, sds: list | None = None) -> Result:
+    """The answer for one address and day. sds: the stations' hours (checkdata.stations), read on demand when not
+    given."""
     t = tr(lang)
     today = today or date.today()
-    if db is None:
-        return _none(lang, "empty")
-    if day < HISTORY_FROM:
+    if day < checkdata.FREE_FROM:
         return _none(lang, "old")
-    last = latest_day(db)
-    if last is None or day > last:
-        return _none(lang, "pending", last)
+    if sds is None:
+        try:
+            sds = checkdata.stations(lat, lon, dep, day)
+        except SourceUnavailable:
+            return _none(lang, "down")
     days = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
-    rows = around(db, lat, lon, days)
-    s = summary(rows.get(day, []))
-    if not s["n"] and not s["hail"] and not s["orage"]:
+    by_day = {}
+    for d in days:
+        hail_nums, storm_nums = flags(db, lat, lon, d)
+        by_day[d] = day_summary(sds, d, hail_nums, storm_nums)
+    s = by_day[day]
+    if not s["stations"]:
         return _none(lang, "empty")
-    by_day = {d: summary(r) for d, r in rows.items()}
     strip = [(day_short(d, lang), _bit(x, lang), check_href(path(lang), address, d, lat, lon, kind), d == day)
              for d, x in by_day.items()]
-    top, hail, orage = s["top"], s["hail"], s["orage"]
-    vig = vigilance(db, day, dep)
+    vig = vigilance(db, day, dep) if db is not None else None
     named = named_for(day.isoformat())
-    storm_name = f" ({t('tempête', 'storm')} {named[1]})" if named else ""
-    seen = hail[0] if hail else (orage[0] if orage else None)
+    gust, top = s["gust"] or 0, s["gust_st"]
+    seen = [(t("Grêle", "Hail"), s["hail"]), (t("Orage", "Thunderstorm"), s["thunder"]), (t("Neige", "Snow"), s["snow"])]
+    seen = [(w, st) for w, st in seen if st is not None]
+    frost = s["tmin"] is not None and s["tmin"] < FROST_C
     tiles = [
-        (t("Plus forte rafale", "Strongest gust"), kmh(top["gust"]) if top else "—",
-         f"{name(top)} · {fmt_km(top['km'])}" if top else t("aucune mesure", "no reading")),
-        (t(f"Stations ≥ {STORM_KMH} km/h", f"Stations ≥ {STORM_KMH} km/h"), t(f"{s['n_storm']} sur {s['n']}",
-         f"{s['n_storm']} of {s['n']}"), t(f"à moins de {RADIUS_KM} km", f"within {RADIUS_KM} km")),
-        (t("Orage, grêle", "Thunderstorm, hail"),
-         t("Grêle", "Hail") if hail else (t("Orage", "Thunderstorm") if orage else "—"),
-         t(f"observé à {name(seen)}, {fmt_km(seen['km'])}", f"observed at {name(seen)}, {fmt_km(seen['km'])}")
-         if seen else t("non observé", "not observed")),
-        (t("Vigilance", "Warning"),
-         {4: t("Rouge", "Red"), 3: "Orange"}.get(vig, "—") if vig is not None else "—",
-         t("vent ou orages", "wind or storms") if (vig or 0) >= 3 else
-         (t("ni orange ni rouge", "neither orange nor red") if vig is not None else
-          t("dans le relevé", "in the report")))]
-    gust = top["gust"] if top else 0
-    if gust >= STORM_KMH - 1e-6 or hail:
-        level = "storm"
-        if gust >= STORM_KMH - 1e-6:
-            title = t("Une tempête a été mesurée près de chez vous ce jour-là.",
-                      "A storm was measured near your address that day.")
-            text = t(f"{s['n_storm']} station{'s' if s['n_storm'] > 1 else ''} sur {s['n']} à moins de {RADIUS_KM} km "
-                     f"{'ont' if s['n_storm'] > 1 else 'a'} dépassé {STORM_KMH} km/h, jusqu'à {kmh(gust)} à "
-                     f"{name(top)}, {fmt_km(top['km'])} de votre adresse{storm_name}.",
-                     f"{s['n_storm']} of the {s['n']} stations within {RADIUS_KM} km passed {STORM_KMH} km/h, up to "
-                     f"{kmh(gust)} at {name(top)}, {fmt_km(top['km'])} from your address{storm_name}.")
-            if hail:
-                text += t(" De la grêle a aussi été observée.", " Hail was also observed.")
-        else:
-            title = t("De la grêle a été observée près de chez vous ce jour-là.",
-                      "Hail was observed near your address that day.")
-            text = t(f"À la station de {name(hail[0])}, {fmt_km(hail[0]['km'])} de votre adresse.",
-                     f"At the {name(hail[0])} station, {fmt_km(hail[0]['km'])} from your address.")
+        (t("Températures", "Temperatures"),
+         f"{deg(s['tmin'], lang)} / {deg(s['tmax'], lang)} °C" if s["t_st"] else "—",
+         at(s["t_st"], lang) if s["t_st"] else t("pas de mesure", "no reading")),
+        (t("Pluie sur la journée", "Rain over the day"), mm(s["rain"], lang) if s["rain_st"] else "—",
+         at(s["rain_st"], lang) if s["rain_st"] else t("pas de mesure", "no reading")),
+        (t("Plus forte rafale", "Strongest gust"), kmh(gust) if top else "—",
+         at(top, lang) if top else t("pas de mesure", "no reading")),
+        (t("Observé", "Observed"),
+         seen[0][0] if seen else (t("Gel", "Frost") if frost else "—"),
+         t(f"à {stn(seen[0][1])}, {fmt_km(seen[0][1].distance_km, lang)}", f"at {stn(seen[0][1])}, "
+           f"{fmt_km(seen[0][1].distance_km, lang)}") if seen else (t("sous 0 °C", "below 0 °C") if frost else
+                                                               t("ni orage, ni grêle, ni neige",
+                                                                 "no thunderstorm, hail or snow")))]
+    # The day in one sentence, whatever happened.
+    bits = []
+    if s["t_st"]:
+        bits.append(t(f"de {deg(s['tmin'], lang)} à {deg(s['tmax'], lang)} °C", f"{deg(s['tmin'], lang)} to "
+                      f"{deg(s['tmax'], lang)} °C"))
+    if s["rain_st"]:
+        bits.append(t(f"{mm(s['rain'], lang)} de pluie", f"{mm(s['rain'], lang)} of rain"))
+    if top:
+        bits.append(t(f"rafale maximale {kmh(gust)}", f"strongest gust {kmh(gust)}"))
+    day_line = (t("Ce jour-là près de chez vous : ", "That day near your address: ") + ", ".join(bits) + ".") if bits else ""
+    vig_line = (t(f" Vigilance {'rouge' if vig == 4 else 'orange'} en vigueur dans le département.",
+                  f" {'Red' if vig == 4 else 'Orange'} warning in force in the département.")
+                if (vig or 0) >= 3 else "")
+    storm_name = f" ({t('tempête', 'storm')} {named[1]})" if named else ""
+    rain = s["rain"] or 0
+    if gust >= STORM_KMH - 1e-6:
+        level, title = "storm", t("Une tempête a été mesurée près de chez vous ce jour-là.",
+                                  "A storm was measured near your address that day.")
+        lead = t(f"{s['n_storm']} station{'s' if s['n_storm'] > 1 else ''} sur {s['n']} à moins de {RADIUS_KM} km "
+                 f"{'ont' if s['n_storm'] > 1 else 'a'} dépassé {STORM_KMH} km/h, jusqu'à {kmh(gust)} à {stn(top)}, "
+                 f"{fmt_km(top.distance_km, lang)} de votre adresse{storm_name}.",
+                 f"{s['n_storm']} of the {s['n']} stations within {RADIUS_KM} km passed {STORM_KMH} km/h, up to "
+                 f"{kmh(gust)} at {stn(top)}, {fmt_km(top.distance_km, lang)} from your address{storm_name}.")
+    elif s["hail"]:
+        level, title = "storm", t("De la grêle a été observée près de chez vous ce jour-là.",
+                                  "Hail was observed near your address that day.")
+        lead = t(f"À {stn(s['hail'])}, {fmt_km(s['hail'].distance_km, lang)} de votre adresse.",
+                 f"At {stn(s['hail'])}, {fmt_km(s['hail'].distance_km, lang)} from your address.")
     elif gust >= WIND_KMH:
-        level = "wind"
-        title = t("Un coup de vent a été mesuré près de chez vous ce jour-là.",
-                  "Strong wind was measured near your address that day.")
-        text = t(f"Jusqu'à {kmh(gust)} à {name(top)}, {fmt_km(top['km'])} de votre adresse. Beaucoup de contrats "
-                 f"retiennent 100 km/h, certains 80 km/h : le relevé compare les mesures aux deux.",
-                 f"Up to {kmh(gust)} at {name(top)}, {fmt_km(top['km'])} from your address. Many French policies use "
+        level, title = "wind", t("Un coup de vent a été mesuré près de chez vous ce jour-là.",
+                                 "Strong wind was measured near your address that day.")
+        lead = t(f"Jusqu'à {kmh(gust)} à {stn(top)}. Beaucoup de contrats retiennent 100 km/h, certains 80 km/h : le "
+                 f"relevé compare les mesures aux deux.", f"Up to {kmh(gust)} at {stn(top)}. Many French policies use "
                  f"100 km/h, some 80 km/h: the report compares the measurements with both.")
+    elif rain >= HEAVY_RAIN_MM:
+        level, title = "wind", t("De fortes pluies sont tombées près de chez vous ce jour-là.",
+                                 "Heavy rain fell near your address that day.")
+        lead = t(f"{mm(rain, lang)} à {stn(s['rain_st'])}. Le relevé ajoute la pluie tombée sur votre adresse même, "
+                 f"heure par heure (lame d'eau radar).", f"{mm(rain, lang)} at {stn(s['rain_st'])}. The report adds the "
+                 f"rain that fell on your address itself, hour by hour (radar).")
+    elif s["thunder"]:
+        level, title = "wind", t("Un orage a été observé près de chez vous ce jour-là.",
+                                 "A thunderstorm was observed near your address that day.")
+        lead = t(f"À {stn(s['thunder'])}, {fmt_km(s['thunder'].distance_km, lang)} de votre adresse.",
+                 f"At {stn(s['thunder'])}, {fmt_km(s['thunder'].distance_km, lang)} from your address.")
+    elif s["snow"] or frost:
+        level = "wind"
+        title = (t("De la neige est tombée près de chez vous ce jour-là.", "Snow fell near your address that day.")
+                 if s["snow"] else t("Il a gelé près de chez vous ce jour-là.", "It froze near your address that day."))
+        lead = t("Le relevé donne la température heure par heure et la durée sous 0 °C.",
+                 "The report gives the temperature hour by hour and how long it stayed below 0 °C.")
     else:
-        level = "calm"
-        title = t("Pas de tempête mesurée près de chez vous ce jour-là.", "No storm was measured near your address "
-                  "that day.")
-        text = (t(f"La plus forte rafale à moins de {RADIUS_KM} km : {kmh(gust)}. ",
-                  f"The strongest gust within {RADIUS_KM} km: {kmh(gust)}. ") if top else "") + t(
-            "Le relevé complet couvre aussi la pluie tombée à votre adresse, le gel, la neige et les orages : utile "
-            "pour un dégât des eaux.", "The full report also covers the rain that fell at your address, frost, snow "
-            "and thunderstorms: useful for water damage.")
+        level, title = "calm", t("Pas de phénomène marquant près de chez vous ce jour-là.",
+                                 "Nothing remarkable near your address that day.")
+        lead = ""
+    text = " ".join(x for x in (lead, day_line) if x) + vig_line
     first = None
     if top:
-        first = (kmh(top["gust"]), t(f"{name(top)} · à {fmt_km(top['km'])}", f"{name(top)} · {fmt_km(top['km'])} away"),
-                 t(f"{top['alt']:.0f} m d'altitude", f"{top['alt']:.0f} m above sea level")
-                 if top["alt"] is not None else "")
-    return Result(level, title, text, tiles, strip, first, max(s["n"] - 1, 0) if first else 0)
+        first = (kmh(gust), t(f"{stn(top)} · à {fmt_km(top.distance_km, lang)}", f"{stn(top)} · {fmt_km(top.distance_km, lang)} away"),
+                 t(f"{top.alt:.0f} m d'altitude", f"{top.alt:.0f} m above sea level") if top.alt is not None else "")
+    r = Result(level, title, text, tiles, strip, first, max(len(s["stations"]) - 1, 0) if first else 0)
+    r.kind = ("tempete" if gust >= WIND_KMH else "grele" if (s["hail"] or s["thunder"]) else
+              "eau" if rain >= HEAVY_RAIN_MM else "gel" if (s["snow"] or frost) else "")
+    return r
 
 
-def latest_day(db) -> date | None:
-    """The last day the gust database holds (it is refreshed once a day from Météo-France's "latest" files)."""
-    with closing(db._conn()) as c:
-        r = c.execute("SELECT MAX(day) d FROM daymax").fetchone()
-    return date.fromisoformat(r["d"]) if r and r["d"] else None
-
-
-def _none(lang: str, why: str, last: date | None = None) -> Result:
-    """No answer from the database. why: old (before HISTORY_FROM), pending (after the last day loaded), empty (no
-    station within RADIUS_KM had a reading that day). The report reads Météo-France's own files, so it still works."""
+def _none(lang: str, why: str) -> Result:
+    """No answer. why: old (before checkdata.FREE_FROM), down (Météo-France unreachable), empty (no station
+    within RADIUS_KM had a reading that day). The report reads the same files later, so it still works."""
     t = tr(lang)
-    full = t("Le relevé complet lit directement les fichiers horaires de Météo-France : il couvre toute date depuis "
-             "2000 jusqu'à hier.", "The full report reads Météo-France's hourly files directly: it covers any date "
-             "from 2000 to yesterday.")
+    full = t("Le relevé complet lit les fichiers horaires de Météo-France pour toute date depuis 2000 jusqu'à hier.",
+             "The full report reads Météo-France's hourly files for any date from 2000 to yesterday.")
     if why == "old":
-        return Result("none", t(f"La vérification gratuite commence en {HISTORY_FROM.year}.",
-                                f"The free check starts in {HISTORY_FROM.year}."), full)
-    if why == "pending":
-        upto = (t(f" Elle va pour l'instant jusqu'au {day_long(last, lang)}.", f" For now it goes up to "
-                  f"{day_long(last, lang)}.") if last else "")
-        return Result("none", t("Cette date n'est pas encore dans la vérification gratuite.",
-                                "This date isn't in the free check yet."),
-                      t("La base des rafales est mise à jour une fois par jour.", "The gust database is updated once "
-                        "a day.") + upto + " " + full)
+        return Result("none", t(f"La vérification gratuite commence en {checkdata.FREE_FROM.year}.",
+                                f"The free check starts in {checkdata.FREE_FROM.year}."), full)
+    if why == "down":
+        return Result("none", t("Météo-France ne répond pas pour le moment.", "Météo-France isn't answering right now."),
+                      t("Réessayez dans quelques minutes. ", "Please try again in a few minutes. ") + full)
     return Result("none", t("Aucune station Météo-France proche n'a de mesure ce jour-là.",
                             "No nearby Météo-France station has a reading for that day."),
-                  t(f"Aucune mesure dans notre base à moins de {RADIUS_KM} km. ", f"Nothing in our database within "
-                    f"{RADIUS_KM} km. ") + full)
+                  t(f"Aucune mesure à moins de {RADIUS_KM} km. ", f"No reading within {RADIUS_KM} km. ") + full)
 
 
 def page(lang: str, price: str, day: date) -> Page:
