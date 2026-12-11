@@ -446,7 +446,7 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 <nav class="crumbs" aria-label="{t("Fil d'Ariane", "Breadcrumb")}"><a href="{home(lang)}">{t("Accueil", "Home")}</a> / {escape(name)}</nav>
 <p class="eyebrow">{escape(eyebrow)}</p><h1>{escape(f("h1"))}</h1><p class="lede">{escape(f("lede"))}</p>
 {_hero_action(r, price, sample_btn, pdf, lang)}
-<ul class="assure"><li>{t("Toute adresse en France métropolitaine", "Any address in mainland France")}</li><li>{t("PDF en une minute environ", "PDF in about a minute")}</li><li>{t("Sans abonnement", "No subscription")}</li></ul>
+<ul class="assure"><li>{t("Toute la France métropolitaine", "All of mainland France")}</li><li>{t("PDF en une minute", "PDF in a minute")}</li><li>{t("Sans abonnement", "No subscription")}</li></ul>
 <p class="rh-up">{t(f"Mis à jour le {UPDATED.day} décembre {UPDATED.year}", f"Updated {UPDATED.day} December {UPDATED.year}")}</p></div>
 {_sample_card(a, lang) if a else ""}</div></section>
 <section class="rs"><div class="wrap rs-two"><div><p class="eyebrow">{t("Ce qu'il montre", "What it shows")}</p><h2>{escape(f("shows_title"))}</h2>

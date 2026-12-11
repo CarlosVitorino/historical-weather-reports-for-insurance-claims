@@ -783,7 +783,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qc input::placeholder{color:#9aa7b6}
 .qc .ac ul{left:-14px;right:-14px;text-transform:none;letter-spacing:0;font-family:var(--sans)}
 .qc .btn{margin:0;padding:0 22px;border-radius:10px;white-space:nowrap}
-.qc-under{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:16px;font-size:.92rem;color:#8fa3b8}
+.qc-under{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:14px;font-size:.88rem;color:#8fa3b8}
 .qc-under a{color:#e4ebf3;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px}
 .qc-under a.qc-direct{color:#8fa3b8;text-decoration-color:rgba(143,163,184,.4)}
 .qc-box,.qc-plain{box-shadow:none;border:1px solid #f0d39f;max-width:none}
@@ -797,14 +797,15 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .hero-check{margin-top:clamp(20px,4vh,32px)}
 /* The hero form as one slim bar: the fields share the white bar, split by a rule, the button sits inside it. */
 @media (min-width:761px){
-  .qc-hero{grid-template-columns:minmax(0,1fr) 172px auto;gap:0;padding:5px;border-radius:14px;align-items:stretch}
+  .qc-hero{grid-template-columns:minmax(0,1fr) 150px auto;gap:0;padding:5px;border-radius:14px;align-items:stretch}
   .qc-hero label{border:0;border-radius:10px;padding:8px 14px 6px;gap:1px}
   .qc-hero label+label{position:relative}
   .qc-hero label+label::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--rule)}
   .qc-hero label:focus-within{box-shadow:none;background:var(--navy-100)}
   .qc-hero label:focus-within::before{opacity:0}
   .qc-hero input{padding:0;font-size:.98rem}
-  .qc-hero .btn{margin-left:5px;padding:0 20px;border-radius:10px}
+  .qc-hero .btn{margin-left:5px;padding:0 18px;border-radius:10px}
+  .qc-hero label.qc-date{padding-right:10px}
 }
 .qc-sticky{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 14px;
   background:var(--navy-900);color:#e4ebf3;font-size:.88rem;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
