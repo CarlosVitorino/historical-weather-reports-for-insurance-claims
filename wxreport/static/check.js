@@ -19,7 +19,7 @@
     function pick(i) {
       var it = items[i]; if (!it) return;
       input.value = it.label; lat.value = it.lat; lon.value = it.lon; close();
-      if (!day.value) day.focus();
+      if (!day.value) (form.querySelector(".qc-dtext") || day).focus();
     }
     function show() {
       list.innerHTML = "";
@@ -57,7 +57,12 @@
     input.addEventListener("blur", function () { setTimeout(close, 120); });
     form.addEventListener("submit", function (e) {
       if (!input.value.trim()) { e.preventDefault(); input.focus(); return; }
-      if (!day.value) { e.preventDefault(); day.focus(); if (day.showPicker) try { day.showPicker(); } catch (x) {} }
+      if (!day.value) {
+        e.preventDefault();
+        var typed = form.querySelector(".qc-dtext");      // our calendar (below), on a computer
+        if (typed) { typed.focus(); return; }
+        day.focus(); if (day.showPicker) try { day.showPicker(); } catch (x) {}
+      }
     });
   }
   function sticky() {
@@ -115,4 +120,120 @@
   }
   function init() { Array.prototype.forEach.call(document.querySelectorAll(".vr-body[data-load]"), load); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+
+/* The date of loss on a computer: our own calendar instead of the browser's (Chrome's month/year view has no clear
+   way back to the days). The visible field takes a typed date in the form's order (data-locale: fr, en-GB = day
+   first, en-US = month first); the real input (name=date) becomes hidden and carries the ISO date the server reads.
+   Phones and tablets keep their native picker, which works well there. */
+(function () {
+  "use strict";
+  if (!window.matchMedia || !matchMedia("(pointer: fine)").matches) return;
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseIso(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+  var T = {
+    fr: { ph: "jj/mm/aaaa", prev: "Mois précédent", next: "Mois suivant", y: "Hier", first: 1 },
+    "en-GB": { ph: "dd/mm/yyyy", prev: "Previous month", next: "Next month", y: "Yesterday", first: 1 },
+    "en-US": { ph: "mm/dd/yyyy", prev: "Previous month", next: "Next month", y: "Yesterday", first: 0 }
+  };
+  function setup(form) {
+    var real = form.querySelector('input[name="date"]');
+    if (!real || real.type !== "date" || form.dataset.cal) return;
+    form.dataset.cal = "1";
+    var loc = form.getAttribute("data-locale") || "en-US", t = T[loc] || T["en-US"], monthFirst = loc === "en-US";
+    var min = parseIso(real.min) || new Date(2000, 0, 1), max = parseIso(real.max) || new Date();
+    var label = real.closest("label");
+    var vis = document.createElement("input");
+    vis.type = "text"; vis.className = "qc-dtext"; vis.placeholder = t.ph; vis.autocomplete = "off";
+    vis.inputMode = "numeric"; vis.setAttribute("aria-haspopup", "dialog");
+    real.parentNode.insertBefore(vis, real);
+    real.type = "hidden";
+    var fmt = new Intl.DateTimeFormat(loc, { month: "long" });
+    var months = []; for (var i = 0; i < 12; i++) months.push(fmt.format(new Date(2020, i, 1)));
+    var wfmt = new Intl.DateTimeFormat(loc, { weekday: "short" });
+    var cal = document.createElement("div");
+    cal.className = "qc-cal"; cal.hidden = true; cal.setAttribute("role", "dialog");
+    label.appendChild(cal);
+    var view = null;   // first day of the month shown
+
+    function show(d) { vis.value = d ? (monthFirst ? pad(d.getMonth() + 1) + "/" + pad(d.getDate()) : pad(d.getDate()) + "/" +
+      pad(d.getMonth() + 1)) + "/" + d.getFullYear() : ""; }
+    function set(d) { real.value = d ? iso(d) : ""; show(d); }
+    function inRange(d) { return d >= min && d <= max; }
+    function render(focusDay) {
+      var sel = parseIso(real.value), y = view.getFullYear(), m = view.getMonth();
+      var h = '<div class="qc-cal-head"><button type="button" class="qc-cal-nav" data-step="-1" aria-label="' + t.prev +
+        '">‹</button><select class="qc-cal-m" aria-label="Month">';
+      months.forEach(function (n, i) { h += '<option value="' + i + '"' + (i === m ? " selected" : "") + ">" + n + "</option>"; });
+      h += '</select><select class="qc-cal-y" aria-label="Year">';
+      for (var yy = max.getFullYear(); yy >= min.getFullYear(); yy--) h += '<option' + (yy === y ? " selected" : "") + ">" + yy + "</option>";
+      h += '</select><button type="button" class="qc-cal-nav" data-step="1" aria-label="' + t.next + '">›</button></div><div class="qc-cal-grid">';
+      for (var w = 0; w < 7; w++) h += "<span>" + wfmt.format(new Date(2023, 0, 1 + ((w + t.first) % 7))).replace(".", "") + "</span>";
+      var lead = (new Date(y, m, 1).getDay() - t.first + 7) % 7, days = new Date(y, m + 1, 0).getDate();
+      for (var b = 0; b < lead; b++) h += "<i></i>";
+      for (var dd = 1; dd <= days; dd++) {
+        var d = new Date(y, m, dd), on = sel && +d === +sel;
+        h += '<button type="button" data-d="' + iso(d) + '"' + (inRange(d) ? "" : " disabled") + (on ? ' aria-pressed="true"' : "") +
+          ' tabindex="-1">' + dd + "</button>";
+      }
+      var yest = new Date(max);
+      h += '</div><div class="qc-cal-foot"><button type="button" data-d="' + iso(yest) + '">' + t.y + "</button></div>";
+      cal.innerHTML = h;
+      var target = cal.querySelector('.qc-cal-grid button[data-d="' + (focusDay ? iso(focusDay) : "") + '"]') ||
+        cal.querySelector('.qc-cal-grid button[aria-pressed]') || cal.querySelector(".qc-cal-grid button:not([disabled])");
+      if (target) target.tabIndex = 0;
+      if (focusDay && target) target.focus();
+    }
+    function open() {
+      if (!cal.hidden) return;
+      var d = parseIso(real.value) || max;
+      view = new Date(d.getFullYear(), d.getMonth(), 1); render(); cal.hidden = false;
+    }
+    function close() { cal.hidden = true; }
+    function move(d) {
+      if (d < min) d = new Date(min); if (d > max) d = new Date(max);
+      view = new Date(d.getFullYear(), d.getMonth(), 1); render(d);
+    }
+    vis.addEventListener("focus", open);
+    vis.addEventListener("click", open);
+    vis.addEventListener("input", function () {
+      var m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(vis.value.trim());
+      if (!m) { real.value = ""; return; }
+      var a = +m[1], b = +m[2], d = monthFirst ? new Date(+m[3], a - 1, b) : new Date(+m[3], b - 1, a);
+      if (d.getDate() !== (monthFirst ? b : a) || !inRange(d)) { real.value = ""; return; }
+      real.value = iso(d); view = new Date(d.getFullYear(), d.getMonth(), 1); if (!cal.hidden) render();
+    });
+    vis.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { open(); move(parseIso(real.value) || max); e.preventDefault(); }
+      else if (e.key === "Escape") close();
+      else if (e.key === "Tab") close();
+    });
+    vis.addEventListener("blur", function () { var d = parseIso(real.value); if (d) show(d); });
+    cal.addEventListener("click", function (e) {
+      var tg = e.target;
+      if (tg.tagName !== "SELECT" && tg.tagName !== "OPTION") e.preventDefault();   // not the label's own click
+      if (tg.dataset && tg.dataset.d && !tg.disabled) { set(parseIso(tg.dataset.d)); close(); vis.focus(); return; }
+      if (tg.dataset && tg.dataset.step) { view = new Date(view.getFullYear(), view.getMonth() + +tg.dataset.step, 1); render(); }
+    });
+    cal.addEventListener("mousedown", function (e) { if (e.target.tagName !== "SELECT" && e.target.tagName !== "OPTION") e.preventDefault(); });
+    cal.addEventListener("change", function (e) {
+      var m = +cal.querySelector(".qc-cal-m").value, y = +cal.querySelector(".qc-cal-y").value;
+      view = new Date(y, m, 1); render();
+    });
+    cal.addEventListener("keydown", function (e) {
+      var tg = e.target;
+      if (e.key === "Escape") { close(); vis.focus(); return; }
+      if (!tg.dataset || !tg.dataset.d || !tg.closest(".qc-cal-grid")) return;
+      var d = parseIso(tg.dataset.d), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (step) { d.setDate(d.getDate() + step); move(d); e.preventDefault(); }
+      else if (e.key === "PageUp" || e.key === "PageDown") { d.setMonth(d.getMonth() + (e.key === "PageUp" ? -1 : 1)); move(d); e.preventDefault(); }
+    });
+    document.addEventListener("mousedown", function (e) { if (!cal.hidden && !label.contains(e.target)) close(); });
+    form.addEventListener("focusout", function () { setTimeout(function () { if (!label.contains(document.activeElement)) close(); }, 0); });
+    set(parseIso(real.value));
+  }
+  function init() { Array.prototype.forEach.call(document.querySelectorAll("form.qc"), setup); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  if ("MutationObserver" in window) new MutationObserver(init).observe(document.documentElement, { childList: true, subtree: true });
 })();

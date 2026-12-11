@@ -33,7 +33,7 @@ def words(lang: str) -> Words:
     return Words(t("Adresse du sinistre", "Address of the loss"), t("12 rue de Siam, Brest", "12 rue de Siam, Brest"),
                  t("Date", "Date"), t("Vérifier gratuitement", "Check for free"), t("Gratuit, sans inscription.",
                  "Free, no sign-up."), t("Voir un exemple de relevé", "View a sample report"),
-                 f"{home(lang)}#exemple", t("ou commander directement", "or order directly"))
+                 f"{home(lang)}#exemple", t("ou commander directement", "or order directly"), t("fr", "en-GB"))
 
 
 def path(lang: str) -> str:

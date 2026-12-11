@@ -40,6 +40,7 @@ class Words:
     sample: str
     sample_href: str
     order_direct: str
+    locale: str = "en-US"       # the order of a typed date and the calendar's names (static/check.js)
 
 
 US_WORDS = Words("Address of the loss", "123 Main St, Dallas, TX", "Date of loss", "Check for free",
@@ -54,7 +55,8 @@ def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str 
     day_v = day.isoformat() if day else ""
     lim = (f' max="{max_day.isoformat()}"' if max_day else "") + (f' min="{min_day.isoformat()}"' if min_day else "")
     kind_f = f'<input type="hidden" name="type" value="{escape(kind, quote=True)}">' if kind else ""
-    out = (f'<form class="qc qc-{variant}" method="get" action="{action}" data-api="{api}" novalidate>'
+    out = (f'<form class="qc qc-{variant}" method="get" action="{action}" data-api="{api}" data-locale="{w.locale}" '
+           f'novalidate>'
            f'<label class="qc-addr">{escape(address_label or w.address)}<span class="ac">'
            f'<input name="address" autocomplete="off" required value="{escape(address, quote=True)}" '
            f'placeholder="{escape(address_ph or w.address_ph, quote=True)}" role="combobox" aria-autocomplete="list" '
