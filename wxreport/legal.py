@@ -13,7 +13,7 @@ from . import BRAND, DOMAIN, SUPPORT_EMAIL
 from .config import Settings
 from .content import Page
 
-UPDATED = date(2026, 10, 30)
+UPDATED = date(2026, 12, 11)
 PATHS = ("/terms", "/privacy", "/refunds", "/imprint")
 MAIL = f'<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>'
 
@@ -100,6 +100,9 @@ def privacy(cfg: Settings) -> Page:
         ("Your purchase: amount, time and Creem order number", "Our accounts", "As long as tax law requires"),
         ("A random visitor id, the pages you open, the site that sent you and any campaign tags in the link",
          "To see how people find the site and where ordering goes wrong", "Until we delete old statistics"),
+        ("If you came from one of our Google ads: the ad-click code Google adds to the link (gclid)",
+         "To tell Google Ads that a purchase came from its ad, only if you tick that box before paying",
+         "90 days from the click"),
     ]
     table = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in rows)
     return Page(
@@ -128,7 +131,18 @@ and a few clicks such as opening the order page. If you arrived from one of our 
 and the search words that showed the ad (the link's "utm" tags). When a payment goes through, it records one
 "purchase" event with the amount and currency, under a generic address. It never sees your address, email or order:
 order pages are not counted, and anything typed into a link is removed before it is sent. We don't send your visit or
-purchase to advertising platforms.</p>
+purchase to advertising platforms, except as described in the next section.</p>
+
+<h2>Google Ads purchase reporting</h2>
+<p>When you arrive from one of our Google ads, Google adds a click code to the link (gclid). Our server notes it with
+your visitor id; nothing is placed in or read from your browser for this. If you then buy a report, the payment step
+offers an unticked box to tell Google Ads that the purchase came from its ad. Only if you tick it do we send Google
+the click code, the time of purchase, the amount and the currency, so it can count the sale against the ad. Google
+never gets your email, address, order or report, and we don't use this for ad personalisation or remarketing. The
+legal basis is your consent (GDPR art. 6(1)(a)). You can withdraw it at any time by writing to {MAIL}; the report is
+the same whether you tick the box or not. Google acts as an independent controller for what it receives
+(<a href="https://business.safety.google/adsservices/" rel="noopener">Google's ads data terms</a>). Click codes are
+deleted after 90 days, when Google no longer accepts them.</p>
 
 <h2>Who else sees your data</h2>
 <ul>

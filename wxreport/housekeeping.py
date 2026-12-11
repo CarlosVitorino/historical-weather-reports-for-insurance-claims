@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .adclicks import WINDOW_DAYS
 from .config import Settings
 from .fulfil import order_dir
 from .store import Store
@@ -44,7 +45,9 @@ def backup_db(cfg: Settings, store: Store) -> Path:
 
 
 def run_once(cfg: Settings, store: Store) -> dict:
-    out = {"drafts_deleted": purge_drafts(cfg, store), "backup": backup_db(cfg, store).name}
+    out = {"drafts_deleted": purge_drafts(cfg, store),
+           "ad_clicks_forgotten": store.forget_clicks(WINDOW_DAYS),   # Google's import window is over
+           "backup": backup_db(cfg, store).name}
     store.log("housekeeping", **out)
     return out
 

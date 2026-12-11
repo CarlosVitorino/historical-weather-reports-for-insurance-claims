@@ -66,7 +66,10 @@ class Store:
             cols = {r[1] for r in c.execute("PRAGMA table_info(orders)")}
             # added after v1: where the report is centred; the kind of report and, for some kinds, the time asked about;
             # the language of the buyer's pages and email (France: fr or en; the report itself stays French)
-            for col in ("site_lat REAL", "site_lon REAL", "report_type TEXT", "event_time TEXT", "lang TEXT"):
+            # Google Ads click ids from the visit that led to the order, and the buyer's yes/no to reporting the sale
+            # to Google Ads (wxreport/adclicks.py)
+            for col in ("site_lat REAL", "site_lon REAL", "report_type TEXT", "event_time TEXT", "lang TEXT",
+                        "gclid TEXT", "gbraid TEXT", "wbraid TEXT", "click_at TEXT", "ads_consent INTEGER"):
                 if col.split()[0] not in cols:
                     c.execute(f"ALTER TABLE orders ADD COLUMN {col}")
 
@@ -162,6 +165,38 @@ class Store:
     def pending_work(self) -> list[str]:
         with self._conn() as c:
             return [r[0] for r in c.execute("SELECT id FROM orders WHERE status IN ('paid','generating')")]
+
+    # -- Google Ads click ids (wxreport/adclicks.py) -----------------------------------------
+    def latest_click(self, visitor: str | None, days: int) -> dict:
+        """The visitor's most recent ad click in the last `days` days, as order fields; {} if none."""
+        if not visitor:
+            return {}
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+        with self._conn() as c:
+            r = c.execute("SELECT ts, detail FROM events WHERE kind='ad_click' AND visitor=? AND ts>=? "
+                          "ORDER BY id DESC LIMIT 1", (visitor, since)).fetchone()
+        if not r:
+            return {}
+        ids = json.loads(r["detail"] or "{}")
+        return {k: ids.get(k) for k in ("gclid", "gbraid", "wbraid")} | {"click_at": r["ts"]}
+
+    def ads_conversions(self, days: int) -> list[dict]:
+        """Paid, not refunded, the buyer said yes, and a click id is kept: what goes back to Google Ads."""
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+        with self._conn() as c:
+            return [dict(r) for r in c.execute(
+                "SELECT id, gclid, gbraid, wbraid, paid_at, amount_cents, currency FROM orders "
+                "WHERE ads_consent=1 AND paid_at>=? AND status!='refunded' "
+                "AND COALESCE(gclid, gbraid, wbraid) IS NOT NULL ORDER BY paid_at", (since,))]
+
+    def forget_clicks(self, days: int) -> int:
+        """Drop click ids older than Google's import window: they can no longer be used, so they are not kept."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+        with self._conn() as c:
+            n = c.execute("DELETE FROM events WHERE kind='ad_click' AND ts<?", (cutoff,)).rowcount
+            n += c.execute("UPDATE orders SET gclid=NULL, gbraid=NULL, wbraid=NULL WHERE click_at<? "
+                           "AND COALESCE(gclid, gbraid, wbraid) IS NOT NULL", (cutoff,)).rowcount
+        return n
 
     # -- stats -----------------------------------------------------------------------------
     def stats(self, days: int | None) -> dict:

@@ -54,6 +54,7 @@ class Settings:
     price_cents_fr: int = 999       # shown on the French pages, in euro cents incl. VAT (creem charges the product)
     indexnow_key: str = ""          # IndexNow (Bing): served at /<key>.txt; empty: no IndexNow submissions
     ads_targets_key: str = ""       # secret for /api/fr/ads-targets.json (Google Ads Script); empty: endpoint off
+    ads_conversion_name: str = "Purchase"   # the Google Ads conversion action that paid orders are imported into
 
     @property
     def payments_ready(self) -> bool:
@@ -106,4 +107,5 @@ def load() -> Settings:
         price_cents_fr=int(os.environ.get("PRICE_CENTS_FR", "999")),
         indexnow_key=os.environ.get("INDEXNOW_KEY", "").strip(),
         ads_targets_key=os.environ.get("ADS_TARGETS_KEY", "").strip(),
+        ads_conversion_name=os.environ.get("ADS_CONVERSION_NAME", "Purchase").strip() or "Purchase",
     )

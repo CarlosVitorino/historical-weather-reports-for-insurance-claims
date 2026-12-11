@@ -65,9 +65,11 @@ Full report: `docs/reports/France - floods, drought, hail and lightning - limits
   - **go** if ≥ 8 % of clicks buy;
   - **partial** at 3–8 %: keep only the surge campaign and named-storm keywords;
   - **stop** under 3 %: drop ads and keep the free channels.
-- **Tracking uses UTM tags, not click IDs.** With manual CPC caps, Google doesn't need sales sent back to it. So
-  there is no gclid storage, no conversion upload, no ad cookies and no consent banner for now. `analytics.js`
-  already keeps `utm_*` and drops `gclid` before anything reaches Umami.
+- **Tracking uses UTM tags, plus an opt-in Purchase import (2026-12-11).** Auto-tagging is on. The server keeps the
+  `gclid`/`gbraid`/`wbraid` of the landing URL, and a buyer who came from an ad can tick a box to let us report the
+  sale. Those sales are imported hourly as the "Purchase" offline click conversion (`wxreport/adclicks.py`,
+  `deploy/google-ads/purchase-conversions.js`). Still no Google tag, no ad cookies and no consent banner.
+  `analytics.js` keeps dropping click ids before anything reaches Umami.
 - **Umami** (stats.huntingapps.io, self-hosted, cookieless) is the founder's main stats source. **/admin** is the
   check against creem's paid webhooks.
 - **Ruled out for now:** ChatGPT ads (in the EEA they target the whole country only, insurance-adjacent copy is

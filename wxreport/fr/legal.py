@@ -16,7 +16,7 @@ from ..content import Page
 from ..legal import _address, _owner
 from . import PREFIX, price_label
 
-UPDATED = date(2026, 12, 8)
+UPDATED = date(2026, 12, 11)
 MAIL = f'<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>'
 
 
@@ -112,6 +112,9 @@ def privacy(cfg: Settings) -> Page:
         ("Votre achat : montant, date, numéro de commande Creem", "Notre comptabilité", "Durée légale"),
         ("Un identifiant de visiteur aléatoire, les pages vues, le site d'origine", "Comprendre comment on trouve "
          "le site et où la commande échoue", "Jusqu'à suppression des anciennes statistiques"),
+        ("Si vous venez d'une de nos annonces Google : le code de clic que Google ajoute au lien (gclid)",
+         "Indiquer à Google Ads qu'un achat vient de son annonce, seulement si vous cochez la case prévue avant de "
+         "payer", "90 jours après le clic"),
     ]
     table = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in rows)
     return Page(
@@ -136,7 +139,20 @@ d'appareil, le pays et quelques clics (comme l'ouverture de la page de commande)
 annonces, il enregistre aussi la campagne et les mots de recherche qui l'ont affichée (les balises « utm » du lien).
 Quand un paiement aboutit, il enregistre un seul événement « achat » avec le montant et la devise, sous une adresse
 générique. Il ne voit jamais votre adresse, votre e-mail ni votre commande : les pages de commande ne sont pas
-comptées. Nous ne transmettons ni votre visite ni votre achat aux plateformes publicitaires.</p>
+comptées. Nous ne transmettons ni votre visite ni votre achat aux plateformes publicitaires, sauf dans le cas décrit
+ci-dessous.</p>
+<h2>Mesure des achats issus de Google Ads</h2>
+<p>Quand vous arrivez par l'une de nos annonces Google, Google ajoute un code de clic au lien (gclid). Notre serveur
+le note avec votre identifiant de visiteur ; rien n'est déposé ni lu dans votre navigateur pour cela. Si vous achetez
+ensuite un relevé, l'étape de paiement propose une case non cochée pour indiquer à Google Ads que l'achat vient de
+son annonce. Seulement si vous la cochez, nous envoyons à Google le code de clic, l'heure de l'achat, le montant et
+la devise, pour qu'il compte la vente sur l'annonce. Google ne reçoit jamais votre e-mail, votre adresse, votre
+commande ni votre relevé, et nous ne nous en servons ni pour la personnalisation des annonces ni pour le
+reciblage. Base légale : votre consentement (art. 6.1.a du RGPD). Vous pouvez le retirer à tout moment en écrivant à
+{MAIL} ; le relevé est le même que vous cochiez la case ou non. Google agit en responsable de traitement indépendant
+pour ce qu'il reçoit (<a href="https://business.safety.google/adsservices/" rel="noopener">conditions de Google
+relatives aux données publicitaires</a>). Les codes de clic sont supprimés au bout de 90 jours, quand Google ne les
+accepte plus.</p>
 <h2>Qui d'autre voit vos données</h2>
 <ul><li><b>Creem</b> traite le paiement comme marchand officiel. Nous ne voyons jamais vos données de carte.</li>
 <li><b>Resend</b> envoie l'e-mail contenant votre relevé.</li>

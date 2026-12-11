@@ -140,3 +140,89 @@ def test_eiffel_tower_sensor_is_not_a_storm(brest_db):
     assert not wind.lowland("75107005", 330.0) and wind.lowland("29075001", 94.0)
     data = adtargets.build(brest_db, towns(brest_db), today=date(2026, 12, 9))
     assert data["towns"] == []                      # 144 km/h at the top of the tower, no Paris town targeted
+
+
+# -- Google Ads offline click conversions (wxreport/adclicks.py) ------------------------------------------------------
+GCLID = "Cj0KCQiA_test-gclid_1234567890"
+
+
+def _paid(app, oid, cents=1499, currency="EUR"):
+    app.state.store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=cents,
+                               currency=currency)
+
+
+def test_click_id_follows_visitor_to_order_and_only_consented_sales_are_exported(env):  # noqa: F811
+    from wxreport import adclicks
+    app, client, _ = env
+    client.get(f"/guides?utm_source=google&gclid={GCLID}")          # ad landing
+    client.get("/")                                                  # later pages carry no click id
+    oid, token = place_order(client)
+    o = app.state.store.get(oid)
+    assert o["gclid"] == GCLID and o["click_at"]
+    page_ = client.get(f"/order/{oid}/{token}").text
+    assert 'name="ads_ok"' in page_ and "checked" not in page_.split('name="ads_ok"')[1][:20]
+    client.post(f"/order/{oid}/{token}/checkout", data={"ads_ok": "1"}, follow_redirects=False)
+    assert app.state.store.get(oid)["ads_consent"] == 1
+    _paid(app, oid)
+
+    oid2, token2 = place_order(client)                               # same visitor, said no
+    client.post(f"/order/{oid2}/{token2}/checkout", follow_redirects=False)
+    assert app.state.store.get(oid2)["ads_consent"] == 0
+    _paid(app, oid2)
+
+    assert client.get("/api/ads-conversions.json?key=").status_code == 404
+    rows = adclicks.conversions(app.state.store)
+    assert [(r["order"], r["gclid"], r["value"], r["currency"], r["ad_user_data"]) for r in rows] == \
+        [(oid, GCLID, 14.99, "EUR", "Granted")]
+    csv_ = adclicks.to_csv(rows).splitlines()
+    assert csv_[0] == "Parameters:TimeZone=+0000" and csv_[1].startswith("Google Click ID,Conversion Name")
+    assert csv_[2].startswith(f"{GCLID},Purchase,") and csv_[2].endswith(",14.99,EUR,Granted,Denied")
+    assert GCLID not in client.get("/admin", auth=("admin", "pw")).text
+
+
+def test_no_click_no_question_and_bad_click_ids_ignored(env):  # noqa: F811
+    app, client, _ = env
+    client.get("/?gclid=<script>")
+    oid, token = place_order(client)
+    assert app.state.store.get(oid)["gclid"] is None
+    assert 'name="ads_ok"' not in client.get(f"/order/{oid}/{token}").text
+    client.post(f"/order/{oid}/{token}/checkout", data={"ads_ok": "1"}, follow_redirects=False)
+    assert app.state.store.get(oid)["ads_consent"] is None
+
+
+def test_conversions_endpoint_with_key_and_refunds_left_out(env, monkeypatch):  # noqa: F811
+    app, client, _ = env
+    client.get(f"/?gbraid=0AAAAAtest_gbraid_99&gclid={GCLID}")
+    oid, token = place_order(client)
+    client.post(f"/order/{oid}/{token}/checkout", data={"ads_ok": "1"}, follow_redirects=False)
+    _paid(app, oid)
+    cfg = replace(app.state.cfg, ads_targets_key="k" * 20)
+    client2 = TestClient(web.create_app(cfg, store=app.state.store))
+    assert client2.get("/api/ads-conversions.json?key=wrong").status_code == 404
+    data = client2.get("/api/ads-conversions.json?key=" + "k" * 20).json()["conversions"]
+    assert data[0]["gclid"] == GCLID and data[0]["gbraid"] == "0AAAAAtest_gbraid_99"
+    assert GCLID in client2.get("/api/ads-conversions.csv?key=" + "k" * 20).text
+    app.state.store.update(oid, status="refunded")
+    assert client2.get("/api/ads-conversions.json?key=" + "k" * 20).json()["conversions"] == []
+
+
+def test_old_click_ids_are_forgotten(tmp_path):
+    s = Store(tmp_path / "app.db")
+    s.log("ad_click", "v1", gclid=GCLID)
+    o = s.create_order(visitor="v1", email="a@b.c", address="x", loss_date="2026-12-01", **s.latest_click("v1", 90))
+    assert s.get(o["id"])["gclid"] == GCLID
+    with s._conn() as c:
+        c.execute("UPDATE events SET ts='2020-01-01T00:00:00+00:00' WHERE kind='ad_click'")
+        c.execute("UPDATE orders SET click_at='2020-01-01T00:00:00+00:00'")
+    assert s.latest_click("v1", 90) == {}
+    assert s.forget_clicks(90) == 2 and s.get(o["id"])["gclid"] is None
+
+
+def test_fr_confirm_asks_only_when_there_is_a_click():
+    from wxreport.fr import site as fr_site
+    o = {"id": "ord_1", "loss_date": "2026-12-01", "lat": None, "lon": None, "site_lat": None, "site_lon": None,
+         "matched_address": "1 rue X, Brest", "address": "1 rue X", "county": "Brest", "email": "a@b.c",
+         "report_type": "fr-vent", "gclid": None, "gbraid": None, "wbraid": None}
+    assert 'name="ads_ok"' not in fr_site.confirm(o, "14,99 €", "ord_1", "t", "/fr", True, "", "fr")
+    html = fr_site.confirm(o | {"gclid": GCLID}, "14,99 €", "ord_1", "t", "/fr", True, "", "fr")
+    assert 'name="ads_ok"' in html and "jamais votre e-mail" in html
