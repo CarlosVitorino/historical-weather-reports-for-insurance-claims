@@ -147,7 +147,8 @@ def test_fr_hooks(fr_client):
     assert "Obtenir mon relevé</a>" not in home.split("</section>")[0]       # the hero has one main action
     assert 'class="qc-direct" href="/fr/commande"' in home
     assert 'action="/fr/verifier"' in fr_client.get("/fr/releves/tempete").text
-    assert 'action="/fr/verifier"' not in fr_client.get("/fr/releves/gel-canalisations").text   # the check can't answer
+    frost = fr_client.get("/fr/releves/gel-canalisations").text        # every claim type leads with the check
+    assert 'action="/fr/verifier"' in frost and '<input type="hidden" name="type" value="gel">' in frost
     assert 'action="/fr/en/check"' in fr_client.get("/fr/en").text
 
 
@@ -237,6 +238,9 @@ def test_us_hooks(tmp_path):
     assert 'action="/check"' in guide
     assert 'href="/check">enter your address and date</a>' in client.get("/guides/noaa-weather-data-for-insurance-claim").text
     assert 'action="/check"' in client.get("/storm-reports").text
+    pipes = client.get("/reports/frozen-pipes").text
+    assert pipes.count('action="/check"') == 2 and '<input type="hidden" name="type" value="frozen-pipes">' in pipes
+    assert 'class="qc-direct" href="/order?type=frozen-pipes"' in pipes
 
 
 def test_form_never_holds_paid_rows():

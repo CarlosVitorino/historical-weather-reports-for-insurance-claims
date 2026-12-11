@@ -793,7 +793,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qcbox>p{margin:0 0 12px;color:var(--muted);font-size:.88rem;line-height:1.5}
 .qcbox.qc-page{padding:18px;margin-top:22px}
 .cta .qcbox{max-width:760px;margin:0 auto}
-.cta-check .qc{margin:0 auto;text-align:left}
+.cta-check .qc{margin:0 auto;text-align:left;max-width:760px}
 .hero-check{margin-top:clamp(20px,4vh,32px)}
 /* The hero form as one slim bar: the fields share the white bar, split by a rule, the button sits inside it. */
 @media (min-width:761px){

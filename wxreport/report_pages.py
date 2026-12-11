@@ -7,7 +7,7 @@ from datetime import date
 from html import escape
 from pathlib import Path
 
-from . import BRAND
+from . import BRAND, check
 from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
 from .brand import mark_svg
 from .reporttypes import TYPES
@@ -206,10 +206,6 @@ src="/static/photo-{s.slug}.webp" alt="{escape(photo[0], quote=True)}"><b>{escap
 <span class="rt-link">See this report <i aria-hidden="true">→</i></span></span></a>"""
 
 
-def _start(slug: str, label: str = "Start this report") -> str:
-    return f'<a class="btn btn-amber" href="/order?type={slug}">{label}</a>'
-
-
 def _sample_card(s: "Spec") -> str:
     a = ART[s.slug]
     facts = "".join(f'<div><dt>{escape(f["label"])}</dt><dd><b>{escape(f["value"])}</b>{escape(f["detail"])}</dd></div>'
@@ -243,8 +239,7 @@ def _body(s: Spec) -> str:
     return f"""<section class="hero rh"><div class="wrap rh-main"><div>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/reports">Reports</a> / {escape(kind.name)}</nav>
 <p class="eyebrow">{escape(kind.name)} report</p><h1>{escape(s.h1)}</h1><p class="lede">{s.lede}</p>
-<div class="cta-row">{_start(s.slug, f"Get this report — {PRICE}")}<a class="btn btn-ghost-dark" href="{_pdf(s)}" target="_blank"
- rel="noopener">View a sample report</a></div>
+<div class="hero-check">{check.us_hero(s.slug, sample_href=_pdf(s), order_href=f"/order?type={s.slug}")}</div>
 <ul class="assure"><li>Any US address</li><li>Delivered in about a minute</li><li>No subscription</li></ul>
 <p class="rh-up">Updated {UPDATED:%B} {UPDATED.day}, {UPDATED.year}</p></div>
 {_sample_card(s)}</div></section>
@@ -267,8 +262,9 @@ including raw station reports and all warning text? See the <a href="/">Property
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">More reports</p>
 <h2>Other reports.</h2></div><div class="rt-grid rt-three">{others}</div>{credits()}
 <div class="rs-guides"><h3>Related guides</h3><ul class="glist">{guides}</ul></div></div></section>
-<section class="cta"><div class="wrap"><h2>{escape(kind.name)} report for your date.</h2>
-<p>{PRICE} for one PDF, from public NOAA and NWS records. {a["pages"]} pages in the sample.</p>{_start(s.slug)}</div></section>"""
+<section class="cta cta-check"><div class="wrap"><h2>{escape(kind.name)}: the weather at the location that day.</h2>
+<p>Check for free first. The report is {PRICE} for one PDF, from public NOAA and NWS records.</p>
+{check.form(check.US_PATH, check.US_WORDS, "/api", kind=s.slug, variant="plain")}</div></section>"""
 
 
 PAGES = {TYPES[s.slug].path: Page(path=TYPES[s.slug].path, title=s.title, h1=s.h1, eyebrow="Report",

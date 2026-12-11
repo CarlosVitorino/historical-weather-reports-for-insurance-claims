@@ -438,9 +438,12 @@ US_PAGE = Page(
 
 
 # -- the US hooks: the homepage hero, the storm pages, the guides ---------------------------------------------------
-def us_hero() -> str:
-    return form(US_PATH, US_WORDS, "/api", variant="hero", max_day=date.today() - timedelta(days=1),
-                order_href="/order")
+def us_hero(kind: str = "", sample_href: str = "", order_href: str = "/order") -> str:
+    w = US_WORDS
+    if sample_href:
+        w = Words(*[sample_href if f == "sample_href" else getattr(w, f) for f in Words.__dataclass_fields__])
+    return form(US_PATH, w, "/api", kind=kind, variant="hero", max_day=date.today() - timedelta(days=1),
+                order_href=order_href)
 
 
 def us_box(price: str, day: date | None = None, where: str = "", kind: str = "", sticky: bool = False) -> str:

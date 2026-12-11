@@ -408,8 +408,7 @@ def _start(kind: str, label: str, lang: str) -> str:
 
 
 def _hero_action(r: "Releve", price: str, sample_btn: str, pdf: str, lang: str) -> str:
-    """Wind and hail: the free check first (fr/check.py), the report after it. Rain, frost and road accidents need
-    what only the report reads, so their pages keep the direct order button."""
+    """The free check first (fr/check.py), the report after it; a kind outside CHECK_KINDS keeps the order button."""
     t = tr(lang)
     if r.kind in fr_check.CHECK_KINDS:
         return (f'<div class="hero-check">{fr_check.hero(lang, r.kind, sample_href=pdf or f"{home(lang)}#exemple",

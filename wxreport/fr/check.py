@@ -13,7 +13,7 @@ from ..check import Page, Result, Words, box as check_box, check_href, form as c
 from ..geo import bearing_deg
 from ..snapshot import SourceUnavailable
 from . import checkdata
-from . import EN_PREFIX, MIN_DATE, PREFIX, home, tr
+from . import EN_PREFIX, KINDS, MIN_DATE, PREFIX, home, tr
 from .fmt import station_label
 from .storms import km
 from .wind import EXPOSED, HISTORY_FROM, STORM_KMH, lowland, named_for
@@ -352,10 +352,10 @@ def page(lang: str, price: str, day: date) -> Page:
 
 
 # -- the hooks: heroes, storm pages, guides ----------------------------------------------------------------------------
-# Claim types where the free check has something to say (wind, hail, thunderstorms). Rain, frost and road accidents
-# need what only the report reads (rain at the address, hourly temperature, visibility): those pages keep their direct
-# order button.
-CHECK_KINDS = ("", "full", "tempete", "grele")
+# Claim types whose pages lead with the free check: all of them, since it gives the day's temperatures, rain, gusts,
+# thunderstorms, hail, snow and frost. The report adds what only it reads (rain at the address, the hour by hour,
+# visibility, warnings).
+CHECK_KINDS = ("", "full", *KINDS)
 
 
 def yesterday() -> date:
@@ -388,9 +388,9 @@ def box(lang: str, price: str, day: date | None = None, where: str = "", kind: s
                            f"{day:%b}?") if sticky else "", t("Vérifier gratuitement", "Check for free"))
     return check_box(t(f"Vérifier une adresse{' à ' + where if where else ''} à une date",
                        f"Check an address{' in ' + where if where else ''} on a date"),
-                     t(f"Gratuit : ce que les stations Météo-France les plus proches ont mesuré ce jour-là (rafales, "
-                       f"orage, grêle, vigilance). Le relevé PDF complet est à {price}.",
-                       f"Free: what the nearest Météo-France stations measured that day (gusts, thunderstorms, hail, "
-                       f"warnings). The full PDF report is {price}."), f,
+                     t(f"Gratuit : ce que les stations Météo-France les plus proches ont mesuré ce jour-là (températures, "
+                       f"pluie, rafales, orage, grêle). Le relevé PDF complet est à {price}.",
+                       f"Free: what the nearest Météo-France stations measured that day (temperatures, "
+                       f"rain, gusts, thunderstorms, hail). The full PDF report is {price}."), f,
                      t("Que s'est-il passé chez vous ?", "What happened at your address?") if sticky else "",
                      t("Vérifier gratuitement", "Check for free"))
