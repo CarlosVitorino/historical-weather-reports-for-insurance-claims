@@ -334,5 +334,6 @@ def test_directory_links_only_in_home_footer(env):
     for url in ("https://startuptrusted.com?ref=weatherevidence.com",
                 "https://findly.tools/weather-evidence?utm_source=weather-evidence",
                 "https://saasgrow.app?ref=weatherevidence.com"):
-        assert f'href="{url}" target="_blank" rel="noopener"' in home and url not in guide
+        assert f'href="{url}" target="_blank" rel="noopener' in home and url not in guide
+    assert '<img src="https://startuptrusted.com/api/badge?type=featured&style=light"' in home
     assert client.get("/press").status_code == 404

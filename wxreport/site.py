@@ -1108,12 +1108,22 @@ they are not certified records or expert opinions.</p></div>
 
 # Directory listings ask for a link back on the home page while they verify it. Small print in the home page's footer
 # only, and temporary: remove it once the listings are confirmed (docs/reports/Backlinks - free listings ...).
-LISTED_ON = [("StartupTrusted", "https://startuptrusted.com?ref=weatherevidence.com"),
-             ("Findly.tools", "https://findly.tools/weather-evidence?utm_source=weather-evidence"),
-             ("SaaSGrow", "https://saasgrow.app?ref=weatherevidence.com")]
-HOME_FOOTER = FOOTER.replace("</div></div></footer>", '<p class="listed" style="font-size:.75em;opacity:.6">Listed on '
-                             + " · ".join(f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in LISTED_ON)
-                             + "</p></div></div></footer>")
+# The directories' own embed code, verbatim: their checkers look for it as given, image included (the image loads
+# from their server). Shrunk by CSS rather than by editing the snippets.
+LISTED_ON = [
+    '''<a href="https://startuptrusted.com?ref=weatherevidence.com" target="_blank" rel="noopener">
+  <img src="https://startuptrusted.com/api/badge?type=featured&style=light" alt="Weather Evidence on StartupTrusted" width="240" height="54" />
+</a>''',
+    '''<a href="https://findly.tools/weather-evidence?utm_source=weather-evidence" target="_blank" rel="noopener noreferrer">
+  <img src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" />
+</a>''',
+    '''<a href="https://saasgrow.app?ref=weatherevidence.com" target="_blank" rel="noopener">
+  <img src="https://saasgrow.app/api/badge?type=featured&style=light" alt="Weather Evidence on SaaSGrow" width="240" height="54" />
+</a>''',
+]
+HOME_FOOTER = FOOTER.replace("</div></div></footer>", "<style>.listed{display:flex;gap:8px;align-items:center;"
+                             "opacity:.5}.listed img{height:18px;width:auto;display:block}</style>"
+                             '<div class="listed">' + "".join(LISTED_ON) + "</div></div></div></footer>")
 
 
 def order_form(v: dict, error: str = "", ask_coords: bool = False, title: str = "") -> str:
