@@ -162,7 +162,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def index(request: Request):
         log_view(request)
         return HTMLResponse(site.layout(
-                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
+                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True, footer=site.HOME_FOOTER,
                     url=f"{base}/", index=True, alternates=fr_web.home_alternates(base),
                     jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents)],
                     description="Hail, wind and storm records for one US address and date of loss: measured gusts "

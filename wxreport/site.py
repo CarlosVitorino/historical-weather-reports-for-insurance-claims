@@ -1106,6 +1106,15 @@ they are not certified records or expert opinions.</p></div>
 <p>Support: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
 <p>{DOMAIN} · Payments processed by Creem, our merchant of record</p></div></div></footer>"""
 
+# Directory listings ask for a link back on the home page while they verify it. Small print in the home page's footer
+# only, and temporary: remove it once the listings are confirmed (docs/reports/Backlinks - free listings ...).
+LISTED_ON = [("StartupTrusted", "https://startuptrusted.com?ref=weatherevidence.com"),
+             ("Findly.tools", "https://findly.tools/weather-evidence?utm_source=weather-evidence"),
+             ("SaaSGrow", "https://saasgrow.app?ref=weatherevidence.com")]
+HOME_FOOTER = FOOTER.replace("</div></div></footer>", '<p class="listed" style="font-size:.75em;opacity:.6">Listed on '
+                             + " · ".join(f'<a href="{u}" target="_blank" rel="noopener">{n}</a>' for n, u in LISTED_ON)
+                             + "</p></div></div></footer>")
+
 
 def order_form(v: dict, error: str = "", ask_coords: bool = False, title: str = "") -> str:
     g = lambda k: escape(str(v.get(k) or ""), quote=True)  # noqa: E731

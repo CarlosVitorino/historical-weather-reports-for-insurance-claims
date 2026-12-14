@@ -326,3 +326,13 @@ def test_admin_buttons_refuse_cross_site_posts(env):
                        follow_redirects=False).status_code == 403
     assert client.post(url, auth=("a", "pw"), headers={"origin": "https://reports.test"},
                        follow_redirects=False).status_code == 303
+
+
+def test_directory_links_only_in_home_footer(env):
+    _, client, _ = env
+    home, guide = client.get("/").text, client.get("/methodology").text
+    for url in ("https://startuptrusted.com?ref=weatherevidence.com",
+                "https://findly.tools/weather-evidence?utm_source=weather-evidence",
+                "https://saasgrow.app?ref=weatherevidence.com"):
+        assert f'href="{url}" target="_blank" rel="noopener"' in home and url not in guide
+    assert client.get("/press").status_code == 404
