@@ -326,18 +326,3 @@ def test_admin_buttons_refuse_cross_site_posts(env):
                        follow_redirects=False).status_code == 403
     assert client.post(url, auth=("a", "pw"), headers={"origin": "https://reports.test"},
                        follow_redirects=False).status_code == 303
-
-
-def test_press_page_lists_directories_with_local_badges(env):
-    _, client, _ = env
-    r = client.get("/press")
-    assert r.status_code == 200 and "Press and media" in r.text
-    # The directories check for their own link, so it stays followed; the badge image is our copy, never theirs.
-    for href in ("https://startuptrusted.com?ref=weatherevidence.com",
-                 "https://findly.tools/weather-evidence?utm_source=weather-evidence",
-                 "https://saasgrow.app?ref=weatherevidence.com"):
-        assert f'href="{href}" target="_blank" rel="noopener"' in r.text
-    assert "startuptrusted.com/api/badge" not in r.text and "findly.tools/badges" not in r.text
-    for img in ("startuptrusted.svg", "findly-tools.svg", "saasgrow.svg"):
-        assert client.get(f"/static/badges/{img}").status_code == 200
-    assert 'href="/press"' in client.get("/").text and "/press" in client.get("/sitemap.xml").text

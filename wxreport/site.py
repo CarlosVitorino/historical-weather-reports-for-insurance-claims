@@ -1101,7 +1101,7 @@ they are not certified records or expert opinions.</p></div>
 <a href="/certified-weather-records">Certified records</a><a href="/storm-reports">Storm Reports</a>
 <a href="/guides">Guides</a><a href="/#faq">FAQ</a>
 <a href="/order">Order</a></p>
-<p class="links"><a href="/press">Press</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/imprint">Imprint</a>
+<p class="links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/imprint">Imprint</a>
 <a href="/fr" hreflang="fr" lang="fr">France (français)</a></p>
 <p>Support: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
 <p>{DOMAIN} · Payments processed by Creem, our merchant of record</p></div></div></footer>"""
