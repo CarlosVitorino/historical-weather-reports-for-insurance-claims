@@ -337,3 +337,6 @@ def test_directory_links_only_in_home_footer(env):
         assert f'href="{url}" target="_blank" rel="noopener' in home and url not in guide
     assert '<img src="https://startuptrusted.com/api/badge?type=featured&style=light"' in home
     assert client.get("/press").status_code == 404
+    fr = client.get("/fr").text   # the French listings point at /fr
+    assert '<img src="https://startuptrusted.com/api/badge?type=featured&style=light"' in fr
+    assert "startuptrusted.com" not in client.get("/fr/guides").text

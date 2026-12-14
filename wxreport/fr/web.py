@@ -126,11 +126,14 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     guides, pages = content.pages(price)
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
-             alternates=None, lang="fr", alt=None):
-        """alt: this page's French and English addresses, for the header's language switch."""
+             alternates=None, lang="fr", alt=None, listed=False):
+        """alt: this page's French and English addresses, for the header's language switch.
+        listed: the home page, which carries the directory badges in its footer."""
+        foot = fr_site.footer(lang)
         return HTMLResponse(site.layout(title, body, refresh, description=description, map_assets=map_assets,
                                         url=url, index=index, jsonld=jsonld, lang=lang,
-                                        nav=fr_site.nav(prices[lang], lang, alt), footer=fr_site.footer(lang),
+                                        nav=fr_site.nav(prices[lang], lang, alt),
+                                        footer=site.with_listed(foot) if listed else foot,
                                         home=home(lang), alternates=alternates))
 
     def inner(title, heading, body, eyebrow="", refresh=None, map_assets=False, lang="fr", alt=None):
@@ -144,7 +147,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         log_view(request)
         return page(f"Relevé météo à l'adresse pour l'assurance, moins cher qu'un certificat d'intempérie — {price}",
                     fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
-                    alternates=home_alternates(base),
+                    alternates=home_alternates(base), listed=True,
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",
                              "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents_fr)],
                     description=f"Vent, pluie, grêle, gel, neige, brouillard et vigilances Météo-France à votre "
@@ -610,7 +613,8 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         lang = lang_of(o.get("lang"))
         t = tr(lang)
         return inner(t("Vérifiez votre commande", "Check your order"), t("Vérifiez votre commande", "Check your order"),
-                     fr_site.confirm(o, prices[lang], oid, token, back_link(o), ready, error, lang),
+                     fr_site.confirm(o, prices[lang], oid, token, back_link(o), ready, error, lang)
+                     + site.checkout_beacon(oid, "fr"),
                      eyebrow=t("Étape 2 sur 3", "Step 2 of 3"), map_assets=True, lang=lang,
                      alt=private_alt(f"{PREFIX}/commande/{oid}/{token}"))
 

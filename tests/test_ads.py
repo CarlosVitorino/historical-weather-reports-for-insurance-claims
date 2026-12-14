@@ -70,10 +70,13 @@ def test_scrub_hides_order_addresses():
           s("event", {{url: "https://weatherevidence.com/fr/commandes/ord_1/SECRET?lang=en", referrer: "https://checkout.creem.io/x?y=1"}}),
           s("event", {{url: "https://weatherevidence.com/orders/ord_1/SECRET", referrer: ""}}),
           s("event", {{url: "https://weatherevidence.com/fr?utm_source=google&utm_term=relev%C3%A9&gclid=G", referrer: ""}}),
+          s("event", {{url: "https://weatherevidence.com/order/ord_1/SECRET", referrer: ""}}),
+          s("event", {{url: "https://weatherevidence.com/fr/commande/ord_1/SECRET?lang=en", referrer: ""}}),
         ]));"""], capture_output=True, text=True, check=False)
     if out.returncode != 0 and "not found" in out.stderr:
         pytest.skip("node not installed")
-    fr, us, landing = json.loads(out.stdout)
+    fr, us, landing, confirm, fr_confirm = json.loads(out.stdout)
+    assert confirm["url"] == fr_confirm["url"] == "https://weatherevidence.com/order/confirm"
     assert fr["url"] == us["url"] == "https://weatherevidence.com/orders/paid"
     assert fr["referrer"] == "https://checkout.creem.io"
     assert "utm_term=relev" in landing["url"] and "gclid" not in landing["url"]

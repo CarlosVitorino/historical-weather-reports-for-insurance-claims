@@ -32,13 +32,16 @@ def test_no_tracker_without_a_website_id(tmp_path):
     site.configure_analytics("", "")   # leave the module as the other tests expect it
 
 
-def test_order_pages_carry_no_tracker(env):  # noqa: F811
+def test_order_pages_send_no_page_view(env):  # noqa: F811
     _, client, _ = env
     site.configure_analytics(SITE_ID, "https://reports.test")
     try:
         oid, token = place_order(client)
-        assert "/u/script.js" not in client.get(f"/order/{oid}/{token}").text   # the address holds the token
-        assert "/u/script.js" not in client.get(f"/orders/{oid}/{token}").text
+        # The address holds the token: the confirm page sends funnel events only (auto-track off, address scrubbed).
+        confirm = client.get(f"/order/{oid}/{token}").text
+        assert confirm.count("/u/script.js") == 1 and 'data-auto-track="false"' in confirm
+        assert '"order_confirm"' in confirm and '"checkout_start"' in confirm and '{"market": "us"}' in confirm
+        assert "/u/script.js" not in client.get(f"/orders/{oid}/{token}").text   # unpaid: nothing to report
     finally:
         site.configure_analytics("", "")
 

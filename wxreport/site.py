@@ -967,21 +967,39 @@ def configure_analytics(website_id: str, base_url: str) -> None:
         'data-exclude-hash="true" data-before-send="weScrub"></script>')
 
 
+def _private_tracker() -> str:
+    """Umami on a private order page: auto-track off, so no page view is sent, and weScrub replaces the page address
+    (it holds the order token) with a fixed one (/order/confirm or /orders/paid). Same browser, so Umami ties the
+    events to the visit's campaign tags."""
+    website_id, host = _UMAMI
+    return (f'<script defer src="{asset("analytics.js")}"></script>'
+            f'<script defer src="/u/script.js" data-website-id="{website_id}" data-domains="{escape(host, quote=True)}" '
+            'data-auto-track="false" data-exclude-hash="true" data-before-send="weScrub"></script>')
+
+
+def checkout_beacon(oid: str, market: str) -> str:
+    """The confirm-and-pay page: "order_confirm" once per order when it is first shown, "checkout_start" when Pay is
+    pressed (pressed, not paid: "purchase" says paid)."""
+    if not _UMAMI:
+        return ""
+    data = json.dumps({"market": market})
+    key = json.dumps("we_confirm_" + oid)
+    return (_private_tracker() + '<script>addEventListener("load",function(){try{var k=' + key + ';'
+            'if(!window.umami)return;if(!localStorage.getItem(k)){umami.track("order_confirm",' + data + ');'
+            'localStorage.setItem(k,"1")}document.addEventListener("submit",function(e){'
+            'if(/\\/(checkout|paiement)$/.test(e.target.getAttribute("action")||""))'
+            'umami.track("checkout_start",' + data + ')},true)}catch(e){}});</script>')
+
+
 def purchase_beacon(oid: str, amount_cents: int | None, currency: str | None, market: str) -> str:
-    """The one Umami event on a private page: "purchase", with revenue and currency for Umami's Revenue and
-    Attribution reports, sent once per order (localStorage) when its status page first shows a confirmed payment.
-    The tracker runs with auto-track off, so no page view is sent, and weScrub replaces the page address (it holds
-    the order token) with /orders/paid. Same browser, so Umami ties the sale to the visit's campaign tags."""
+    """The one Umami event on the status page: "purchase", with revenue and currency for Umami's Revenue and
+    Attribution reports, sent once per order (localStorage) when its status page first shows a confirmed payment."""
     if not _UMAMI or not amount_cents:
         return ""
-    website_id, host = _UMAMI
     data = json.dumps({"revenue": round(amount_cents / 100, 2), "currency": (currency or "USD").upper(),
                        "market": market})
     key = json.dumps("we_paid_" + oid)
-    return (f'<script defer src="{asset("analytics.js")}"></script>'
-            f'<script defer src="/u/script.js" data-website-id="{website_id}" data-domains="{escape(host, quote=True)}" '
-            'data-auto-track="false" data-exclude-hash="true" data-before-send="weScrub"></script>'
-            '<script>addEventListener("load",function(){try{var k=' + key + ';'
+    return (_private_tracker() + '<script>addEventListener("load",function(){try{var k=' + key + ';'
             'if(localStorage.getItem(k)||!window.umami)return;'
             'umami.track("purchase",' + data + ');localStorage.setItem(k,"1")}catch(e){}});</script>')
 
@@ -1121,9 +1139,16 @@ LISTED_ON = [
   <img src="https://saasgrow.app/api/badge?type=featured&style=light" alt="Weather Evidence on SaaSGrow" width="240" height="54" />
 </a>''',
 ]
-HOME_FOOTER = FOOTER.replace("</div></div></footer>", "<style>.listed{display:flex;gap:8px;align-items:center;"
-                             "opacity:.5}.listed img{height:18px;width:auto;display:block}</style>"
-                             '<div class="listed">' + "".join(LISTED_ON) + "</div></div></div></footer>")
+
+
+def with_listed(footer: str) -> str:
+    """A home page's footer (US and /fr) with the directory badges added at the bottom."""
+    return footer.replace("</div></div></footer>", "<style>.listed{display:flex;gap:8px;align-items:center;"
+                          "opacity:.5}.listed img{height:18px;width:auto;display:block}</style>"
+                          '<div class="listed">' + "".join(LISTED_ON) + "</div></div></div></footer>")
+
+
+HOME_FOOTER = with_listed(FOOTER)
 
 
 def order_form(v: dict, error: str = "", ask_coords: bool = False, title: str = "") -> str:

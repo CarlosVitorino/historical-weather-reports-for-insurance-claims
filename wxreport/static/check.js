@@ -111,7 +111,10 @@
       return r.text();
     }).then(function (html) {
       clearInterval(timer); box.innerHTML = html; box.removeAttribute("aria-busy");
+      var buy = box.querySelector("[data-check-order]");
+      if (window.weTrack) weTrack("check_result", { level: buy ? buy.getAttribute("data-level") || "none" : "none" });
     }).catch(function () {
+      if (window.weTrack) weTrack("check_result", { level: "error" });
       clearInterval(timer);
       box.innerHTML = '<p class="err" role="alert"></p>';
       box.querySelector(".err").textContent = box.getAttribute("data-failed") || "";

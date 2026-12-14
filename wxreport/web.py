@@ -537,7 +537,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
 place a pin on the building.</p>
 <p class="fine">Payment is processed by Creem (creem.io), our reseller and merchant of record, which also issues your
 receipt. By paying you agree to our <a href="/terms">Terms</a> and <a href="/refunds">Refund policy</a>. The report
-is built and delivered straight away.</p></div>""", eyebrow="Step 2 of 3", map_assets=True)
+is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}""", eyebrow="Step 2 of 3",
+                          map_assets=True)
 
     @app.post("/order/{oid}/{token}/checkout")
     def checkout(request: Request, oid: str, token: str, ads_ok: str = Form("")):
