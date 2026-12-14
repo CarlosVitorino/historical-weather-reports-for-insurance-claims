@@ -97,3 +97,24 @@ flagged earlier as the realistic AOV lever.
 The next concrete move is either **(1) scope the storm-event pages build** (data pipeline, template,
 one launch region) or **(2) draft the community playbook** (which subreddits, what to answer, how to
 link without spamming). Pick one and we start it.
+
+---
+
+## Update 2026-12-11: backlinks
+
+The November link outreach (16 emails and 3 contact forms, sent by hand) got no replies. The diagnosis and the new
+plan are in two companion documents:
+
+- [`Backlinks - why outreach got no replies and what to do next.md`](Backlinks%20-%20why%20outreach%20got%20no%20replies%20and%20what%20to%20do%20next.md):
+  why nobody replied (too few emails, no follow-ups, an ask that gave the recipient nothing, shared inboxes, replies
+  not tracked) and a list of link targets in France and the US.
+- [`Backlinks - free listings and automated outreach.md`](Backlinks%20-%20free%20listings%20and%20automated%20outreach.md):
+  the founder's chosen focus. It has two parts:
+  - free or cheap listings: data.gouv.fr reuse, AlternativeTo, SaaSHub, Product Hunt and others;
+  - outreach that runs on its own: storm-triggered emails to the press and to roofers, automatic follow-ups, AI that
+    checks each prospect, AI-filtered journalist requests.
+
+  It also sets the rules automatic sending must follow: a separate sending domain, a postal address in every email,
+  and business addresses only.
+
+Next step decided: connect Umami (and OpenSEO) so the listings and targets come from real referrer and backlink data.

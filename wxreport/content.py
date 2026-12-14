@@ -458,11 +458,60 @@ the insurer does. {PRICE}.</p>
 {CTA}""")
 
 
+# Contacts and logos for journalists and bloggers, plus the directories that list us. The badges are copies served from
+# /static/badges, so a visitor's browser contacts no third party (see the privacy policy). The links stay followed:
+# the directories check for them.
+_BADGES = [
+    ("https://startuptrusted.com?ref=weatherevidence.com", "startuptrusted.svg", f"{BRAND} on StartupTrusted", 240, 54),
+    ("https://findly.tools/weather-evidence?utm_source=weather-evidence", "findly-tools.svg", "Featured on Findly.tools",
+     175, 55),
+    ("https://saasgrow.app?ref=weatherevidence.com", "saasgrow.svg", f"{BRAND} on SaaSGrow", 240, 54),
+]
+_BADGE_ROW = "".join(
+    f'<a href="{href}" target="_blank" rel="noopener"><img src="/static/badges/{img}" alt="{alt}" '
+    f'width="{w * 28 // h}" height="28" loading="lazy"></a>' for href, img, alt, w, h in _BADGES)
+
+PRESS = Page(
+    path="/press",
+    title=f"Press and media — {BRAND}",
+    h1="Press and media",
+    eyebrow="Press",
+    description=f"Contact, logos and facts about {BRAND} for journalists and bloggers, and how to quote figures from "
+                "our free Storm Reports pages.",
+    updated=date(2026, 12, 11),
+    body=f"""
+<p class="lede">For journalists, bloggers and anyone writing about storm damage and insurance claims.</p>
+
+<h2>About {BRAND}</h2>
+<p>{BRAND} shows what the weather did at one address on one date. A free check gives what the nearest stations
+measured and whether hail, damaging wind or a tornado was reported nearby. The {PRICE} PDF report adds measured
+gusts at named stations, National Weather Service warnings, storm reports, radar hail and lightning, each with its
+distance from the property. Everything comes from public NOAA and NWS records; how it is built is on
+<a href="/methodology">the methodology page</a>. There is also a <a href="/fr" hreflang="fr" lang="fr">French
+edition</a> built on Météo-France data.</p>
+
+<h2>Quoting our figures</h2>
+<p>You are welcome to quote the figures on our free <a href="/storm-reports">Storm Reports</a> pages (hail reports,
+measured gusts and warnings by city and date). Please link to the page you quote. Each figure names the station or
+report it comes from, so you can check it at the source.</p>
+
+<h2>Contact and files</h2>
+<p>Press contact: <a href="mailto:support@weatherevidence.com">support@weatherevidence.com</a></p>
+<p>Logo: <a href="/static/brand/weather-evidence-mark.png">square (PNG)</a> ·
+<a href="/static/brand/weather-evidence-logo.png">wide (PNG)</a> ·
+Sample report: <a href="/static/sample-report.pdf">PDF</a></p>
+
+<p class="updated" style="margin-top:2.5em">Listed on</p>
+<p class="badges" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;opacity:.8">{_BADGE_ROW}</p>
+""",
+)
+
 GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]
-PAGES = {p.path: p for p in [METHODOLOGY, CERTIFIED, *GUIDES]}
+PAGES = {p.path: p for p in [METHODOLOGY, CERTIFIED, PRESS, *GUIDES]}
 # Chosen by hand so that every guide is linked: the case guides are what a reader of the others goes to next.
 RELATED = {p.path: related for p, related in [
     (METHODOLOGY, [GUIDE_NOAA, GUIDE_INSURER, CERTIFIED]),
+    (PRESS, []),
     (CERTIFIED, [GUIDE_INSURER, GUIDE_NOAA, GUIDE_DATE]),
     (GUIDE_NOAA, [GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]),
     (GUIDE_DATE, [GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]),
