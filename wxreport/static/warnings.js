@@ -160,7 +160,8 @@
       '<div class="wn-regions">' + (regionOpts || '<p class="wn-empty">' + esc(T.none) + "</p>") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
-      '<button type="button" class="wn-chip wn-filterbtn" data-sheet="1">' + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>";
+      '<div class="wn-mbar"><button type="button" class="wn-chip wn-filterbtn" data-sheet="1">' + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
+      '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div></div>";
   }
 
   // -- page ---------------------------------------------------------------------------------------------------------

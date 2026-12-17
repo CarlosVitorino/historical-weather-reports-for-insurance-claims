@@ -91,7 +91,7 @@ CSS = """<style>
 .wn-side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding-right:4px}
 .wn-side h4{font:600 .72rem/1.3 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:18px 0 6px;display:flex;justify-content:space-between;align-items:center}
 .wn-side h4:first-of-type{margin-top:0}
-.wn-sideh,.wn-sidef,.wn-filterbtn{display:none}
+.wn-sideh,.wn-sidef,.wn-mbar{display:none}
 .wn-seg{display:flex;background:#e8ecf1;border-radius:9px;padding:3px;gap:3px;margin:0 0 8px}
 .wn-seg button{flex:1;border:0;background:none;padding:6px 0;border-radius:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
 .wn-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
@@ -143,15 +143,17 @@ CSS = """<style>
 .wn-legend .wn-link{margin-left:auto;font-size:.82rem}
 @media (max-width:900px){
  .wn-layout{grid-template-columns:1fr;gap:12px}
- .wn-filterbtn{display:inline-flex;align-items:center;order:-1;justify-self:start}
+ .wn-mbar{display:flex;gap:10px;align-items:center;order:-1}.wn-mbar .wn-seg{margin:0;flex:1;max-width:220px;margin-left:auto}
+ .wn-filterbtn{display:inline-flex;align-items:center}
  .wn-side{display:none;position:fixed;inset:0;top:auto;max-height:85vh;z-index:60;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 40px rgba(7,17,31,.25);padding:0 18px 0}
  .wn-side.open{display:block;box-shadow:0 0 0 100vmax rgba(7,17,31,.45)}
  .wn-sideh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;padding:14px 0 10px;z-index:1}
  .wn-sideh b{color:var(--ink);font-size:1.05rem}.wn-close{border:0;background:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--muted)}
  .wn-sidef{display:block;position:sticky;bottom:0;background:#fff;padding:12px 0 16px;margin-top:12px}.wn-sidef .btn{width:100%}
  .wn-regions{max-height:none}
+ .wn-legend .wn-link{display:none}.wn-legend span{white-space:nowrap}
 }
-@media (max-width:560px){.wn{padding:22px 14px 56px}.wn-hint{display:none}.wn-mainh span{display:none}}
+@media (max-width:560px){.wn{padding:18px 14px 56px}.wn-head .lede,.wn-head .eyebrow{display:none}.wn-head>div:first-child{width:100%}.wn-head h1{font-size:1.5rem;margin:0 0 2px}.wn-tabs{width:100%}.wn-tabs button{flex:1}.wn-layout{margin-top:14px}.wn-hint{display:none}.wn-mainh span{display:none}}
 </style>"""
 
 
