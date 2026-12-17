@@ -1,6 +1,6 @@
 /* The /warnings page: a map and a list of the official warnings in force (Europe: MeteoAlarm, US: NWS).
    Data: /api/warnings.json (refreshed by the server every 15 minutes). Base maps: static/warnings/*.json.
-   State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&view=ended) so a filtered view can be shared. */
+   State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&view=ended&mode=list) so a filtered view can be shared. */
 (function () {
   "use strict";
   var root = document.getElementById("wn");
@@ -34,12 +34,14 @@
     regions: new Set((q.get("r") || "").split(",").filter(Boolean)),
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
-    open: false, search: "", shown: 50
+    mode: q.get("mode") === "list" ? "list" : "map",
+    search: "", shown: 48, sheet: false
   };
   function saveState() {
     var p = new URLSearchParams();
     if (st.tab !== root.getAttribute("data-tab")) p.set("tab", st.tab);
     if (st.view === "ended") p.set("view", "ended");
+    if (st.mode === "list") p.set("mode", "list");
     if (st.regions.size) p.set("r", Array.from(st.regions).join(","));
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
     if (st.min !== 2) p.set("min", st.min);
@@ -120,24 +122,45 @@
       m.states.filter(function (s) { return sel.has(s.code); }).map(function (s) { return '<path class="wn-selline" d="' + s.d + '"/>'; }).join("") + "</svg>";
   }
 
-  // -- region multi-select ------------------------------------------------------------------------------------------
-  function regionPicker(all) {
-    var counts = {}, max = {};
-    all.forEach(function (r) { counts[r.region] = (counts[r.region] || 0) + 1; max[r.region] = Math.max(max[r.region] || 0, r.level); });
-    var codes = Object.keys(T.regions[st.tab]).sort(function (a, b) {
+  // -- sidebar ---------------------------------------------------------------------------------------------------
+  function radio(name, value, on, label, extra) {
+    return '<label class="wn-opt"><input type="radio" name="wn-' + name + '" data-' + name + '="' + value + '"' + (on ? " checked" : "") + ">" +
+      (extra || "") + "<span>" + label + "</span></label>";
+  }
+  function sidebar(all) {
+    var hc = {}, counts = {}, max = {};
+    all.forEach(function (r) {
+      hc[r.haz] = (hc[r.haz] || 0) + 1;
+      counts[r.region] = (counts[r.region] || 0) + 1;
+      max[r.region] = Math.max(max[r.region] || 0, r.level);
+    });
+    var codes = Object.keys(T.regions[st.tab]).filter(function (c) { return counts[c] || st.regions.has(c); }).sort(function (a, b) {
       return (counts[b] || 0) - (counts[a] || 0) || regionName(st.tab, a).localeCompare(regionName(st.tab, b), LOCALE);
     });
-    var label = st.regions.size ? T.pick.some.replace("{n}", st.regions.size) : T.pick.all[st.tab];
     var s = st.search.toLowerCase();
-    var opts = codes.filter(function (c) { return !s || regionName(st.tab, c).toLowerCase().indexOf(s) >= 0 || c.toLowerCase() === s; }).map(function (c) {
-      return '<label class="wn-opt' + (counts[c] ? "" : " none") + '"><input type="checkbox" data-pick="' + c + '"' + (st.regions.has(c) ? " checked" : "") + ">" +
+    var regionOpts = codes.filter(function (c) { return !s || regionName(st.tab, c).toLowerCase().indexOf(s) >= 0 || c.toLowerCase() === s; }).map(function (c) {
+      return '<label class="wn-opt"><input type="checkbox" data-pick="' + c + '"' + (st.regions.has(c) ? " checked" : "") + ">" +
         '<i class="wn-lv k' + (max[c] || 0) + '"></i><span>' + esc(regionName(st.tab, c)) + '</span><span class="n">' + (counts[c] || 0) + "</span></label>";
     }).join("");
-    return '<div class="wn-pick' + (st.open ? " open" : "") + '"><button type="button" class="wn-chip wn-pickbtn' + (st.regions.size ? " on" : "") + '" aria-expanded="' + st.open + '" data-pickbtn>' +
-      esc(label) + ' <span aria-hidden="true">▾</span></button>' +
-      '<div class="wn-pop" role="dialog" aria-label="' + esc(T.pick.title[st.tab]) + '"><input type="search" class="wn-psearch" placeholder="' + esc(T.pick.search[st.tab]) + '" value="' + esc(st.search) + '" data-psearch>' +
-      '<div class="wn-opts">' + (opts || '<p class="wn-empty">' + esc(T.none) + "</p>") + "</div>" +
-      '<div class="wn-pfoot"><button type="button" class="wn-link" data-pclear>' + esc(T.pick.clear) + '</button><button type="button" class="btn btn-navy wn-pdone" data-pdone>' + esc(T.pick.done) + "</button></div></div></div>";
+    var active = st.haz.size + st.regions.size + (st.min !== 2 ? 1 : 0);
+    return '<aside class="wn-side' + (st.sheet ? " open" : "") + '" aria-label="' + esc(T.filters) + '">' +
+      '<div class="wn-sideh"><b>' + esc(T.filters) + '</b><button type="button" class="wn-close" data-sheet="0" aria-label="' + esc(T.close) + '">×</button></div>' +
+      '<h4>' + esc(T.show) + "</h4>" +
+      '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div>" +
+      radio("view", "active", st.view === "active", esc(T.views.active) + ' <span class="n">' + DATA[st.tab].active.length + "</span>") +
+      radio("view", "ended", st.view === "ended", esc(T.views.ended) + ' <span class="n">' + DATA[st.tab].ended.length + "</span>") +
+      '<h4>' + esc(T.hazard) + "</h4>" +
+      HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
+        return '<label class="wn-opt"><input type="checkbox" data-h="' + h + '"' + (st.haz.has(h) ? " checked" : "") + ">" + ic(h) + "<span>" + esc(T.hazards[h]) + '</span><span class="n">' + (hc[h] || 0) + "</span></label>";
+      }).join("") +
+      '<h4>' + esc(T.level) + "</h4>" +
+      [2, 3, 4].map(function (l) { return radio("min", l, st.min === l, esc(lvlName(st.tab, l)) + (l < 4 ? " " + esc(T.andUp) : ""), '<i class="wn-lv k' + l + '"></i>'); }).join("") +
+      '<h4>' + esc(T.pick.title[st.tab]) + (st.regions.size ? ' <button type="button" class="wn-link" data-pclear>' + esc(T.pick.clear) + "</button>" : "") + "</h4>" +
+      (codes.length > 8 ? '<input type="search" class="wn-psearch" placeholder="' + esc(T.pick.search[st.tab]) + '" value="' + esc(st.search) + '" data-psearch>' : "") +
+      '<div class="wn-regions">' + (regionOpts || '<p class="wn-empty">' + esc(T.none) + "</p>") + "</div>" +
+      '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
+      "</aside>" +
+      '<button type="button" class="wn-chip wn-filterbtn" data-sheet="1">' + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>";
   }
 
   // -- page ---------------------------------------------------------------------------------------------------------
@@ -146,73 +169,56 @@
   function render() {
     if (!DATA) return;
     var key = [st.tab, st.view, Array.from(st.regions).join(), Array.from(st.haz).join(), st.min].join("|");
-    if (key !== lastKey) { st.shown = 50; lastKey = key; }
+    if (key !== lastKey) { st.shown = 48; lastKey = key; }
     var all = rows();
     var base = filtered(true);
     var list = filtered(false);
-    var hc = {};
-    all.forEach(function (r) { hc[r.haz] = (hc[r.haz] || 0) + 1; });
     root.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === st.tab); b.setAttribute("aria-selected", b.getAttribute("data-tab") === st.tab); });
     var stale = st.tab === "us" ? DATA.us.ok === false : Object.keys(DATA.eu.countries || {}).filter(function (k) { return DATA.eu.countries[k] !== "ok"; });
     var staleNote = (stale === true || (stale.length && stale.length > 0))
       ? '<p class="wn-stale">' + esc(stale === true ? T.stale.us : T.stale.eu.replace("{list}", stale.map(function (c) { return regionName("eu", c); }).join(", "))) + "</p>" : "";
 
-    var chips = HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
-      return '<button type="button" class="wn-chip' + (st.haz.has(h) ? " on" : "") + '" data-h="' + h + '" aria-pressed="' + st.haz.has(h) + '">' + ic(h) + esc(T.hazards[h]) + '<span class="n">' + (hc[h] || 0) + "</span></button>";
-    }).join("");
-    var levels = [2, 3, 4].map(function (l) {
-      return '<button type="button" class="wn-chip' + (st.min === l ? " on" : "") + '" data-min="' + l + '" aria-pressed="' + (st.min === l) + '"><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + (l < 4 ? "+" : "") + "</button>";
-    }).join("");
-    var selected = Array.from(st.regions).map(function (c) {
-      return '<button type="button" class="wn-chip wn-sel" data-unpick="' + c + '" aria-label="' + esc(T.remove + " " + regionName(st.tab, c)) + '">' + esc(regionName(st.tab, c)) + " ✕</button>";
-    }).join("");
-
-    var head = st.regions.size ? Array.from(st.regions).map(function (c) { return regionName(st.tab, c); }).join(", ") : T.pick.all[st.tab];
-    var items = list.slice(0, st.shown).map(function (r) {
-      var area = r.area.length > 160 ? r.area.slice(0, 157) + "…" : r.area;
-      var timeLine = st.view === "ended"
-        ? esc(T.ended) + " " + when(r.ends)
-        : esc(T.from) + " " + when(r.onset) + "<br>" + esc(T.to) + " " + when(r.ends);
-      return '<li class="wn-row"><i class="wn-lv k' + r.level + '" title="' + esc(lvlName(r.tab, r.level)) + '"></i>' + ic(r.haz) +
-        '<div class="wn-main"><a class="wn-ev" href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(r.title) + "</a>" +
-        '<div class="wn-ar">' + esc(area) + ", <b>" + esc(regionName(r.tab, r.region)) + "</b></div>" +
-        '<div class="wn-by">' + esc(r.sender) + (r.sent ? " · " + esc(T.issued) + " " + when(r.sent) : "") + "</div>" + reportLink(r) + "</div>" +
-        '<div class="wn-when">' + timeLine + "</div></li>";
-    }).join("");
-    var more = list.length > st.shown ? '<li class="wn-more"><button type="button" class="wn-chip" data-more>' + esc(T.more.replace("{n}", list.length - st.shown)) + "</button></li>" : "";
-    var empty = !list.length ? '<li class="wn-more">' + esc(st.view === "ended" ? T.emptyEnded : T.empty) + "</li>" : "";
-
-    body.innerHTML =
-      '<div class="wn-controls"><div class="wn-views" role="tablist">' +
-      '<button type="button" class="wn-view' + (st.view === "active" ? " on" : "") + '" data-view="active">' + esc(T.views.active) + ' <span class="n">' + DATA[st.tab].active.length + "</span></button>" +
-      '<button type="button" class="wn-view' + (st.view === "ended" ? " on" : "") + '" data-view="ended">' + esc(T.views.ended) + ' <span class="n">' + DATA[st.tab].ended.length + "</span></button></div>" +
-      regionPicker(all) + selected + '<div class="wn-levels">' + levels + "</div></div>" +
-      '<div class="wn-chips">' + chips + "</div>" + staleNote +
-      (st.view === "ended" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") +
-      '<div class="wn-layout"><div class="wn-map"><div class="wn-mapin">' + mapSvg(base) + '<div class="wn-tip" hidden></div>' +
-      '<div class="wn-hint">' + esc(T.hint[st.tab]) + "</div></div>" +
-      '<div class="wn-legend">' + [2, 3, 4].map(function (l) { return '<span><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + "</span>"; }).join("") + "</div></div>" +
-      '<div class="wn-list"><div class="wn-lh"><b>' + esc(head) + " · " + list.length + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div><ul>" + items + more + empty + "</ul></div></div>";
+    var head = (st.regions.size ? Array.from(st.regions).map(function (c) { return regionName(st.tab, c); }).join(", ") : T.pick.all[st.tab]) + " · " + T.count.replace("{n}", list.length);
+    var main;
+    if (st.mode === "map") {
+      main = '<div class="wn-map"><div class="wn-mapin">' + mapSvg(base) + '<div class="wn-tip" hidden></div>' +
+        '<div class="wn-hint">' + esc(T.hint[st.tab]) + "</div></div>" +
+        '<div class="wn-legend">' + [2, 3, 4].map(function (l) { return '<span><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + "</span>"; }).join("") +
+        '<button type="button" class="wn-link" data-mode="list">' + esc(T.seeList.replace("{n}", list.length)) + " →</button></div></div>";
+    } else {
+      var cards = list.slice(0, st.shown).map(function (r) {
+        var area = r.area.length > 140 ? r.area.slice(0, 137) + "…" : r.area;
+        var timeLine = st.view === "ended" ? esc(T.ended) + " " + when(r.ends) : when(r.onset) + " → " + when(r.ends);
+        return '<li class="wn-card k' + r.level + '"><div class="wn-ct">' + ic(r.haz) + '<a class="wn-ev" href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(r.title) + "</a>" +
+          '<span class="wn-pill k' + r.level + '">' + esc(lvlName(r.tab, r.level)) + "</span></div>" +
+          '<div class="wn-ar">' + esc(area) + " · <b>" + esc(regionName(r.tab, r.region)) + "</b></div>" +
+          '<div class="wn-by">' + timeLine + "<br>" + esc(r.sender) + (r.sent ? " · " + esc(T.issued) + " " + when(r.sent) : "") + "</div>" + reportLink(r) + "</li>";
+      }).join("");
+      var more = list.length > st.shown ? '<li class="wn-more"><button type="button" class="wn-chip" data-more>' + esc(T.more.replace("{n}", list.length - st.shown)) + "</button></li>" : "";
+      var empty = !list.length ? '<li class="wn-more">' + esc(st.view === "ended" ? T.emptyEnded : T.empty) + "</li>" : "";
+      main = '<ul class="wn-cards">' + cards + more + empty + "</ul>";
+    }
+    body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
+      '<div class="wn-mainh"><b>' + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
+      (st.view === "ended" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     saveState();
   }
 
   function bind() {
-    var mb = body.querySelector("[data-more]");
-    if (mb) mb.onclick = function () { st.shown += 50; render(); };
-    body.querySelectorAll("[data-h]").forEach(function (b) { b.onclick = function () { var h = b.getAttribute("data-h"); st.haz.has(h) ? st.haz.delete(h) : st.haz.add(h); render(); }; });
-    body.querySelectorAll("[data-min]").forEach(function (b) { b.onclick = function () { st.min = +b.getAttribute("data-min"); render(); }; });
-    body.querySelectorAll("[data-view]").forEach(function (b) { b.onclick = function () { st.view = b.getAttribute("data-view"); render(); }; });
-    body.querySelectorAll("[data-unpick]").forEach(function (b) { b.onclick = function () { st.regions.delete(b.getAttribute("data-unpick")); render(); }; });
-    var pb = body.querySelector("[data-pickbtn]");
-    pb.onclick = function (e) { e.stopPropagation(); st.open = !st.open; render(); if (st.open) body.querySelector("[data-psearch]").focus(); };
-    body.querySelectorAll("[data-pick]").forEach(function (c) { c.onchange = function () { var k = c.getAttribute("data-pick"); c.checked ? st.regions.add(k) : st.regions.delete(k); render(); }; });
+    function on(sel, ev, fn) { body.querySelectorAll(sel).forEach(function (el) { el[ev] = function (e) { fn(el, e); }; }); }
+    on("[data-more]", "onclick", function () { st.shown += 48; render(); });
+    on("[data-mode]", "onclick", function (b) { st.mode = b.getAttribute("data-mode"); render(); window.scrollTo({top: root.offsetTop - 70, behavior: "smooth"}); });
+    on("[data-view]", "onchange", function (b) { st.view = b.getAttribute("data-view"); render(); });
+    on("[data-min]", "onchange", function (b) { st.min = +b.getAttribute("data-min"); render(); });
+    on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
+    on("[data-pick]", "onchange", function (b) { var k = b.getAttribute("data-pick"); b.checked ? st.regions.add(k) : st.regions.delete(k); render(); });
+    on("[data-pclear]", "onclick", function () { st.regions.clear(); render(); });
+    on("[data-sheet]", "onclick", function (b) { st.sheet = b.getAttribute("data-sheet") === "1"; document.body.style.overflow = st.sheet ? "hidden" : ""; render(); });
     var ps = body.querySelector("[data-psearch]");
     if (ps) ps.oninput = function () { st.search = ps.value; var pos = ps.selectionStart; render(); var n = body.querySelector("[data-psearch]"); n.focus(); n.setSelectionRange(pos, pos); };
-    var pc = body.querySelector("[data-pclear]"); if (pc) pc.onclick = function () { st.regions.clear(); render(); };
-    var pd = body.querySelector("[data-pdone]"); if (pd) pd.onclick = function () { st.open = false; st.search = ""; render(); };
-    body.querySelector(".wn-pop").onclick = function (e) { e.stopPropagation(); };
     var box = body.querySelector(".wn-mapin"), tip = body.querySelector(".wn-tip");
+    if (!box) return;
     box.querySelectorAll("[data-c]").forEach(function (p) {
       p.onmousemove = function (e) {
         var r = box.getBoundingClientRect(), l = +p.getAttribute("data-l"), n = +p.getAttribute("data-n");
@@ -227,10 +233,9 @@
     });
   }
 
-  document.addEventListener("click", function () { if (st.open) { st.open = false; st.search = ""; render(); } });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && st.open) { st.open = false; render(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && st.sheet) { st.sheet = false; document.body.style.overflow = ""; render(); } });
   root.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.onclick = function () { if (st.tab === b.getAttribute("data-tab")) return; st.tab = b.getAttribute("data-tab"); st.regions.clear(); st.haz.clear(); st.min = 2; st.open = false; render(); };
+    b.onclick = function () { if (st.tab === b.getAttribute("data-tab")) return; st.tab = b.getAttribute("data-tab"); st.regions.clear(); st.haz.clear(); st.min = 2; st.search = ""; render(); };
   });
 
   function getJSON(url) { return fetch(url, {credentials: "same-origin"}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }

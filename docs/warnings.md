@@ -1,8 +1,8 @@
 # Weather warnings page
 
 `/warnings` (US site, English, US tab first) and `/fr/alertes-meteo` (French site, Europe tab first) show the
-official weather warnings in force and coming up, on a map and a list, with filters for hazard, level and one or
-more countries or states. It is side information next to the reports: we republish what the official services
+official weather warnings in force and coming up, as a map or a list, with a left sidebar for the view, hazard, level
+and one or more countries or states (a Filters sheet on phones). It is side information next to the reports: we republish what the official services
 issue, unchanged, and make no forecast of our own. Decided by the founder on 2026-12-17, as an exception to the
 brief's "no real-time or forecast data".
 
