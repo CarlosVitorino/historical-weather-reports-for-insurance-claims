@@ -126,14 +126,12 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     guides, pages = content.pages(price)
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
-             alternates=None, lang="fr", alt=None, listed=False):
-        """alt: this page's French and English addresses, for the header's language switch.
-        listed: the home page, which carries the directory badges in its footer."""
-        foot = fr_site.footer(lang)
+             alternates=None, lang="fr", alt=None):
+        """alt: this page's French and English addresses, for the header's language switch."""
         return HTMLResponse(site.layout(title, body, refresh, description=description, map_assets=map_assets,
                                         url=url, index=index, jsonld=jsonld, lang=lang,
                                         nav=fr_site.nav(prices[lang], lang, alt),
-                                        footer=site.with_listed(foot) if listed else foot,
+                                        footer=fr_site.footer(lang),
                                         home=home(lang), alternates=alternates))
 
     def inner(title, heading, body, eyebrow="", refresh=None, map_assets=False, lang="fr", alt=None):
@@ -147,7 +145,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         log_view(request)
         return page(f"Relevé météo à l'adresse pour l'assurance, moins cher qu'un certificat d'intempérie — {price}",
                     fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
-                    alternates=home_alternates(base), listed=True,
+                    alternates=home_alternates(base),
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",
                              "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents_fr)],
                     description=f"Vent, pluie, grêle, gel, neige, brouillard et vigilances Météo-France à votre "
@@ -223,7 +221,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                   f"Enter the address and the date: we tell you for free what the nearest Météo-France stations "
                   f"measured. The full report is {prices[lang]}."),
                 f(address=address, day=d0), error, t("Vérification gratuite", "Free check"))
-            return page(title, body, lang=lang, alt=alt)
+            return page(title, body, lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
 
         if not address and not date_:
             return ask()
@@ -266,7 +264,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         if partial:      # the answer alone, loaded into the page by static/check.js
             return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
         if day < checkdata.FREE_FROM or checkdata.ready(lat, lon, dep, day):
-            return page(title, answer(label), lang=lang, alt=alt)
+            return page(title, answer(label), lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
         pq = {"address": label, "date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "dep": dep or "",
               "type": kind}
         part = fr_check.part_path(lang) + "?" + urlencode({k: v for k, v in pq.items() if v})
@@ -280,7 +278,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                                      "and the day after")],
                                   t("La lecture des mesures a échoué. Réessayez dans quelques minutes.",
                                     "Reading the measurements failed. Please try again in a few minutes."))
-        return page(title, body, lang=lang, alt=alt)
+        return page(title, body, lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
 
     @app.get(fr_check.PATHS["fr"], response_class=HTMLResponse)
     def fr_check_page(request: Request):

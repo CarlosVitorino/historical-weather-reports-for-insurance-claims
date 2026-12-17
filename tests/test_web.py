@@ -328,15 +328,11 @@ def test_admin_buttons_refuse_cross_site_posts(env):
                        follow_redirects=False).status_code == 303
 
 
-def test_directory_links_only_in_home_footer(env):
+def test_no_directory_badges(env):
+    """The directory badges were only there while the listings verified them (December 2026)."""
     _, client, _ = env
-    home, guide = client.get("/").text, client.get("/methodology").text
-    for url in ("https://startuptrusted.com?ref=weatherevidence.com",
-                "https://findly.tools/weather-evidence?utm_source=weather-evidence",
-                "https://saasgrow.app?ref=weatherevidence.com"):
-        assert f'href="{url}" target="_blank" rel="noopener' in home and url not in guide
-    assert '<img src="https://startuptrusted.com/api/badge?type=featured&style=light"' in home
+    for path in ("/", "/fr", "/fr/en"):
+        page = client.get(path).text
+        for site_ in ("startuptrusted.com", "findly.tools", "saasgrow.app"):
+            assert site_ not in page, (path, site_)
     assert client.get("/press").status_code == 404
-    fr = client.get("/fr").text   # the French listings point at /fr
-    assert '<img src="https://startuptrusted.com/api/badge?type=featured&style=light"' in fr
-    assert "startuptrusted.com" not in client.get("/fr/guides").text

@@ -62,3 +62,15 @@ def test_admin_offers_the_switch(env):  # noqa: F811
     _, client, _ = env
     html = client.get("/admin", auth=("admin", "pw")).text
     assert "Don't count this browser" in html and 'localStorage.setItem("umami.disabled", "1")' in html
+
+
+def test_free_check_pages_carry_the_tracker(tmp_path):
+    # The funnel's check_result and check_order are sent from these pages; they stay out of search results.
+    client = client_with(tmp_path, SITE_ID)
+    try:
+        for path in ["/check", "/fr/verifier", "/fr/en/check", "/check?date=2999-01-01&address=x"]:
+            r = client.get(path)
+            assert r.status_code == 200, path
+            assert 'src="/u/script.js"' in r.text and "noindex" in r.text, path
+    finally:
+        site.configure_analytics("", "")

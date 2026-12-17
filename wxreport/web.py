@@ -162,7 +162,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def index(request: Request):
         log_view(request)
         return HTMLResponse(site.layout(
-                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True, footer=site.HOME_FOOTER,
+                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
                     url=f"{base}/", index=True, alternates=fr_web.home_alternates(base),
                     jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents)],
                     description="Hail, wind and storm records for one US address and date of loss: measured gusts "
@@ -361,6 +361,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         the page shows a progress state and static/check.js loads the answer from /check/result."""
         if not partial:
             log_view(request, "check_view")
+        here = f"{base}{check.US_PATH}"   # gives the page its tracker (funnel: check_result, check_order)
         q = request.query_params
         address = " ".join((q.get("address") or "").split())[:200]
         date_, lat, lon = q.get("date") or "", q.get("lat"), q.get("lon")
@@ -373,7 +374,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         def ask(error: str = "", reason: str = ""):
             if reason:
                 store.log("check_error", request.state.vid, reason=reason, market="us")
-            return page(title, check.ask_page(
+            return page(title, url=here, body=check.ask_page(
                 "What was the weather at your address that day?", "Enter the address and the date. We tell you for "
                 "free what the nearest weather stations measured and which storm reports were made near it. The full "
                 "report is " + site.PRICE + ".", f(address=address, day=_day_or_none(date_)), error, "Free check"))
@@ -420,10 +421,10 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         if partial:
             return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
         if day < checkdata.FREE_FROM or checkdata.ready(flat, flon, tz, day):
-            return page(title, answer(label))
+            return page(title, answer(label), url=here)
         pq = {"address": label, "date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}", "type": kind}
         part = check.US_PART_PATH + "?" + urlencode({k: v for k, v in pq.items() if v})
-        return page(title, check.loading_page(
+        return page(title, url=here, body=check.loading_page(
             label, p, part, "Reading the station measurements…",
             ["Finding the weather stations around the address", "Downloading NOAA's hourly station records",
              "Reading the day before, the day and the day after"],
