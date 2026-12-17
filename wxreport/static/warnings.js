@@ -2,6 +2,7 @@
    Data: /api/warnings.json (refreshed by the server every 15 minutes). Base maps: static/warnings/*.json.
    State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&view=ended&mode=list) so a filtered view can be shared. */
 (function () {
+  var FILTER_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   "use strict";
   var root = document.getElementById("wn");
   if (!root) return;
@@ -160,7 +161,7 @@
       '<div class="wn-regions">' + (regionOpts || '<p class="wn-empty">' + esc(T.none) + "</p>") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
-      '<div class="wn-mbar"><button type="button" class="wn-chip wn-filterbtn" data-sheet="1">' + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
+      '<div class="wn-mbar"><button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
       '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div></div>";
   }
 
