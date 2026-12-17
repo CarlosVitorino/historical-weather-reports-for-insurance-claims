@@ -1101,7 +1101,8 @@ def region_menu(current: str, lang: str = "en", fr_urls: dict | None = None) -> 
 REPORT_PANEL = "".join(f'<a href="{path}"><b>{name}</b><small>{text}</small></a>' for name, path, text in
                        [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU])
 DESKTOP_NAV = (_dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
-               '<a class="hide-sm" href="/storm-reports">Storm Reports</a>' + _dropdown("Resources", RESOURCE_LINKS))
+               '<a class="hide-sm" href="/storm-reports">Storm Reports</a><a class="hide-sm" href="/warnings">Warnings</a>' +
+               _dropdown("Resources", RESOURCE_LINKS))
 NAV_SCRIPT = """<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(
 function(m){if(!m.contains(e.target)||e.target.closest("a"))m.removeAttribute("open")})});
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m=document.querySelector(
@@ -1109,7 +1110,7 @@ document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m
 # Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
 MOBILE_MENU = ("""<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
 <div class="mnav-panel"><p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
-<a href="/storm-reports">Storm Reports</a>""" + RESOURCE_LINKS + region_menu("us") + """</div></details>
+<a href="/storm-reports">Storm Reports</a><a href="/warnings">Weather warnings</a>""" + RESOURCE_LINKS + region_menu("us") + """</div></details>
 """ + NAV_SCRIPT)
 
 FOOTER = f"""<footer><div class="wrap"><div><a class="brand" href="/" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>

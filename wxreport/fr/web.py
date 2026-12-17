@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from .. import adclicks, check, seo, site, store as store_mod
+from .. import adclicks, check, seo, site, store as store_mod, warnings_page
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
 from . import (EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
@@ -119,7 +119,8 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
     return out
 
 
-def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "wind.WindDB | None") -> None:
+def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "wind.WindDB | None",
+             warnings=None) -> None:
     base = cfg.base_url
     price = price_label(cfg.price_cents_fr)
     prices = {lang: price_text(cfg.price_cents_fr, lang) for lang in ("fr", "en")}
@@ -165,6 +166,17 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     def order_alt(request: Request) -> dict:
         q = f"?{request.url.query}" if request.url.query else ""
         return {"fr": order_path("fr") + q, "en": order_path("en") + q}
+
+    if warnings is not None:
+        @app.get(warnings_page.FR_PATH, response_class=HTMLResponse)
+        def fr_warnings(request: Request):
+            log_view(request)
+            return page("Alertes météo en cours : carte Europe et États-Unis — Weather Evidence",
+                        warnings_page.page(warnings.state, "fr"), url=f"{base}{warnings_page.FR_PATH}", index=True,
+                        alternates=[("fr", f"{base}{warnings_page.FR_PATH}"), ("en", f"{base}{warnings_page.US_PATH}")],
+                        description="Les alertes météo officielles en cours et à venir en Europe (MeteoAlarm, dont "
+                                    "les vigilances Météo-France) et aux États-Unis (NWS) sur une carte : vent, pluie, "
+                                    "orages et grêle, neige et verglas, grand froid.")
 
     @app.get(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order_page(request: Request):

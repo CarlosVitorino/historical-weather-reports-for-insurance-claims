@@ -120,6 +120,13 @@ is not backed up.
   edition daily. `STORM_SYNC=0` turns this off.
 - `wxreport storms backfill | refresh | status` does the same by hand; `status` lists the pages that exist.
 
+### Weather warnings (/warnings, /fr/alertes-meteo)
+
+Official warnings in force and coming up, on a map with a list: NWS for the US, MeteoAlarm for Europe. The server
+refreshes them every 15 minutes into `DATA_DIR/warnings.json` (`WARNINGS_SYNC=0` turns this off) and caches each NWS
+zone outline it meets in `DATA_DIR/warning_zones/`. Base maps are committed under `wxreport/static/warnings/`;
+`scripts/warning-maps/` rebuilds them. Sources, licence status and open points: [docs/warnings.md](docs/warnings.md).
+
 ### France (/fr)
 
 A French edition for metropolitan France, in parallel to the US one (plan and status in `docs/fr-plan.md`):

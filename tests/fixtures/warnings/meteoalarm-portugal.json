@@ -1,0 +1,391 @@
+{
+ "warnings": [
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261212130334.AZ-10-10",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Precipitação por vezes FORTE, podendo ser acompanhada por trovoada.",
+      "effective": "2026-12-12T13:03:34+00:00",
+      "event": "Aviso Amarelo Precipitação",
+      "expires": "2026-12-12T13:04:00+00:00",
+      "headline": "Aviso Amarelo Precipitação para Açores - Grupo Oriental",
+      "language": "pt-PT",
+      "onset": "2026-12-11T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Precipitation is sometimes HEAVY, and may be accompanied by thunderstorms.",
+      "effective": "2026-12-12T13:03:34+00:00",
+      "event": "Yellow Rain Warning",
+      "expires": "2026-12-12T13:04:00+00:00",
+      "headline": "Yellow Rain Warning for Açores - Grupo Oriental",
+      "language": "en-GB",
+      "onset": "2026-12-11T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "2; yellow; Moderate",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261210001350.-AZ-10-8,2026-12-10T00:13:50+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-12T13:03:34+00:00",
+    "status": "Actual"
+   },
+   "uuid": "43e1191d-7a2e-4bda-84e1-52eb0a8ac94e"
+  },
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261214075301.AZ-10-15",
+    "incidents": "Alert",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Precipitação FORTE.",
+      "effective": "2026-12-14T07:53:01+00:00",
+      "event": "Aviso Laranja Precipitação",
+      "expires": "2026-12-15T06:00:00+00:00",
+      "headline": "Aviso Laranja Precipitação para Açores - Grupo Oriental",
+      "language": "pt-PT",
+      "onset": "2026-12-14T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "3; orange; Severe",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Severe",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "HEAVY precipitation.",
+      "effective": "2026-12-14T07:53:01+00:00",
+      "event": "Orange Rain Warning",
+      "expires": "2026-12-15T06:00:00+00:00",
+      "headline": "Orange Rain Warning for Açores - Grupo Oriental",
+      "language": "en-GB",
+      "onset": "2026-12-14T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "3; orange; Severe",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Severe",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Alert",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-14T07:53:01+00:00",
+    "status": "Actual"
+   },
+   "uuid": "c2c02c8c-33ac-4224-8049-45db7e4d97cd"
+  },
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261217184815.PO-07-4733",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Viana do Castelo",
+        "geocode": [
+         {
+          "value": "PT006",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Ondas de noroeste com 8 a 10 metros e período de pico entre 18 e 19 segundos, que poderão atingir até 18 metros de altura máxima.",
+      "effective": "2026-12-17T18:48:15+00:00",
+      "event": "Aviso Vermelho Agitação Marítima",
+      "expires": "2026-12-20T18:00:00+00:00",
+      "headline": "Aviso Vermelho Agitação Marítima para Viana do Castelo",
+      "language": "pt-PT",
+      "onset": "2026-12-19T12:00:00+00:00",
+      "parameter": [
+       {
+        "value": "4; red; Extreme",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Extreme",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Viana do Castelo",
+        "geocode": [
+         {
+          "value": "PT006",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Northwesterly waves with 8 to 10 meters with a peak period between 18 and 19 seconds, which could reach a maximum height of up to 18 meters.",
+      "effective": "2026-12-17T18:48:15+00:00",
+      "event": "Red Coastal Event Warning",
+      "expires": "2026-12-20T18:00:00+00:00",
+      "headline": "Red Coastal Event Warning for Viana do Castelo",
+      "language": "en-GB",
+      "onset": "2026-12-19T12:00:00+00:00",
+      "parameter": [
+       {
+        "value": "4; red; Extreme",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "7; coastalevent",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Extreme",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261217071455.PO-07-4723,2026-12-17T07:14:55+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-17T18:48:15+00:00",
+    "status": "Actual"
+   },
+   "uuid": "f1fe8c68-63c6-4642-bf72-2f6f0271a097"
+  },
+  {
+   "alert": {
+    "identifier": "2.49.0.0.620.0.PT.261212130334.AZ-10-10-green",
+    "incidents": "Update",
+    "info": [
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Precipitação por vezes FORTE, podendo ser acompanhada por trovoada.",
+      "effective": "2026-12-12T13:03:34+00:00",
+      "event": "Aviso Amarelo Precipitação",
+      "expires": "2026-12-12T13:04:00+00:00",
+      "headline": "Aviso Amarelo Precipitação para Açores - Grupo Oriental",
+      "language": "pt-PT",
+      "onset": "2026-12-11T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "1; green; Minor",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/pt/otempo/prev-sam/"
+     },
+     {
+      "area": [
+       {
+        "areaDesc": "Açores - Grupo Oriental",
+        "geocode": [
+         {
+          "value": "PT003",
+          "valueName": "EMMA_ID"
+         }
+        ]
+       }
+      ],
+      "category": [
+       "Met"
+      ],
+      "certainty": "Likely",
+      "description": "Precipitation is sometimes HEAVY, and may be accompanied by thunderstorms.",
+      "effective": "2026-12-12T13:03:34+00:00",
+      "event": "Yellow Rain Warning",
+      "expires": "2026-12-12T13:04:00+00:00",
+      "headline": "Yellow Rain Warning for Açores - Grupo Oriental",
+      "language": "en-GB",
+      "onset": "2026-12-11T21:00:00+00:00",
+      "parameter": [
+       {
+        "value": "1; green; Minor",
+        "valueName": "awareness_level"
+       },
+       {
+        "value": "10; Rain",
+        "valueName": "awareness_type"
+       }
+      ],
+      "responseType": [
+       "None"
+      ],
+      "senderName": "Instituto Português do Mar e da Atmosfera",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "web": "https://www.ipma.pt/en/otempo/prev-sam/"
+     }
+    ],
+    "msgType": "Update",
+    "references": "https://www.ipma.pt,2.49.0.0.620.0.PT.261210001350.-AZ-10-8,2026-12-10T00:13:50+00:00",
+    "scope": "Public",
+    "sender": "https://www.ipma.pt",
+    "sent": "2026-12-12T13:03:34+00:00",
+    "status": "Actual"
+   },
+   "uuid": "43e1191d-7a2e-4bda-84e1-52eb0a8ac94e"
+  }
+ ]
+}

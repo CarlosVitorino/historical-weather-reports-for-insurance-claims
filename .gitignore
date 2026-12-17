@@ -7,3 +7,4 @@ deploy/.env
 /reports/
 .env
 data/app.db
+node_modules/
