@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import adclicks, check, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import adclicks, check, warnings_page, wxwarnings, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -67,13 +67,14 @@ def _float(s: str | None) -> float | None:
 
 def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                limiter: Limiter | None = None, storm_db: "storms.StormDB | None" = None,
-               wind_db: "fr_wind.WindDB | None" = None) -> FastAPI:
+               wind_db: "fr_wind.WindDB | None" = None, warnings: "wxwarnings.Warnings | None" = None) -> FastAPI:
     cfg = cfg or config.load()
     store = store or Store(cfg.data_dir / "app.db")
     fulfiller = Fulfiller(cfg, store)
     limiter = limiter or Limiter()
     storm_db = storm_db or storms.StormDB(cfg.data_dir / "storms.db")
     wind_db = wind_db or fr_wind.WindDB(cfg.data_dir / "fr_wind.db")
+    warnings = warnings or wxwarnings.Warnings(cfg.data_dir)
     site.configure_analytics(cfg.umami_website_id, cfg.base_url)
 
     @asynccontextmanager
@@ -84,6 +85,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             storms.start(storm_db)   # Storm Reports: first load, then hourly Local Storm Reports, daily NCEI
         if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
             fr_wind.start(wind_db)   # French storm pages: daily maximum gusts from Météo-France
+        if cfg.warnings_sync:
+            warnings.start()   # /warnings: NWS and MeteoAlarm every 15 minutes
         fr_storms.CACHE.get(wind_db, wait=0)   # French storm pages: start working them out in the background
         indexnow.start(cfg, sitemap_xml)   # Bing: daily, the sitemap's new and changed URLs (needs INDEXNOW_KEY)
         yield
@@ -338,13 +341,39 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         return ([(sr, today)] + [(f"{sr}/{st.lower()}", today) for st in sorted({c.state for c, _ in cities})] +
                 [(c.path, d[0]["day"]) for c, d in cities if storm_pages.city_indexable(len(d))])
 
+    # -- Weather warnings (wxwarnings): side information next to the reports --------------------------------------
+    @app.get(warnings_page.US_PATH, response_class=HTMLResponse)
+    def warnings_view(request: Request):
+        log_view(request)
+        return HTMLResponse(site.layout(
+                    f"Weather warnings now: US and Europe map — {site.BRAND}", warnings_page.page(warnings.state, "en"),
+                    url=f"{base}{warnings_page.US_PATH}", index=True,
+                    alternates=[("en", f"{base}{warnings_page.US_PATH}"), ("fr", f"{base}{warnings_page.FR_PATH}")],
+                    jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH)])],
+                    description="Official weather warnings in force and coming up across the US (NWS) and Europe "
+                                "(MeteoAlarm) on one map: wind, rain, thunderstorms and hail, snow and ice, extreme cold."))
+
+    @app.get(warnings_page.API_PATH)
+    def warnings_json(request: Request):
+        headers = {"Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding"}
+        if "gzip" in request.headers.get("accept-encoding", ""):
+            return Response(warnings.payload_gz(), media_type="application/json",
+                            headers={**headers, "Content-Encoding": "gzip"})
+        return Response(warnings.payload(), media_type="application/json", headers=headers)
+
+    app.state.warnings = warnings
+
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots():
         return seo.robots(base)
 
     def sitemap_xml() -> str:
-        return seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db),
-                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base)})
+        wp = (warnings_page.US_PATH, warnings_page.FR_PATH)
+        warn_alt = [("en", f"{base}{wp[0]}"), ("fr", f"{base}{wp[1]}")]
+        return seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db) +
+                           [(p, datetime.now(timezone.utc).date()) for p in wp],
+                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base),
+                                       wp[0]: warn_alt, wp[1]: warn_alt})
 
     @app.get("/sitemap.xml")
     def sitemap():
@@ -715,7 +744,7 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
         host = urlparse(origin).netloc
         return host in (request.headers.get("host"), urlparse(cfg.base_url).netloc)
 
-    fr_web.register(app, cfg, store, fulfiller, log_view, order_or_404, wind_db)
+    fr_web.register(app, cfg, store, fulfiller, log_view, order_or_404, wind_db, warnings)
 
     @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(admin_auth)])
     def admin(days: int = 30):

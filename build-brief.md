@@ -15,7 +15,7 @@ A deterministic PDF generator that takes one address + loss date and produces th
 
 - Enterprise forensic meteorology engagements and expert-witness testimony
 - A market outside the US that runs on US data — each new country needs its own reliable public government sources, checked for commercial-use licence before launch
-- Real-time or forecast data; the product is strictly historical reports
+- Real-time or forecast data of our own; the product is strictly historical reports. One exception, decided by the founder on 2026-12-17: the /warnings page republishes official warnings (NWS for the US, MeteoAlarm for Europe) unchanged, as side information next to the reports (see docs/warnings.md)
 - Building or licensing proprietary data feeds beyond the three free public inputs
 - Insurance-company integrations, APIs, or bulk claim-pipeline tooling
 - A marketing site or pitch materials beyond the report itself

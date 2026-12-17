@@ -58,12 +58,14 @@ def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
     desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Reports")}{CHEVRON}</summary><div class="ndrop-panel">'
                f'{reports}</div></details>'
                f'<a class="hide-sm" href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
+               f'<a class="hide-sm" href="{PREFIX}/alertes-meteo">{t("Alertes", "Warnings")}</a>'
                f'<details class="ndrop"><summary>{t("Ressources", "Resources")}{CHEVRON}</summary>'
                f'<div class="ndrop-panel">{links}</div></details>')
     mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
               f'<div class="mnav-panel"><p class="mnav-h">{t("Relevés", "Reports")}</p>'
               + "".join(f'<a href="{p}">{escape(n)}</a>' for n, p, _ in menu) +
               f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
+              f'<a href="{PREFIX}/alertes-meteo">{t("Alertes météo", "Weather warnings")}</a>'
               f'<a href="{PREFIX}/guides">Guides</a><a href="{PREFIX}/methodologie">{t("Méthode", "Method")}</a>'
               f'{region_menu("fr", lang, alt)}</div></details>{NAV_SCRIPT}')
     return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'

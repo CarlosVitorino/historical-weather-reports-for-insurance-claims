@@ -49,6 +49,7 @@ class Settings:
     backup_keep: int = 14        # nightly database copies kept in DATA_DIR/backups
     draft_ttl_hours: int = 24    # unpaid drafts older than this are deleted with their snapshots
     storm_sync: bool = True      # keep Storm Reports current from inside the server (STORM_SYNC=0 to turn off)
+    warnings_sync: bool = True   # refresh /warnings every 15 min from NWS and MeteoAlarm (WARNINGS_SYNC=0 to turn off)
     umami_website_id: str = ""  # Umami (stats.huntingapps.io) website id; empty: no tracker, e.g. in development
     creem_product_id_fr: str = ""   # the French report: a creem product priced in EUR
     price_cents_fr: int = 999       # shown on the French pages, in euro cents incl. VAT (creem charges the product)
@@ -102,6 +103,7 @@ def load() -> Settings:
         backup_keep=int(os.environ.get("BACKUP_KEEP", "14")),
         draft_ttl_hours=int(os.environ.get("DRAFT_TTL_HOURS", "24")),
         storm_sync=os.environ.get("STORM_SYNC", "1").strip() not in ("0", "false", "no", ""),
+        warnings_sync=os.environ.get("WARNINGS_SYNC", "1").strip() not in ("0", "false", "no", ""),
         umami_website_id=os.environ.get("UMAMI_WEBSITE_ID", "").strip(),
         creem_product_id_fr=os.environ.get("CREEM_PRODUCT_ID_FR", "").strip(),
         price_cents_fr=int(os.environ.get("PRICE_CENTS_FR", "999")),
