@@ -118,3 +118,27 @@ plan are in two companion documents:
   and business addresses only.
 
 Next step decided: connect Umami (and OpenSEO) so the listings and targets come from real referrer and backlink data.
+
+## Update 2026-12-17: storm date pages and named storms back in Google
+
+**What the data showed.** On 10 December the French national storm-date pages (`/fr/tempetes/2026-11-22`…) were set
+to noindex, on the belief that Google ignored them. Search Console (14 Sep – 14 Dec) said otherwise: date pages earned
+7 of the site's ~29 Google clicks, more than any other French page, for searches like "tempête 22 novembre 2026"
+(position ~7). Several were still "Submitted and indexed" on 8 December, which is why visitors kept arriving from
+them; they drop out as Google re-crawls. US `?day=` pages are different: nobody searches a US storm by its date
+("dallas hail storm 2025": 10/month), the city is what is searched ("denver hail storm" 1,300), so they stay noindex.
+
+**Named storms are the biggest search demand found so far** (France, monthly, keyword difficulty 0–6): Goretti 60,500,
+Nils 40,500, Pedro 18,100, Thérèse 5,400, Ingrid 4,400, Harry 3,600, Davide 2,900, Ciarán 2,400, Alex 1,600, Francis
+and Oriana 1,300, Benjamin 880. Only Ciarán was named on the site before.
+
+**Done (not deployed yet):** 55 named storms 2020–2026 in `wind.NAMED`; release order: last week's storms, named
+storms by searches, red/orange vigilance days, towns, then other dates of the last 12 months; still 15 pages a day.
+See `docs/fr-plan.md` (Storm pages, "Indexed slowly").
+
+**After deploying:** in Search Console, request indexing for `/fr/tempetes/goretti`, `/nils`, `/pedro` (they redirect
+to the dated page; inspect the dated URL). Each new season, add the storms from the AEMET table
+(https://www.aemet.es/fr/conocermas/borrascas/2026-2027) with their search volume.
+
+**Next ideas:** a "tempête / orage d'hier" page (FR: "orage hier" 480, "tempête hier" 110, "grêle hier" 70) and a
+"storms last night" page (US: "storm last night" 1,600, "hail storm yesterday" 140).

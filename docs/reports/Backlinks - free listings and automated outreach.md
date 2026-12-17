@@ -43,20 +43,36 @@ working at a competitor, and it shows a statistic per town is what gets cited.
 
 **Skip:** cheap press-release wires (floridant, etradewire, rezul, amzeal): nofollow, with spam scores of 20–35.
 
-### Registration checklist (links checked 2026-12-11)
+### Registration checklist (links checked 2026-12-11, status checked 2026-12-17)
 
 Tick each one off as you submit it. "Login" means the site asks you to sign up first.
 
+**Status on 2026-12-17** (checked on the live sites):
+
+| Site | Status |
+|---|---|
+| Iowa Environmental Mesonet | **Live**: links.php links to https://weatherevidence.com/ (Daryl Herzmann confirmed by email) |
+| data.gouv.fr | **Live**: https://www.data.gouv.fr/reuses/weather-evidence, public, 8 datasets linked |
+| Findly.tools | **Live**: https://findly.tools/weather-evidence, followed link. Badge verified |
+| StartupTrusted | **Verified** 2026-12-17 |
+| SaaSGrow | **Verified** 2026-12-17 |
+| NWS Weather Enterprise | **Submitted** (form sent, confirmed 2026-12-17). Not listed yet: the NWS updates its lists by hand, so check again in January |
+| LaunchIgniter | **Submitted** 2026-12-17, pending their approval |
+| SaaSHub | **Submitted** 2026-12-17; next, suggest as alternative on competitor pages |
+
+The badges for the three directories that ask for one are on the footers of `/` and `/fr`
+(`LISTED_ON` in `wxreport/site.py`). All three verified on 2026-12-17, so they can come off.
+
 **Institutions**
-- [ ] NWS Weather Enterprise: [Google form](https://docs.google.com/forms/d/e/1FAIpQLSdnZAehEJKtQuW6QLSNbTfptBsAR6fzAWEenJoD9XtZ3Eg_Gg/viewform) or wrn.feedback@noaa.gov. Ask for "Financial/Insurance → Desktop Browser" and "Hail".
-- [ ] Iowa Environmental Mesonet links page: email akrherz@iastate.edu
-- [ ] data.gouv.fr reuse: https://www.data.gouv.fr/admin/reuses/new/ (login)
+- [x] NWS Weather Enterprise (submitted, waiting for listing): [Google form](https://docs.google.com/forms/d/e/1FAIpQLSdnZAehEJKtQuW6QLSNbTfptBsAR6fzAWEenJoD9XtZ3Eg_Gg/viewform) or wrn.feedback@noaa.gov. Ask for "Financial/Insurance → Desktop Browser" and "Hail".
+- [x] Iowa Environmental Mesonet links page: email akrherz@iastate.edu
+- [x] data.gouv.fr reuse: https://www.data.gouv.fr/admin/reuses/new/ (login)
 
 **Directories where StormAuditor has a followed link**
-- [ ] https://launchigniter.com/submit
-- [ ] https://findly.tools/submit (login)
-- [ ] https://startuptrusted.com/submit (login)
-- [ ] https://saasgrow.app/submit (login)
+- [x] https://launchigniter.com/submit: submitted, pending approval
+- [x] https://findly.tools/submit (login): live
+- [x] https://startuptrusted.com/submit (login): verified
+- [x] https://saasgrow.app/submit (login): verified
 - [ ] https://submitforbacklinks.com/submit (login)
 - [ ] https://viberank.dev/submit
 - [ ] https://launchpad.ms/projects/submit
@@ -67,7 +83,7 @@ Tick each one off as you submit it. "Login" means the site asks you to sign up f
 - [ ] thesaasdirectory.com: no public form found. Write to them through the contact page.
 
 **General directories**
-- [ ] https://www.saashub.com/services/submit
+- [x] https://www.saashub.com/services/submit
 - [ ] https://alternativeto.net/manage-item/ (login; list it as an alternative to HailTrace, HailScore and StormRecord)
 - [ ] https://www.producthunt.com/launch
 - [ ] https://www.uneed.best/submit-a-tool
