@@ -12,11 +12,15 @@ The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-p
 
 What search engines are told to index grows slowly, so a first full load does not put hundreds of new pages in the
 sitemap in one day (see release()): every page is reachable at once, but a page is indexed and listed in the sitemap
-only once released, at most DAILY_RELEASE a day, named storms first, then towns by population. Only a town with
-CITY_MIN_DAYS storm days in the last INDEX_YEARS years, and only named storms among the national days, are ever
-released; other pages stay reachable but noindex. An unnamed date ("tempête du 20 novembre 2024") is not something
-people search for, and Google left those pages "crawled, currently not indexed" (December 2026): they serve visitors
-who arrive from a town page, not search.
+only once released, at most DAILY_RELEASE a day, in this order (candidates()):
+1. national storm days of the last FRESH_DAYS days (people search a storm by its date the same week);
+2. named storms, most searched first (wind.NAMED_SEARCHES);
+3. national days with a red, then orange vigilance in a town they hit, most stations first;
+4. town pages with CITY_MIN_DAYS storm days in the last INDEX_YEARS years, largest town first;
+5. other national days of the last RECENT_DAYS days, most stations first.
+Older unnamed dates without an orange or red vigilance stay reachable but noindex: Google left many of them "crawled,
+currently not indexed" (December 2026). The recent and strong ones did earn clicks ("tempête 22 novembre 2026"), which
+is why they are indexed again.
 Nor is a look-alike town (lookalikes()): the Paris suburbs, a few km apart, share the same few stations, so their
 pages show the same storm days; only the largest town of such a group is indexed.
 """
@@ -33,13 +37,16 @@ from pathlib import Path
 
 from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, day_path, lowland, named_for,
-                   slug)
+from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, NAMED_SEARCHES, STORM_KMH, WindDB, day_path, lowland,
+                   named_for, slug)
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
 INDEX_YEARS = 3                    # ... in the last this many years
 DAILY_RELEASE = 15                 # new storm pages released to search engines per day
+FRESH_DAYS = 7                     # a national storm day this recent goes first
+RECENT_DAYS = 365                  # unnamed national days without orange/red vigilance are indexed this long
+RELEASE_RULES = "2"                # bump when the rules change; see release()
 LOOKALIKE_KM = 25                  # a town page is not indexed when a larger town this close ...
 LOOKALIKE_SHARE = 0.75             # ... has this share of the same storm days (both ways: Jaccard index)
 STRONG_KMH = 130                   # "violent" gusts, for the record tiles
@@ -235,7 +242,7 @@ _last: tuple = (None, None, [])
 
 
 def candidates(data: dict, today: date) -> list[str]:
-    """Every storm page that may be indexed, in release order: named storms, then towns (largest first).
+    """Every storm page that may be indexed, most important first (see the module docstring).
     Remembered for the same data and day (pages ask on every request)."""
     global _last
     d, t, out = _last
@@ -246,32 +253,72 @@ def candidates(data: dict, today: date) -> list[str]:
     return out
 
 
+def _vigilance_by_day(towns: list[tuple[Commune, list[dict]]]) -> dict[str, int]:
+    """Day (ISO) → the highest vigilance colour in a town page's storm day (4 red, 3 orange)."""
+    out: dict[str, int] = {}
+    for _, days in towns:
+        for x in days:
+            if x.get("vigilance"):
+                k = x["day"].isoformat()
+                out[k] = max(out.get(k, 0), x["vigilance"])
+    return out
+
+
 def _candidates(data: dict, today: date) -> list[str]:
-    named = [day_path(d["day"]) for d in sorted(data["national"], key=lambda d: (-d["n"], d["day"]))
-             if named_for(d["day"])]
+    national = data["national"]
+    fresh = today - timedelta(days=FRESH_DAYS)
+    recent = today - timedelta(days=RECENT_DAYS)
+    vig = _vigilance_by_day(data["towns"])
+    by_size = sorted(national, key=lambda d: (-d["n"], d["day"]))
+    first = [d for d in by_size if date.fromisoformat(d["day"]) >= fresh]
+    named = sorted((d for d in national if named_for(d["day"])),
+                   key=lambda d: (-NAMED_SEARCHES[named_for(d["day"])[0]], -d["n"], d["day"]))
+    warned = sorted((d for d in national if vig.get(d["day"], 0) >= 3),
+                    key=lambda d: (-vig[d["day"]], -d["n"], d["day"]))
     same = lookalikes(data["towns"])
     towns = [c.path for c, days in sorted(data["towns"], key=lambda x: -x[0].population)
              if indexable(days, today) and c.insee not in same]
-    return named + towns
+    rest = [d for d in by_size if date.fromisoformat(d["day"]) >= recent]
+    out = [day_path(d["day"]) for d in first + named + warned] + towns + [day_path(d["day"]) for d in rest]
+    return list(dict.fromkeys(out))
 
 
 _release_lock = threading.Lock()
 
 
 def release(db: WindDB, data: dict, today: date) -> set[str]:
-    """The storm pages search engines may index today: released before, plus up to DAILY_RELEASE new ones a day.
-    Released pages are kept in meta "released" ({path: day}); a page that stops being a candidate is not indexed."""
+    """The storm pages search engines may index today: released before, plus up to DAILY_RELEASE new ones a day,
+    in candidates() order, so a backlog is worked through day by day, most important first.
+    Released pages are kept in meta "released" ({path: day}). A page that stops being a candidate is not indexed and
+    is forgotten, so if it comes back it waits for a place like a new page."""
     wanted = candidates(data, today)
     if not wanted:
         return set()
     with _release_lock:
         state: dict[str, str] = json.loads(db.get_meta("released") or "{}")
+        if db.get_meta("release_rules") != RELEASE_RULES:
+            state = _first_rules(state)
+            db.set_meta("release_rules", RELEASE_RULES)
+        keep = set(wanted)
+        state = {p: v for p, v in state.items() if p in keep}
         room = DAILY_RELEASE - sum(1 for v in state.values() if v == today.isoformat())
         new = [p for p in wanted if p not in state][:max(room, 0)]
-        if new:
-            state.update((p, today.isoformat()) for p in new)
-            db.set_meta("released", json.dumps(state, sort_keys=True))
+        state.update((p, today.isoformat()) for p in new)
+        db.set_meta("released", json.dumps(state, sort_keys=True))
     return set(wanted) & set(state)
+
+
+def _first_rules(state: dict[str, str]) -> dict[str, str]:
+    """Moving from the first rules (named storms, i.e. Ciarán, and towns): date pages that were released before
+    them, and not indexed since, are forgotten, so they come back DAILY_RELEASE a day like new pages."""
+    def kept(path: str) -> bool:
+        key = path.rsplit("/", 1)[-1]
+        try:
+            date.fromisoformat(key)
+        except ValueError:
+            return True
+        return (named_for(key) or ("",))[0] == "ciaran"
+    return {p: v for p, v in state.items() if kept(p)}
 
 
 log = logging.getLogger("wxreport.fr.storms")

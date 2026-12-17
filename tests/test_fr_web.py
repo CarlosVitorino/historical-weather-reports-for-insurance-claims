@@ -130,27 +130,57 @@ def _day(d, n=5):
 
 
 def test_storm_pages_are_released_a_few_a_day(tmp_path, monkeypatch):
-    """A first full load does not put hundreds of new pages in the sitemap at once."""
+    """A first full load does not put hundreds of new pages in the sitemap at once, and the most important go first."""
     monkeypatch.setattr(storms, "DAILY_RELEASE", 3)
     db = wind.WindDB(tmp_path / "fr_wind.db")
     today = date(2026, 12, 9)
     recent = [{"day": date(2026, 11, 1)}, {"day": date(2025, 2, 1)}, {"day": date(2024, 3, 1)}]
-    old = [{"day": date(2026, 11, 1)}, {"day": date(2021, 2, 1)}, {"day": date(2020, 3, 1)}]
+    old = [{"day": date(2026, 11, 1)}, {"day": date(2021, 2, 1)}, {"day": date(2020, 3, 20)}]
+    warned = recent + [{"day": date(2023, 5, 3), "vigilance": 3}, {"day": date(2023, 6, 3), "vigilance": 4}]
     towns = sorted(storms.COMMUNES.values(), key=lambda c: -c.population)[:4]
-    national = [_day("2023-11-02", 40)] + [_day(f"2024-{m:02d}-01", m) for m in range(1, 13)]
-    data = {"towns": [(towns[0], recent), (towns[1], recent), (towns[2], old), (towns[3], recent)],
+    national = [_day("2023-11-02", 40), _day("2026-01-08", 12),          # Ciarán, Goretti (most searched)
+                _day("2026-12-05", 6),                                    # last week
+                _day("2023-05-03", 30), _day("2023-06-03", 8),            # orange, red vigilance
+                _day("2026-06-01", 9), _day("2026-03-01", 20),            # this year, unnamed
+                _day("2022-06-01", 50)]                                   # old, unnamed, no vigilance
+    data = {"towns": [(towns[0], warned), (towns[1], recent), (towns[2], old), (towns[3], recent)],
             "national": national}
-    # Only towns with 3 storm days in the last 3 years, and named storms; unnamed dates are never indexed.
     wanted = storms.candidates(data, today)
-    assert wanted[:3] == ["/fr/tempetes/2023-11-02", towns[0].path, towns[1].path]
-    assert towns[2].path not in wanted and len(wanted) == 1 + 3
-    assert not any(p.startswith("/fr/tempetes/2024-") for p in wanted)
+    assert wanted == ["/fr/tempetes/2026-12-05", "/fr/tempetes/2026-01-08", "/fr/tempetes/2023-11-02",
+                      "/fr/tempetes/2023-06-03", "/fr/tempetes/2023-05-03", towns[0].path, towns[1].path,
+                      towns[3].path, "/fr/tempetes/2026-03-01", "/fr/tempetes/2026-06-01"]
+    assert towns[2].path not in wanted and "/fr/tempetes/2022-06-01" not in wanted
     first = storms.release(db, data, today)
     assert first == set(wanted[:3]) and storms.release(db, data, today) == first      # same day: no more
-    assert storms.release(db, data, date(2026, 12, 10)) == set(wanted)
-    # A date page released before this rule stops being indexed.
-    db.set_meta("released", json.dumps({"/fr/tempetes/2024-12-01": "2026-12-01", **{p: "2026-12-09" for p in wanted}}))
-    assert "/fr/tempetes/2024-12-01" not in storms.release(db, data, date(2026, 12, 11))
+    assert storms.release(db, data, date(2026, 12, 10)) == set(wanted[:6])          # next day: 3 more, in order
+    # Last week's storm, a week later, is still a date of this year: lower in the order, but still indexed.
+    assert "/fr/tempetes/2026-12-05" in storms.release(db, data, date(2026, 12, 13))
+    # A page that stops being a candidate is not indexed and is forgotten.
+    gone = {**data, "national": [d for d in national if d["day"] != "2026-01-08"]}
+    assert "/fr/tempetes/2026-01-08" not in storms.release(db, gone, date(2026, 12, 14))
+    assert "/fr/tempetes/2026-01-08" not in json.loads(db.get_meta("released"))
+
+
+def test_dates_released_under_the_first_rules_queue_again(tmp_path, monkeypatch):
+    """Date pages released before the first rules (and noindex since) come back a few a day, not all at once."""
+    monkeypatch.setattr(storms, "DAILY_RELEASE", 2)
+    db = wind.WindDB(tmp_path / "fr_wind.db")
+    today = date(2026, 12, 18)
+    national = [_day("2023-11-02", 40), _day("2026-11-22", 12), _day("2026-11-19", 9), _day("2026-10-23", 7)]
+    data = {"towns": [], "national": national}
+    db.set_meta("released", json.dumps({"/fr/tempetes/2023-11-02": "2026-12-01", "/fr/tempetes/2026-11-22": "2026-12-01",
+                                        "/fr/tempetes/2026-11-19": "2026-12-01", "/fr/tempetes/2026-10-23": "2026-12-01"}))
+    assert storms.release(db, data, today) == {"/fr/tempetes/2023-11-02", "/fr/tempetes/2026-11-22",
+                                               "/fr/tempetes/2026-11-19"}              # Ciarán stays; 2 new a day
+    assert storms.release(db, data, date(2026, 12, 19)) == {d for d in (f"/fr/tempetes/{x['day']}" for x in national)}
+
+
+def test_named_storms_do_not_overlap():
+    days = sorted((a, b, k) for k, (_, a, b) in wind.NAMED.items())
+    assert all(b1 < a2 for (_, b1, _), (a2, _, _) in zip(days, days[1:]))
+    assert wind.named_for("2023-11-02") == ("ciaran", "Ciarán")
+    assert wind.named_for("2023-11-04") == ("domingos", "Domingos")       # named on Ciarán's last day: starts after
+    assert wind.named_for("2026-01-08") == ("goretti", "Goretti") and wind.named_for("2026-07-01") is None
 
 
 def test_daily_flags_hail_and_thunder(tmp_path):

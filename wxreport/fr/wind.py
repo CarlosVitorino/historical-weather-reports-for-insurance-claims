@@ -4,8 +4,8 @@
 * the highest vigilance colour (vent violent, orages) issued for each département on the days the pages show.
 
 A national day page (/fr/tempetes/<date>) needs STORM_MIN_STATIONS lowland stations at 100 km/h or more, so nothing
-is written about a storm we have not measured. Named storms only get their name when they are in NAMED, with dates
-checked against Météo-France's storm pages.
+is written about a storm we have not measured. Named storms only get their name when they are in NAMED (from the
+south-west European naming tables), and only on a storm day measured within a few days of the naming.
 
 `wxreport fr-wind sync` fills data/fr_wind.db (a long first run: every département file since HISTORY_FROM);
 the server can refresh the "latest" files daily (FR_WIND_SYNC=1).
@@ -43,10 +43,6 @@ def lowland(num: str | None, alt: float | None) -> bool:
     return (alt or 0) < LOWLAND_MAX_ALT and num not in EXPOSED
 PARIS = ZoneInfo(TZ)
 
-# slug: (name, first day, last day). Only storms whose dates have been checked; add others the same way.
-NAMED: dict[str, tuple[str, date, date]] = {
-    "ciaran": ("Ciarán", date(2023, 11, 1), date(2023, 11, 2)),
-}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS station (num TEXT PRIMARY KEY, name TEXT, lat REAL, lon REAL, alt REAL, dep TEXT);
@@ -71,6 +67,62 @@ def slug(s: str) -> str:
 
 
 DEP_BY_SLUG = {slug(name): code for code, (name, _, _) in DEPARTEMENTS.items()}
+
+# Named storms that may have hit France, with monthly Google searches in France (DataForSEO, December 2026), which
+# set the order they are released to search engines in (storms.candidates).
+# NAMED_BY_DATE: (name, day it was named, searches), from the tables of the south-west European group
+# (Météo-France, AEMET, IPMA, RMI): https://www.aemet.es/fr/conocermas/borrascas/2019-2020 and the later seasons,
+# read 2026-12-17. Kept: every storm Météo-France named, and the others searched at least 20 times a month in France.
+# A storm is matched to the French storm days (STORM_MIN_STATIONS lowland stations at STORM_KMH) from the day it
+# was named to NAMED_SPAN days later, so a storm that missed France gets no page.
+NAMED_SPAN = 3
+NAMED_BY_DATE: list[tuple[str, str, int]] = [
+    ("Gloria", "2020-01-17", 70), ("Hervé", "2020-02-03", 0), ("Inès", "2020-02-12", 30),
+    ("Léon", "2020-03-01", 20), ("Myriam", "2020-03-03", 0), ("Norberto", "2020-03-05", 0),
+    ("Alex", "2020-10-01", 1600), ("Justine", "2021-01-26", 50), ("Aurore", "2021-10-20", 50),
+    ("Diego", "2022-04-06", 0), ("Claudio", "2022-10-31", 10), ("Gérard", "2023-01-15", 30),
+    ("Hannelore", "2023-01-19", 0), ("Larisa", "2023-03-09", 10), ("Mathis", "2023-03-30", 20),
+    ("Noa", "2023-04-12", 10), ("Oscar", "2023-06-04", 20), ("Patricia", "2023-08-02", 20),
+    ("Aline", "2023-10-17", 50), ("Céline", "2023-10-27", 40), ("Domingos", "2023-11-02", 40),
+    ("Elisa", "2023-11-09", 0), ("Frederico", "2023-11-15", 0), ("Géraldine", "2023-12-30", 10),
+    ("Irène", "2024-01-14", 20), ("Louis", "2024-02-21", 90), ("Monica", "2024-03-09", 0),
+    ("Pierrick", "2024-04-07", 0), ("Renata", "2024-04-14", 0), ("Enol", "2024-12-21", 0),
+    ("Floriane", "2025-01-05", 40), ("Olivier", "2025-04-07", 30), ("Alice", "2025-10-07", 30),
+    ("Benjamin", "2025-10-22", 880), ("Claudia", "2025-11-10", 70), ("Davide", "2025-12-05", 2900),
+    ("Emilia", "2025-12-11", 720), ("Francis", "2025-12-29", 1300), ("Goretti", "2026-01-06", 60500),
+    ("Harry", "2026-01-16", 3600), ("Ingrid", "2026-01-20", 4400), ("Joseph", "2026-01-25", 140),
+    ("Kristin", "2026-01-27", 480), ("Leonardo", "2026-02-02", 720), ("Marta", "2026-02-05", 590),
+    ("Nils", "2026-02-10", 40500), ("Oriana", "2026-02-11", 1300), ("Pedro", "2026-02-17", 18100),
+    ("Thérèse", "2026-03-16", 5400),
+]
+# Storms named by other groups (UK, Ireland, the US hurricane centre) that hit France: (name, first day, last day
+# over France, searches).
+NAMED_BY_IMPACT: list[tuple[str, str, str, int]] = [
+    ("Ciara", "2020-02-09", "2020-02-10", 140), ("Bella", "2020-12-26", "2020-12-28", 20),
+    ("Eunice", "2022-02-18", "2022-02-19", 70), ("Ciarán", "2023-11-01", "2023-11-02", 2400),
+    ("Kirk", "2024-10-09", "2024-10-10", 210), ("Darragh", "2024-12-06", "2024-12-08", 20),
+]
+
+
+def _named() -> tuple[dict[str, tuple[str, date, date]], dict[str, int]]:
+    """slug → (name, first day, last day), slug → searches. A storm named while an earlier one is still in its
+    window starts the day after it, so no day has two names (Ciarán, then Domingos)."""
+    rows = sorted([(date.fromisoformat(a), date.fromisoformat(a) + timedelta(days=NAMED_SPAN), n, v)
+                   for n, a, v in NAMED_BY_DATE]
+                  + [(date.fromisoformat(a), date.fromisoformat(b), n, v) for n, a, b, v in NAMED_BY_IMPACT])
+    named, searches, last = {}, {}, None
+    for a, b, name, volume in rows:
+        if last and a <= last:
+            a = last + timedelta(days=1)
+        if a > b:
+            continue
+        key = slug(name)
+        assert key not in named and key not in DEP_BY_SLUG, key   # a reused name needs its own slug (e.g. a year)
+        named[key], searches[key], last = (name, a, b), volume, b
+    return named, searches
+
+
+NAMED, NAMED_SEARCHES = _named()
 
 
 class WindDB:
@@ -306,7 +358,9 @@ def start(db: WindDB) -> None:
                 from . import storms
                 sync_vigilance(db, storms.vigilance_days_needed(db))
                 db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
-                storms.CACHE.get(db, wait=3600)     # rebuild the pages now, not on a visitor's request
+                data = storms.CACHE.get(db, wait=3600)     # rebuild the pages now, not on a visitor's request
+                if data:    # release today's storm pages even on a day nobody asks for the sitemap
+                    storms.release(db, data, date.today())
             except Exception:  # noqa: BLE001
                 log.exception("wind sync failed")
             time.sleep(24 * 3600)

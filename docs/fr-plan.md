@@ -120,10 +120,19 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
   - **Indexed slowly**, so a first full load (hundreds of pages) is not one sudden jump in the sitemap that search
     engines could read as mass-generated content. Every page is reachable at once, but a storm page is indexed and
     listed in the sitemap (and so sent to Bing by IndexNow) only once released: at most 15 a day
-    (`storms.DAILY_RELEASE`), named storms first, then towns by population; kept in fr_wind.db meta `released`. Only ever
-    released: towns with 3 storm days in the last 3 years, and national days that are named storms. A département
-    page is indexed once one of its towns is. The other day pages stay reachable but noindex: unnamed dates were
-    "crawled, currently not indexed" by Google (December 2026), since nobody searches a storm by its date alone.
+    (`storms.DAILY_RELEASE`), kept in fr_wind.db meta `released`. The server releases them as the sitemap or a storm
+    page is asked for, and after each daily sync. Order (`storms.candidates`, rules of 2026-12-17):
+    1. national storm days of the last 7 days;
+    2. named storms, most searched first (`wind.NAMED`, 55 storms 2020–2026 from the AEMET/Météo-France tables, with
+       their monthly searches in France: Goretti 60,500, Nils 40,500, Pedro 18,100, Thérèse 5,400…);
+    3. national days with a red, then orange vigilance;
+    4. towns with 3 storm days in the last 3 years, largest first;
+    5. other national days of the last 12 months.
+    A département page is indexed once one of its towns is. Older unnamed dates without orange/red vigilance stay
+    reachable but noindex: Google left many of them "crawled, currently not indexed". Between 10 and 17 December all
+    unnamed dates were noindex; Search Console then showed the recent ones had earned 7 of the site's ~29 Google
+    clicks in 3 months ("tempête 22 novembre 2026", position 7), so recent and strong ones are indexed again. A page
+    that stops being a candidate is forgotten, so if it comes back it queues like a new page.
   - **Look-alike towns are not indexed** (`storms.lookalikes`): a town within 25 km of a larger town with 75% of
     the same storm days (shared / either). The Paris suburbs, a few km apart, share the same few stations and would
     repeat Paris's page; only the largest town of such a group is indexed, the others stay reachable but noindex.
