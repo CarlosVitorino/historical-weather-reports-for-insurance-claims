@@ -292,7 +292,7 @@ def great_storms(days: list[dict], limit: int = 8) -> str:
 
 def storm_index(path: str, heading: str, lede: str, trail: list, table: str, price: str, where: str = "",
                 extra: str = "") -> str:
-    return f"""<div class="sr-wrap sr-wide">{crumbs(trail)}
+    return f"""<div class="page sr-wrap">{crumbs(trail)}
 <header class="sr-intro"><p class="eyebrow">Tempêtes</p><h1>{escape(heading)}</h1><p class="lede">{lede}</p></header>
 <section class="sr-block sr-tbl">{table}</section>
 {cta(price, where=where)}{extra}{claim_guides()}{SOURCES_NOTE}</div>"""
@@ -399,7 +399,7 @@ def town_page(town: Commune, days: list[dict], selected: dict, nearby: list[Comm
         chips = "".join(f'<li><a href="{c.path}">{escape(c.label)}</a></li>' for c in nearby)
         near_block = (f'<section class="sr-block"><h2>Communes proches</h2><ul class="sr-chips">{chips}</ul>'
                       f'</section>')
-    return f"""<div class="sr-wrap sr-wide">{crumbs([("Accueil", PREFIX), ("Tempêtes", SECTION),
+    return f"""<div class="page sr-wrap">{crumbs([("Accueil", PREFIX), ("Tempêtes", SECTION),
                                         (town.dep_name, f"{SECTION}/{town.dep_slug}"), (town.name, None)])}
 <header class="sr-intro"><p class="eyebrow">Tempêtes · {escape(town.dep_name)}</p>
 <h1>{escape(town.name)} : historique des tempêtes et de la grêle</h1><p class="lede">{lede}</p></header>
@@ -462,7 +462,7 @@ def day_page(day: str, rows: list[dict], towns: list[tuple[Commune, dict]], pric
                 f'{LOWLAND_MAX_ALT} m, ou capteur en hauteur comme la tour Eiffel)')
         mountain_block = (f'<details class="sr-more"><summary>{what}</summary>'
                           f'{station_list(mountain[:30], None, d)}</details>')
-    body = f"""<div class="sr-wrap sr-wide">{crumbs([("Accueil", PREFIX), ("Tempêtes", SECTION), (day_fr(d), None)])}
+    body = f"""<div class="page sr-wrap">{crumbs([("Accueil", PREFIX), ("Tempêtes", SECTION), (day_fr(d), None)])}
 <header class="sr-intro"><p class="eyebrow">Tempêtes</p><h1>{escape(h1)}</h1><p class="lede">{lede}</p></header>
 <section class="sr-block">{figures}
 {storm_map(strong, f"Carte des stations à {STORM_KMH} km/h ou plus le {day_fr(d)}")}</section>

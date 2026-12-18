@@ -330,7 +330,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         log_view(request)
         items = "".join(f'<li><a href="{p.path}"><b>{escape(p.h1)}</b><span>{escape(p.description)}</span></a></li>'
                         for p in guides)
-        body = (f'<div class="article">{crumbs_html([("Accueil", PREFIX), ("Guides", "")])}<p class="eyebrow">Guides'
+        body = (f'<div class="page page-text article">{crumbs_html([("Accueil", PREFIX), ("Guides", "")])}<p class="eyebrow">Guides'
                 f'</p><h1>Tempête, assurance et données météo</h1><p class="lede">Des guides pour retrouver et lire les '
                 f'mesures météo d\'une date passée, et les utiliser après un sinistre. Pour une tempête précise, voir '
                 f'les <a href="{PREFIX}/tempetes">jours de tempête</a>.</p><ul class="glist">{items}</ul></div>')
@@ -349,7 +349,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                          for r in rel)
             more = f'<div class="more"><h2>À lire aussi</h2><ul class="glist">{li}</ul></div>'
         trail = [("Accueil", PREFIX), *([p.parent] if p.parent else []), (p.h1, p.path)]
-        body = (f'<article class="article">{crumbs_html(trail)}<p class="eyebrow">{escape(p.eyebrow)}</p>'
+        body = (f'<article class="page page-text article">{crumbs_html(trail)}<p class="eyebrow">{escape(p.eyebrow)}</p>'
                 f'<h1>{escape(p.h1)}</h1><p class="updated">Mis à jour le {p.updated.day} '
                 f'{wind.MOIS[p.updated.month - 1]} {p.updated.year}</p>{p.body}{more}</article>')
         return page(p.title, body, url=f"{base}{p.path}", index=True, jsonld=article_ld(base, p),
@@ -378,7 +378,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     def legal_page(request: Request):
         lp = legal.PAGES[request.url.path](cfg)
         log_view(request)
-        body = (f'<article class="article">{crumbs_html([("Accueil", PREFIX), (lp.h1, lp.path)])}'
+        body = (f'<article class="page page-text article">{crumbs_html([("Accueil", PREFIX), (lp.h1, lp.path)])}'
                 f'<p class="eyebrow">{escape(lp.eyebrow)}</p><h1>{escape(lp.h1)}</h1>{lp.body}</article>')
         return page(lp.title, body, url=f"{base}{lp.path}", index=True, description=lp.description)
 
@@ -420,7 +420,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         towns = data["towns"]
         log_view(request)
         if not towns and not data["national"] and not dep_slug:   # the menu links here: until the first sync has run, a short page
-            body = ('<div class="article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
+            body = ('<div class="page page-text article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
                     '<p class="lede">Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans '
                     'quelques minutes.</p>' + content.cta(price) + '</div>')
             return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False, refresh=60)

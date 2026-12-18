@@ -158,7 +158,7 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
 
 
 def _head(address: str, p: "Page") -> str:
-    return (f'<div class="sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(p.eyebrow)}</p>'
+    return (f'<div class="page sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(p.eyebrow)}</p>'
             f'<h1>{escape(address)}</h1><p>{escape(p.scope)}</p></header>')
 
 
@@ -175,7 +175,7 @@ def loading_page(address: str, p: "Page", url: str, working: str, steps: list[st
 def ask_page(heading: str, lede: str, form_html: str, error: str = "", eyebrow: str = "") -> str:
     """The check with nothing filled in yet (or an address we could not find)."""
     err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
-    return (f'<div class="sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(eyebrow)}</p>'
+    return (f'<div class="page sr-wrap vr-wrap"><header class="vr-head"><p class="eyebrow">{escape(eyebrow)}</p>'
             f'<h1>{escape(heading)}</h1><p>{escape(lede)}</p></header>{err}<div class="qcbox qc-page">{form_html}</div></div>')
 
 
