@@ -4,6 +4,7 @@ Public: /fr, /fr/commande, /fr/guides(/…), /fr/methodologie, /fr/releves(/…)
 Private (noindex): /fr/commande/<id>/<token> (confirm + pay), /fr/commandes/<id>/<token> (status).
 API for the order form: /api/fr/suggest, /api/fr/geocode, /api/fr/reverse (French address service, proxied).
 """
+import os
 import shutil
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -420,10 +421,15 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         towns = data["towns"]
         log_view(request)
         if not towns and not data["national"] and not dep_slug:   # the menu links here: until the first sync has run, a short page
+            syncing = os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes")
+            lede = ("Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans quelques minutes."
+                    if syncing else   # a local server that never synced: say so, not "come back in a few minutes"
+                    "Les données Météo-France des tempêtes n'ont pas encore été chargées sur ce serveur.")
+            hint = "" if syncing else "<!-- load them: wxreport fr-wind sync --dep 13 (or FR_WIND_SYNC=1) -->"
             body = ('<div class="page page-text article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
-                    '<p class="lede">Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans '
-                    'quelques minutes.</p>' + content.cta(price) + '</div>')
-            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False, refresh=60)
+                    f'<p class="lede">{lede}</p>{hint}' + content.cta(price) + '</div>')
+            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False,
+                        refresh=60 if syncing else None)
         tq = storm_pages.TableQuery.parse(request.query_params)
         mine = [(c, d) for c, d in towns if not dep_slug or c.dep_slug == dep_slug]
         if dep_slug and not mine:

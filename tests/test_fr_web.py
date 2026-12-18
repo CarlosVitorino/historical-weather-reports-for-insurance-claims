@@ -85,7 +85,10 @@ def test_sitemap_lists_french_pages_with_alternates(env):
 def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     _, client, db = env
     r = client.get("/fr/tempetes")     # linked from the menu, so a short "loading" page, not indexed, instead of a 404
-    assert r.status_code == 200 and "en cours de chargement" in r.text and 'content="noindex' in r.text
+    assert r.status_code == 200 and "pas encore été chargées" in r.text and 'content="noindex' in r.text
+    monkeypatch.setenv("FR_WIND_SYNC", "1")         # the server syncs: the first load is under way
+    assert "en cours de chargement" in client.get("/fr/tempetes").text
+    monkeypatch.delenv("FR_WIND_SYNC")
     assert client.get("/fr/rafales/finistere", follow_redirects=False).headers["location"] == "/fr/tempetes"
     assert client.get("/fr/tempetes/finistere/brest").status_code == 404
     path = tmp_path / "H_29.csv.gz"
