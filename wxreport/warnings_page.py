@@ -239,6 +239,8 @@ CSS = """<style>
 .wn-src{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--faint);line-height:1.5}
 .wn-src a{color:var(--muted)}
 .wn-static{margin-top:18px}.wn-static li{margin:4px 0;font-size:.9rem}
+.wn-sh{font-size:1rem;margin:0 0 8px}.wn-none{color:var(--muted)}
+.wn-rec{margin-top:18px;font-size:.9rem;color:var(--muted)}.wn-rec a{font-weight:600}
 .wn-legend .wn-link{margin-left:auto;font-size:.82rem}
 @media (max-width:900px){
  .wn-hz{grid-template-columns:1fr 1fr}.wn-mainh .wn-back{display:none}.wn-hint2{display:none}.wn-legend{flex-wrap:wrap}.wn-mbar .wn-back{min-height:40px}.wn-mbar .wn-back+.wn-filterbtn{margin-left:auto}
@@ -274,6 +276,40 @@ def static_list(state: dict, tab: str, lang: str, limit: int = 30, region: str |
     return f'<ul>{items}</ul>'
 
 
+def static_block(state: dict, tab: str, lang: str, region: str | None, rname: str) -> str:
+    """The list as plain HTML, in the page itself: what search engines and readers without JavaScript see, and what
+    shows until warnings.js has drawn the map (it replaces the whole block)."""
+    fr = lang == "fr"
+    rows = static_list(state, tab, lang, 100 if region else 30, region)
+    if rows:
+        head = (f"Alertes en cours : {rname}" if fr else f"Warnings in force in {rname}") if region else \
+            ("Les alertes les plus fortes en ce moment" if fr else "The strongest warnings right now")
+        return f'<div class="wn-static"><h2 class="wn-sh">{escape(head)}</h2>{rows}</div>'
+    where = rname or ({"us": "États-Unis", "eu": "Europe"}[tab] if fr else {"us": "the United States", "eu": "Europe"}[tab])
+    none = (f"Aucune alerte officielle en cours ({where}) à cette heure." if fr
+            else f"No official warnings in force in {where} right now.")
+    return f'<div class="wn-static"><p class="wn-none">{escape(none)}</p></div>'
+
+
+def records_line(lang: str, tab: str, region: str | None) -> str:
+    """Links to the storm records: what happened, next to what may happen. Always in the page, also when there is no
+    warning, so a page is never an empty shell."""
+    from .fr import link
+    from .storm_pages import SECTION as US_STORMS
+    fr_storms = link("/fr/tempetes", lang)
+    us = f'<a href="{US_STORMS}">{"États-Unis" if lang == "fr" else "United States"}</a>'
+    fr = f'<a href="{fr_storms}">France</a>'
+    if region == "FR":
+        links = fr
+    elif tab == "us" and region:
+        links = us
+    else:
+        links = f"{us} · {fr}" if tab == "us" else f"{fr} · {us}"
+    label = ("Tempêtes passées, relevés des stations à l'appui :" if lang == "fr"
+             else "Past storms, with the station records:")
+    return f'<p class="wn-rec">{label} {links}</p>'
+
+
 def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -> str:
     """The map page, or with region=(tab, code) the page of one state or country: its list only."""
     fr = lang == "fr"
@@ -304,7 +340,7 @@ def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -
 <p class="eyebrow wn-eyebrow">{t("Alertes officielles · mises à jour toutes les 15 min", "Official warnings · updated every 15 min")}</p>
 <div class="wn-head"><div><h1>{h1}</h1></div>
 {tabs}</div>
-<div class="wn-body"><p class="wn-maploading">{t("Chargement des alertes…", "Loading the warnings…")}</p>
-<noscript><div class="wn-static">{static_list(state, tab, lang, 100 if region else 30, region[1] if region else None)}</div></noscript></div>
+<div class="wn-body">{static_block(state, tab, lang, region[1] if region else None, rname)}</div>
+{records_line(lang, tab, region[1] if region else None)}
 <p class="wn-src">{source}</p>
 </section><script defer src="{asset("warnings.js")}"></script>"""

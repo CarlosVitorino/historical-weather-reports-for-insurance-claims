@@ -205,7 +205,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
             path, en_path = warnings_page.region_path("fr", tab, code), warnings_page.region_path("en", tab, code)
             src = "du National Weather Service" if tab == "us" else "de MeteoAlarm et du service météo national"
             return page(f"Alertes météo en cours : {name} — Weather Evidence",
-                        warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=True,
+                        warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=False,
                         alternates=[("fr", f"{base}{path}"), ("en", f"{base}{en_path}")],
                         description=f"Les alertes météo officielles en cours et à venir : {name}, d'après les données "
                                     f"{src} : vent, pluie, orages et grêle, neige et verglas, grand froid, inondation.")

@@ -37,7 +37,7 @@ which opens the order page with that date filled in.
 
 ## State and country pages
 
-Each state and country has its own page: `/warnings/us/<state>`, `/warnings/europe/<country>`, and on the French site `/fr/alertes-meteo/etats-unis/<state>` and `/fr/alertes-meteo/europe/<pays>`. Clicking the map opens these pages, the map page links to all of them, and they are listed in the sitemap with en/fr alternates. A page shows only that place's list.
+Each state and country has its own page: `/warnings/us/<state>`, `/warnings/europe/<country>`, and on the French site `/fr/alertes-meteo/etats-unis/<state>` and `/fr/alertes-meteo/europe/<pays>`. Clicking the map opens these pages and the map page links to all of them. A page shows only that place's list. They are `noindex` and not in the sitemap (see below).
 
 ## Ended US warnings
 
@@ -50,3 +50,19 @@ Each European country page shows that country's MeteoAlarm warning areas, colour
 - Each warning row carries `zones`, the EMMA_ID areas it covers. Some services send NUTS2/NUTS3/WARNCELLID/CISORP/FIPS codes instead, and these are mapped to EMMA_ID through the alias list. Services that send polygons instead (Norway, Sweden, Switzerland, Estonia, Latvia, Slovenia) get a `poly` path drawn on the country's outline (Natural Earth).
 - The UK, Luxembourg and Israel send neither codes nor polygons, so their pages show the list without a map.
 - Licence: the repository states no licence. We use the file under the same MeteoAlarm terms as the warnings themselves, and the commercial-use question to MeteoAlarm should cover it too.
+
+## Search engines
+
+Decided by the founder on 2026-12-18, from the plan "Warnings page: SEO and go-live plan":
+
+- **Only the two hubs are indexed**: `/warnings` and `/fr/alertes-meteo`, in the sitemap with en/fr alternates. The
+  state and country pages stay `noindex` (links still followed) and out of the sitemap for good: 93 pages × 2
+  languages with the same template and warnings copied from the official services read to Google as scaled or
+  doorway pages, and would have doubled the site in one day.
+- **Google can render the page**: robots.txt allows `/api/warnings.json` (the rest of `/api/` stays blocked), and the
+  strongest warnings are rendered into the HTML (`static_block`), not only in `<noscript>`. warnings.js replaces that
+  block once it has drawn the map.
+- **Honest lastmod**: the hubs' sitemap date is `state["changed"]`, the last time the warnings in force (id, level,
+  end) changed, not the 15-minute fetch time.
+- **Never an empty shell**: with no warning in force the page says so, and every page links to the storm records
+  (US storm reports, French storm pages).
