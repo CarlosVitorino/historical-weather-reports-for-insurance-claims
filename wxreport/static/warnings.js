@@ -28,25 +28,25 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function lvlName(tab, l) { return T.levels[tab][l]; }
 
-  var WHENS = ["now", "today", "tomorrow", "3d", "5d", "past"];
+  var WHENS = ["today", "tomorrow", "next", "past"];
+  var OLD_WHEN = {now: "today", "3d": "next", "5d": "next"};
+  var REGION = root.getAttribute("data-region") || "";
 
   // -- state, kept in the address --------------------------------------------------------------------------------
   var q = new URLSearchParams(location.search);
   var st = {
     tab: q.get("tab") === "us" || q.get("tab") === "eu" ? q.get("tab") : root.getAttribute("data-tab"),
-    when: WHENS.indexOf(q.get("when")) >= 0 ? q.get("when") : (q.get("view") === "ended" ? "past" : "today"),
-    regions: new Set((q.get("r") || "").split(",").filter(Boolean)),
+    when: WHENS.indexOf(q.get("when")) >= 0 ? q.get("when") : (OLD_WHEN[q.get("when")] || (q.get("view") === "ended" ? "past" : "today")),
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
-    mode: q.get("mode") === "list" ? "list" : "map",
-    search: "", shown: 48, sheet: false
+    mode: REGION || q.get("mode") === "list" ? "list" : "map",
+    shown: 48, sheet: false
   };
   function saveState() {
     var p = new URLSearchParams();
-    if (st.tab !== root.getAttribute("data-tab")) p.set("tab", st.tab);
+    if (st.tab !== root.getAttribute("data-tab") && !REGION) p.set("tab", st.tab);
     if (st.when !== "today") p.set("when", st.when);
-    if (st.mode === "list") p.set("mode", "list");
-    if (st.regions.size) p.set("r", Array.from(st.regions).join(","));
+    if (st.mode === "list" && !REGION) p.set("mode", "list");
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
     if (st.min !== 2) p.set("min", st.min);
     var s = p.toString();
@@ -59,18 +59,33 @@
   function inWindow(r, w) {
     var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now, b = r.ends ? Date.parse(r.ends) : Infinity;
     var win = {now: [now, now + 1], today: [now, dayStart(1)], tomorrow: [dayStart(1), dayStart(2)],
-               "3d": [now, dayStart(3)], "5d": [now, dayStart(5)]}[w];
+               next: [now, Infinity]}[w];
     return a < win[1] && b > win[0];
   }
   function rowsFor(tab, w) {
     if (!DATA) return [];
-    return w === "past" ? DATA[tab].ended : DATA[tab].active.filter(function (r) { return inWindow(r, w); });
+    return (w === "past" ? DATA[tab].ended : DATA[tab].active.filter(function (r) { return inWindow(r, w); }))
+      .filter(function (r) { return !REGION || r.region === REGION; });
   }
   function rows() { return rowsFor(st.tab, st.when); }
   function filtered(ignoreRegions) {
     return rows().filter(function (r) {
-      return r.level >= st.min && (!st.haz.size || st.haz.has(r.haz)) && (ignoreRegions || !st.regions.size || st.regions.has(r.region));
+      return r.level >= st.min && (!st.haz.size || st.haz.has(r.haz));
     });
+  }
+  // A state's or country's own page, keeping the reader's filters.
+  function filterQuery() {
+    var p = new URLSearchParams();
+    if (st.when !== "today") p.set("when", st.when);
+    if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
+    if (st.min !== 2) p.set("min", st.min);
+    var s = p.toString();
+    return s ? "?" + s : "";
+  }
+  function regionHref(tab, code) { return T.paths[tab][code] + filterQuery(); }
+  function homeHref() {
+    var q = filterQuery(), tabQ = st.tab !== (LANG === "fr" ? "eu" : "us") ? "tab=" + st.tab : "";
+    return T.home + (q ? q + (tabQ ? "&" + tabQ : "") : (tabQ ? "?" + tabQ : ""));
   }
   function regionName(tab, code) {
     return (T.regions[tab] && T.regions[tab][code]) || code;
@@ -108,7 +123,7 @@
     if (!m) return '<div class="wn-maploading">' + esc(T.loading) + "</div>";
     var max = {}, n = {};
     list.forEach(function (r) { max[r.region] = Math.max(max[r.region] || 0, r.level); n[r.region] = (n[r.region] || 0) + 1; });
-    var sel = st.regions;
+    var sel = new Set();
     if (st.tab === "eu") {
       return '<svg viewBox="0 0 ' + m.w + " " + m.h + '" role="img" aria-label="' + esc(T.mapLabel.eu) + '"><rect class="wn-sea" width="' + m.w + '" height="' + m.h + '"/>' +
         m.countries.map(function (c) {
@@ -144,14 +159,12 @@
       (extra || "") + "<span>" + label + "</span></label>";
   }
   function whenGrid() {
-    var n = {};
-    WHENS.forEach(function (w) { n[w] = rowsFor(st.tab, w).length; });
-    // Only offer the longer windows when the services have issued anything that far ahead.
-    var shown = WHENS.filter(function (w) { return w !== "5d" || n["5d"] > n["3d"] || st.when === "5d"; });
-    return '<div class="wn-when" role="radiogroup">' + shown.map(function (w) {
-      return '<button type="button" role="radio" aria-checked="' + (st.when === w) + '" class="' + (st.when === w ? "on" : "") + '" data-when="' + w + '"' +
-        (!n[w] && st.when !== w ? " disabled" : "") + ">" + esc(T.whens[w]) + "<small>" + n[w] + "</small></button>";
-    }).join("") + "</div>";
+    var past = st.when === "past";
+    return '<div class="wn-seg" role="radiogroup">' + ["today", "tomorrow", "next"].map(function (w) {
+      return '<button type="button" role="radio" aria-checked="' + (st.when === w) + '" class="' + (st.when === w ? "on" : "") + '" data-when="' + w + '">' + esc(T.whens[w]) + "</button>";
+    }).join("") + "</div>" +
+      '<button type="button" class="wn-endlink' + (past ? " on" : "") + '" data-when="' + (past ? "today" : "past") + '">' +
+      esc(past ? "← " + T.backUpcoming : T.showEnded.replace("{n}", rowsFor(st.tab, "past").length)) + "</button>";
   }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
@@ -160,19 +173,11 @@
       counts[r.region] = (counts[r.region] || 0) + 1;
       max[r.region] = Math.max(max[r.region] || 0, r.level);
     });
-    var codes = Object.keys(T.regions[st.tab]).filter(function (c) { return counts[c] || st.regions.has(c); }).sort(function (a, b) {
-      return (counts[b] || 0) - (counts[a] || 0) || regionName(st.tab, a).localeCompare(regionName(st.tab, b), LOCALE);
-    });
-    var s = st.search.toLowerCase();
-    var regionOpts = codes.filter(function (c) { return !s || regionName(st.tab, c).toLowerCase().indexOf(s) >= 0 || c.toLowerCase() === s; }).map(function (c) {
-      return '<label class="wn-opt"><input type="checkbox" data-pick="' + c + '"' + (st.regions.has(c) ? " checked" : "") + ">" +
-        '<i class="wn-lv k' + (max[c] || 0) + '"></i><span>' + esc(regionName(st.tab, c)) + '</span><span class="n">' + (counts[c] || 0) + "</span></label>";
-    }).join("");
-    var active = st.haz.size + st.regions.size + (st.min !== 2 ? 1 : 0);
+    var active = st.haz.size + (st.min !== 2 ? 1 : 0) + (st.when !== "today" ? 1 : 0);
+    var seg = '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div>";
     return '<aside class="wn-side' + (st.sheet ? " open" : "") + '" aria-label="' + esc(T.filters) + '">' +
       '<div class="wn-sideh"><b>' + esc(T.filters) + '</b><button type="button" class="wn-close" data-sheet="0" aria-label="' + esc(T.close) + '">×</button></div>' +
-      '<h4>' + esc(T.show) + "</h4>" +
-      '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div>" +
+      (REGION ? "" : '<h4>' + esc(T.show) + "</h4>" + seg) +
       '<h4>' + esc(T.when) + "</h4>" + whenGrid() +
       '<h4>' + esc(T.hazard) + "</h4>" +
       HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
@@ -180,13 +185,10 @@
       }).join("") +
       '<h4>' + esc(T.level) + "</h4>" +
       [2, 3, 4].map(function (l) { return radio("min", l, st.min === l, esc(lvlName(st.tab, l)) + (l < 4 ? " " + esc(T.andUp) : ""), '<i class="wn-lv k' + l + '"></i>'); }).join("") +
-      '<h4>' + esc(T.pick.title[st.tab]) + (st.regions.size ? ' <button type="button" class="wn-link" data-pclear>' + esc(T.pick.clear) + "</button>" : "") + "</h4>" +
-      (codes.length > 8 ? '<input type="search" class="wn-psearch" placeholder="' + esc(T.pick.search[st.tab]) + '" value="' + esc(st.search) + '" data-psearch>' : "") +
-      '<div class="wn-regions">' + (regionOpts || '<p class="wn-empty">' + esc(T.none) + "</p>") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
-      '<div class="wn-mbar"><button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
-      '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div></div>";
+      '<div class="wn-mbar">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
+      (REGION ? "" : seg) + "</div>";
   }
 
   // -- list: grouped by state or country, one line per warning, the official text one tap away --------------------
@@ -234,7 +236,8 @@
       var g = merge(groups[c].slice().sort(function (a, b) { return b.level - a.level || String(a.onset).localeCompare(String(b.onset)); }));
       total += g.length;
       if (left <= 0) return;
-      out += '<div class="wn-grp">' + esc(regionName(st.tab, c)) + '<span class="n">' + esc(T.count.replace("{n}", groups[c].length)) + "</span></div>" +
+      out += (REGION ? "" : '<div class="wn-grp"><a href="' + esc(regionHref(st.tab, c)) + '">' + esc(regionName(st.tab, c)) + " →</a>" +
+        '<span class="n">' + esc(T.count.replace("{n}", groups[c].length)) + "</span></div>") +
         g.slice(0, left).map(row).join("");
       left -= g.length;
     });
@@ -247,7 +250,7 @@
   var lastKey = "";
   function render() {
     if (!DATA) return;
-    var key = [st.tab, st.when, Array.from(st.regions).join(), Array.from(st.haz).join(), st.min].join("|");
+    var key = [st.tab, st.when, Array.from(st.haz).join(), st.min].join("|");
     if (key !== lastKey) { st.shown = 48; lastKey = key; }
     var all = rows();
     var base = filtered(true);
@@ -257,7 +260,7 @@
     var staleNote = (stale === true || (stale.length && stale.length > 0))
       ? '<p class="wn-stale">' + esc(stale === true ? T.stale.us : T.stale.eu.replace("{list}", stale.map(function (c) { return regionName("eu", c); }).join(", "))) + "</p>" : "";
 
-    var head = (st.regions.size ? Array.from(st.regions).map(function (c) { return regionName(st.tab, c); }).join(", ") : T.pick.all[st.tab]) + " · " + T.count.replace("{n}", list.length);
+    var head = (REGION ? "" : T.pick.all[st.tab] + " · ") + T.count.replace("{n}", list.length);
     var main;
     if (st.mode === "map") {
       main = '<div class="wn-map"><div class="wn-mapin">' + mapSvg(base) + '<div class="wn-tip" hidden></div>' +
@@ -268,7 +271,7 @@
       main = listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
-      '<div class="wn-mainh"><b>' + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
+      '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
       (st.when === "past" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     saveState();
@@ -281,11 +284,7 @@
     on("[data-when]", "onclick", function (b) { st.when = b.getAttribute("data-when"); render(); });
     on("[data-min]", "onchange", function (b) { st.min = +b.getAttribute("data-min"); render(); });
     on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
-    on("[data-pick]", "onchange", function (b) { var k = b.getAttribute("data-pick"); b.checked ? st.regions.add(k) : st.regions.delete(k); render(); });
-    on("[data-pclear]", "onclick", function () { st.regions.clear(); render(); });
     on("[data-sheet]", "onclick", function (b) { st.sheet = b.getAttribute("data-sheet") === "1"; document.body.style.overflow = st.sheet ? "hidden" : ""; render(); });
-    var ps = body.querySelector("[data-psearch]");
-    if (ps) ps.oninput = function () { st.search = ps.value; var pos = ps.selectionStart; render(); var n = body.querySelector("[data-psearch]"); n.focus(); n.setSelectionRange(pos, pos); };
     var box = body.querySelector(".wn-mapin"), tip = body.querySelector(".wn-tip");
     if (!box) return;
     box.querySelectorAll("[data-c]").forEach(function (p) {
@@ -298,13 +297,13 @@
         tip.style.top = (e.clientY - r.top + 14) + "px";
       };
       p.onmouseleave = function () { tip.hidden = true; };
-      p.onclick = function () { var c = p.getAttribute("data-c"); st.regions.has(c) ? st.regions.delete(c) : st.regions.add(c); render(); };
+      p.onclick = function () { var c = p.getAttribute("data-c"); if (T.paths[st.tab][c]) location.href = regionHref(st.tab, c); };
     });
   }
 
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && st.sheet) { st.sheet = false; document.body.style.overflow = ""; render(); } });
   root.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.onclick = function () { if (st.tab === b.getAttribute("data-tab")) return; st.tab = b.getAttribute("data-tab"); st.regions.clear(); st.haz.clear(); st.min = 2; st.search = ""; render(); };
+    b.onclick = function () { if (st.tab === b.getAttribute("data-tab")) return; st.tab = b.getAttribute("data-tab"); st.haz.clear(); st.min = 2; render(); };
   });
 
   function getJSON(url) { return fetch(url, {credentials: "same-origin"}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }

@@ -178,6 +178,23 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                                     "les vigilances Météo-France) et aux États-Unis (NWS) sur une carte : vent, pluie, "
                                     "orages et grêle, neige et verglas, grand froid.")
 
+    if warnings is not None:
+        @app.get(warnings_page.FR_PATH + "/{seg}/{slug}", response_class=HTMLResponse)
+        def fr_warnings_region(request: Request, seg: str, slug: str):
+            region = warnings_page.region_from_path("fr", seg, slug)
+            if not region:
+                raise HTTPException(404)
+            log_view(request)
+            tab, code = region
+            name = warnings_page.region_name(tab, code, "fr")
+            path, en_path = warnings_page.region_path("fr", tab, code), warnings_page.region_path("en", tab, code)
+            src = "du National Weather Service" if tab == "us" else "de MeteoAlarm et du service météo national"
+            return page(f"Alertes météo en cours : {name} — Weather Evidence",
+                        warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=True,
+                        alternates=[("fr", f"{base}{path}"), ("en", f"{base}{en_path}")],
+                        description=f"Les alertes météo officielles en cours et à venir : {name}, d'après les données "
+                                    f"{src} : vent, pluie, orages et grêle, neige et verglas, grand froid, inondation.")
+
     @app.get(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order_page(request: Request):
         log_view(request, "order_view")

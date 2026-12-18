@@ -34,3 +34,11 @@ The bottom-of-page "get the report" box was dropped: a report records what happe
 happen, so selling one next to the other mixed the two. Instead, the "Ended (last 3 days)" view lists warnings
 whose end time has passed, and those in the US and in France carry a "Record of that day" link,
 which opens the order page with that date filled in.
+
+## State and country pages
+
+Each state and country has its own page: `/warnings/us/<state>`, `/warnings/europe/<country>`, and on the French site `/fr/alertes-meteo/etats-unis/<state>` and `/fr/alertes-meteo/europe/<pays>`. Clicking the map opens these pages, the map page links to all of them, and they are listed in the sitemap with en/fr alternates. A page shows only that place's list.
+
+## Ended US warnings
+
+The NWS active feed drops a warning once it ends, so the server alone only sees the warnings that end while it runs. Once an hour it also reads the last 3 days of NWS alerts (`/alerts?start=…&region_type=land`) and keeps the last message of each warning that has ended. A warning whose last message is a cancellation is left out.

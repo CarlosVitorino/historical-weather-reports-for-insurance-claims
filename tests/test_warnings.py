@@ -153,3 +153,36 @@ def test_pages_and_api(tmp_path):
     assert json.loads(gzip.decompress(c.app.state.warnings.payload_gz())) == data
     sm = c.get("/sitemap.xml").text
     assert "https://reports.test/warnings" in sm and "https://reports.test/fr/alertes-meteo" in sm
+
+
+def test_nws_history_keeps_the_last_message_of_each_ended_warning():
+    def feat(id_, ends, refs=(), mtype="Alert"):
+        return {"properties": {"id": id_, "status": "Actual", "messageType": mtype, "event": "Flood Warning",
+                               "severity": "Moderate", "areaDesc": "Baker, FL", "geocode": {"UGC": ["FLC003"]},
+                               "onset": "2026-12-15T10:00:00Z", "ends": ends, "sent": "2026-12-15T10:00:00Z",
+                               "references": [{"identifier": r} for r in refs]}}
+    pages = [{"features": [
+        feat("a1", "2026-12-16T10:00:00Z"),
+        feat("a2", "2026-12-17T10:00:00Z", refs=["a1"], mtype="Update"),   # extended: replaces a1
+        feat("b1", "2026-12-18T10:00:00Z"),                                  # still running
+        feat("c1", "2026-12-17T10:00:00Z"),
+        feat("c2", "2026-12-16T12:00:00Z", refs=["c1"], mtype="Cancel"),   # cancelled early: not an ended warning
+    ]}]
+    rows = wxwarnings.nws_ended(pages, NOW)
+    assert [r["id"] for r in rows] == ["a2#FL"]
+    assert rows[0]["ends"] == "2026-12-17T10:00:00Z"
+
+
+def test_state_and_country_pages(tmp_path):
+    c = client(tmp_path)
+    ak = c.get("/warnings/us/alaska")
+    assert ak.status_code == 200 and "Weather warnings in Alaska" in ak.text and 'data-region="AK"' in ak.text
+    assert "Blizzard Warning" in ak.text and "Flood Warning" not in ak.text   # its own warnings only (noscript)
+    assert 'hreflang="fr"' in ak.text and "/fr/alertes-meteo/etats-unis/alaska" in ak.text
+    pt = c.get("/fr/alertes-meteo/europe/portugal")
+    assert pt.status_code == 200 and 'data-region="PT"' in pt.text
+    assert c.get("/warnings/europe/spain").status_code == 200
+    assert c.get("/warnings/us/atlantis").status_code == 404 and c.get("/warnings/mars/spain").status_code == 404
+    assert 'href="/warnings/us/california"' in c.get("/warnings").text   # every page linked from the map page
+    sm = c.get("/sitemap.xml").text
+    assert "https://reports.test/warnings/us/alaska" in sm and "https://reports.test/fr/alertes-meteo/europe/espagne" in sm
