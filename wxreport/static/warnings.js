@@ -197,15 +197,11 @@
       var w = d === 0 ? "today" : d === 1 ? "tomorrow" : "d" + d, day = new Date(dayStart(d));
       var wd = fmtWeekdayShort.format(day);
       cells += '<button type="button" class="' + (st.when === w ? "on" : "") + (n[w] ? "" : " zero") + (d === 0 ? " today" : "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
-        "<small>" + esc(wd) + "</small><b>" + day.getDate() + "</b><small>" + n[w] + "</small></button>";
+        "<small>" + esc(wd) + "</small><b>" + day.getDate() + "</b></button>";
     }
-    var sel = st.when === "all" ? T.whens.all + " " + T.through.replace("{d}", fmtWDay.format(new Date(dayStart(last))))
-      : st.when === "past" ? T.whens.past
-      : (function () { var d = st.when === "today" ? 0 : st.when === "tomorrow" ? 1 : +st.when[1]; return (d < 2 ? T.whens[st.when] + ", " : "") + fmtWDay.format(new Date(dayStart(d))); })();
     return '<div class="wn-days" style="grid-template-columns:repeat(' + (last + 1) + ',1fr)">' + cells + "</div>" +
       '<div class="wn-seg wn-seg2"><button type="button" class="' + (st.when === "all" ? "on" : "") + '" data-when="all">' + esc(T.whens.all) + " · " + n.all + "</button>" +
-      '<button type="button" class="' + (st.when === "past" ? "on" : "") + '" data-when="past">' + esc(T.whens.ended) + " · " + n.past + "</button></div>" +
-      '<p class="wn-whennow">' + esc(sel) + " · " + esc(cnt(n[st.when])) + "</p>";
+      '<button type="button" class="' + (st.when === "past" ? "on" : "") + '" data-when="past">' + esc(T.whens.ended) + " · " + n.past + "</button></div>";
   }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
@@ -318,8 +314,28 @@
       '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
       (st.when === "past" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
+    fitSide();
     saveState();
   }
+
+  // On a desktop map view, spread the filter sections so the sidebar ends where the map card ends.
+  var WIDE = window.matchMedia("(min-width: 901px)");
+  function fitSide() {
+    var side = body.querySelector(".wn-side"), map = body.querySelector(".wn-map");
+    if (!side) return;
+    side.style.removeProperty("--sg"); side.style.removeProperty("--hp");
+    if (!map || !WIDE.matches) return;
+    var gaps = side.querySelectorAll("h4").length - 1, rows = side.querySelectorAll(".wn-hz .wn-opt").length;
+    var room = map.getBoundingClientRect().bottom - side.getBoundingClientRect().top - side.scrollHeight;
+    if (gaps < 1 || Math.abs(room) < 3) return;
+    // Section gaps take the room first (up to 40px each), then the hazard rows grow (up to 5px more padding).
+    var sg = Math.max(8, Math.min(14 + room / gaps, 40));
+    side.style.setProperty("--sg", sg + "px");
+    var left = room - (sg - 14) * gaps;
+    if (left > 2 && rows) side.style.setProperty("--hp", 4 + Math.min(left / rows / 2, 5) + "px");
+  }
+  var fitT;
+  window.addEventListener("resize", function () { clearTimeout(fitT); fitT = setTimeout(fitSide, 80); });
 
   function bind() {
     function on(sel, ev, fn) { body.querySelectorAll(sel).forEach(function (el) { el[ev] = function (e) { fn(el, e); }; }); }
