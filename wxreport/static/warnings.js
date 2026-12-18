@@ -29,9 +29,11 @@
   function cnt(n) { return (n === 1 ? T.countOne : T.count).replace("{n}", n); }
   function lvlName(tab, l) { return T.levels[tab][l]; }
 
-  // When: one day at a time (today, tomorrow, then each later day the services have issued warnings for), all of
-  // them together, or the warnings that ended in the last 3 days.
-  var WHENS = ["today", "tomorrow", "d2", "d3", "d4", "d5", "d6", "all", "past"];
+  // When, in two tabs. Coming: one day at a time (today, tomorrow, then each later day the services have issued
+  // warnings for) or all of them together. Ended: the warnings that ended on one of the last days (e0 is today,
+  // e1 yesterday...) or all of the last 3 days together ("past").
+  var WHENS = ["today", "tomorrow", "d2", "d3", "d4", "d5", "d6", "all", "past", "e0", "e1", "e2", "e3"];
+  function isPast(w) { return w === "past" || /^e\d$/.test(w); }
   var OLD_WHEN = {now: "today", next: "all", "3d": "all", "5d": "all"};
   var REGION = root.getAttribute("data-region") || "";
 
@@ -65,9 +67,14 @@
     var win = n === 0 ? [now, dayStart(1)] : n > 0 ? [dayStart(n), dayStart(n + 1)] : [now, Infinity];
     return a < win[1] && b > win[0];
   }
+  function endedOn(r, w) {
+    if (w === "past") return true;
+    var e = r.ends ? Date.parse(r.ends) : 0, n = -w[1];
+    return e >= dayStart(n) && e < dayStart(n + 1);
+  }
   function rowsFor(tab, w) {
     if (!DATA) return [];
-    return (w === "past" ? DATA[tab].ended : DATA[tab].active.filter(function (r) { return inWindow(r, w); }))
+    return (isPast(w) ? DATA[tab].ended.filter(function (r) { return endedOn(r, w); }) : DATA[tab].active.filter(function (r) { return inWindow(r, w); }))
       .filter(function (r) { return !REGION || r.region === REGION; });
   }
   function rows() { return rowsFor(st.tab, st.when); }
@@ -114,7 +121,7 @@
 
   // -- report link: only on warnings that have ended, only where a report exists -----------------------------------
   function reportLink(r) {
-    if (st.when !== "past") return "";
+    if (!isPast(st.when)) return "";
     var url = r.tab === "us" ? T.order.us : (r.region === "FR" ? T.order.fr : "");
     if (!url) return "";
     return '<a class="wn-rep" href="' + url + "?loss_date=" + localDate(r.onset || r.ends) + '">' + esc(T.report) + " →</a>";
@@ -187,21 +194,31 @@
   // -- sidebar ---------------------------------------------------------------------------------------------------
   var fmtWDay = new Intl.DateTimeFormat(LOCALE, {weekday: "short", day: "numeric", month: "short"});
   var fmtWeekdayShort = new Intl.DateTimeFormat(LOCALE, {weekday: "short"});
-  // A strip of days (weekday, date, count), then "All days" and "Ended": the detail of a list in two rows.
+  // Two tabs, Coming and Ended, over one strip of day cards that ends with an "All" card.
+  function dayCell(w, d, n, extra) {
+    var day = new Date(dayStart(d));
+    return '<button type="button" class="' + (st.when === w ? "on" : "") + (n ? "" : " zero") + (d === 0 ? " today" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
+      "<small>" + esc(fmtWeekdayShort.format(day)) + "</small><b>" + day.getDate() + "</b></button>";
+  }
+  function allCell(w, days, extra) {
+    return '<button type="button" class="wn-dall' + (st.when === w ? " on" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(w === "past" ? T.whens.past : T.whens.all) + '">' +
+      "<small>" + esc(T.allShort) + "</small><b>" + esc(T.nDays.replace("{n}", days)) + "</b></button>";
+  }
   function whenGrid() {
-    var n = {}, last = 1;
-    WHENS.forEach(function (w) { n[w] = rowsFor(st.tab, w).length; });
-    [2, 3, 4, 5, 6].forEach(function (d) { if (n["d" + d]) last = d; });
-    var cells = "";
-    for (var d = 0; d <= last; d++) {
-      var w = d === 0 ? "today" : d === 1 ? "tomorrow" : "d" + d, day = new Date(dayStart(d));
-      var wd = fmtWeekdayShort.format(day);
-      cells += '<button type="button" class="' + (st.when === w ? "on" : "") + (n[w] ? "" : " zero") + (d === 0 ? " today" : "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
-        "<small>" + esc(wd) + "</small><b>" + day.getDate() + "</b></button>";
+    var past = isPast(st.when), cells = "", k = 0;
+    if (past) {
+      var first = rowsFor(st.tab, "e3").length ? 3 : 2;
+      for (var e = first; e >= 0; e--) { cells += dayCell("e" + e, -e, rowsFor(st.tab, "e" + e).length, " past"); k++; }
+      cells += allCell("past", 3, " past");
+    } else {
+      var last = 1;
+      [2, 3, 4, 5, 6].forEach(function (d) { if (rowsFor(st.tab, "d" + d).length) last = d; });
+      for (var d = 0; d <= last; d++) { var w = d === 0 ? "today" : d === 1 ? "tomorrow" : "d" + d; cells += dayCell(w, d, rowsFor(st.tab, w).length); k++; }
+      cells += allCell("all", last + 1);
     }
-    return '<div class="wn-days" style="grid-template-columns:repeat(' + (last + 1) + ',1fr)">' + cells + "</div>" +
-      '<div class="wn-seg wn-seg2"><button type="button" class="' + (st.when === "all" ? "on" : "") + '" data-when="all">' + esc(T.whens.all) + " · " + n.all + "</button>" +
-      '<button type="button" class="' + (st.when === "past" ? "on" : "") + '" data-when="past">' + esc(T.whens.ended) + " · " + n.past + "</button></div>";
+    return '<div class="wn-wtabs" role="tablist"><button type="button" role="tab" aria-selected="' + !past + '" class="' + (past ? "" : "on") + '" data-when="today">' + esc(T.coming) + "</button>" +
+      '<button type="button" role="tab" aria-selected="' + past + '" class="' + (past ? "on" : "") + '" data-when="past">' + esc(T.whens.ended) + "</button></div>" +
+      '<div class="wn-days" style="grid-template-columns:repeat(' + k + ',1fr) 1.15fr">' + cells + "</div>";
   }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
@@ -235,7 +252,7 @@
   function short(s) { return s ? fmtShort.format(new Date(s)) : ""; }
   function timing(r) {
     var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now;
-    if (st.when === "past") return esc(T.ended) + " " + short(r.ends);
+    if (isPast(st.when)) return esc(T.ended) + " " + short(r.ends);
     if (a > now) return esc(T.starts) + " " + short(r.onset);
     return r.ends ? esc(T.until) + " " + short(r.ends) : "";
   }
@@ -263,7 +280,7 @@
       '<div class="wn-acts">' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(T.official) + " · " + esc(host) + " ↗</a>" : "") + reportLink(r) + "</div></div></details>";
   }
   function listHtml(list) {
-    if (!list.length) return '<div class="wn-list"><p class="wn-more">' + esc(st.when === "past" ? T.emptyEnded : T.empty) + "</p></div>";
+    if (!list.length) return '<div class="wn-list"><p class="wn-more">' + esc(isPast(st.when) ? T.emptyEnded : T.empty) + "</p></div>";
     var groups = {}, order = [];
     list.forEach(function (r) { if (!groups[r.region]) { groups[r.region] = []; order.push(r.region); } groups[r.region].push(r); });
     order.sort(function (a, b) {
@@ -312,7 +329,7 @@
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
       '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
-      (st.when === "past" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
+      (isPast(st.when) ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     fitSide();
     saveState();

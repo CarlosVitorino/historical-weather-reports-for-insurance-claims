@@ -76,7 +76,7 @@ def strings(lang: str) -> dict:
                   "past": t("Terminées ces 3 derniers jours", "Ended in the last 3 days"), "ended": t("Terminées", "Ended")},
         "lvShort": {"eu": {2: t("Jaune+", "Yellow+"), 3: t("Orange+", "Orange+"), 4: t("Rouge", "Red")},
                     "us": {2: t("Avis+", "Advisory+"), 3: t("Alerte+", "Warning+"), 4: t("Extrême", "Extreme")}},
-        "through": t("jusqu'au {d}", "through {d}"),
+        "coming": t("À venir", "Coming"), "allShort": t("Tous", "All"), "nDays": t("{n} j", "{n}d"),
         "areaMapLabel": t("Carte des zones d'alerte", "Map of the warning areas"),
         "areaHint": t("Cliquez sur une zone pour n'afficher que ses alertes", "Click an area to list only its warnings"),
         "allAreas": t("Toutes les zones", "All areas"),
@@ -155,7 +155,12 @@ CSS = """<style>
 .wn-days button:hover{border-color:#b7c2cf}.wn-days button.zero{opacity:.5}
 .wn-days button.today{box-shadow:inset 0 3px 0 var(--amber)}
 .wn-days button.on{background:var(--navy-800);border-color:var(--navy-800);color:#fff}.wn-days button.on small{color:#c9d4e1}
-.wn-seg2{margin:0 0 4px}.wn-seg2 button{font-size:.82rem}
+.wn-wtabs{display:flex;gap:16px;border-bottom:1px solid var(--rule);margin:0 0 8px}
+.wn-wtabs button{border:0;background:none;padding:0 0 6px;font:inherit;font-size:.86rem;font-weight:500;color:var(--muted);cursor:pointer}
+.wn-wtabs button.on{color:var(--ink);font-weight:650;box-shadow:inset 0 -2px 0 var(--navy-800)}.wn-wtabs button:hover{color:var(--ink)}
+.wn-days .wn-dall b{font-size:.8rem;padding:1px 0}
+.wn-days button.past{background:#f1f3f6;border-style:dashed;color:var(--muted)}
+.wn-days button.past.on{background:#5b6675;border-color:#5b6675;border-style:solid;color:#fff}.wn-days button.past.on small{color:#e3e7ec}
 .wn-hz{display:grid;grid-template-columns:1fr;column-gap:10px}
 .wn-hz .wn-opt{font-size:.86rem;min-width:0}.wn-hz .wn-opt span:not(.n){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .wn-hz .wn-opt input{display:none}.wn-hz .wn-opt{border-radius:6px;padding:var(--hp,4px) 6px}.wn-hz .wn-opt.on{background:#e8ecf1;color:var(--ink);font-weight:600}
