@@ -161,12 +161,14 @@
   function countryMap(list) {
     if (!areaMap) return "";
     var lv = {}, ev = {}, polys = [];
+    var names = {}, byName = {};
+    areaMap.areas.forEach(function (a) { names[a.c] = a.n; if (a.n) byName[a.n.toLowerCase()] = a.c; });
     list.forEach(function (r) {
-      r.zones.forEach(function (z) { lv[z] = Math.max(lv[z] || 0, r.level); (ev[z] = ev[z] || {})[r.title] = 1; });
+      // Rows saved before the areas were recorded: find the area by its name.
+      var zones = r.zones && r.zones.length ? r.zones : (byName[String(r.area).toLowerCase()] ? [byName[String(r.area).toLowerCase()]] : []);
+      zones.forEach(function (z) { lv[z] = Math.max(lv[z] || 0, r.level); (ev[z] = ev[z] || {})[r.title] = 1; });
       if (r.poly) polys.push(r);
     });
-    var names = {};
-    areaMap.areas.forEach(function (a) { names[a.c] = a.n; });
     var svg = '<svg viewBox="0 0 ' + areaMap.w + " " + areaMap.h + '" role="img" aria-label="' + esc(T.areaMapLabel) + '">' +
       areaMap.areas.filter(function (a) { return !a.sea || lv[a.c]; }).sort(function (a, b) { return (a.sea ? 0 : 1) - (b.sea ? 0 : 1); }).map(function (a) {
         if (a.outline) return '<path class="wn-land wn-base" d="' + a.d + '"/>';
@@ -183,27 +185,27 @@
   }
 
   // -- sidebar ---------------------------------------------------------------------------------------------------
-  function radio(name, value, on, label, extra) {
-    return '<label class="wn-opt"><input type="radio" name="wn-' + name + '" data-' + name + '="' + value + '"' + (on ? " checked" : "") + ">" +
-      (extra || "") + "<span>" + label + "</span></label>";
-  }
   var fmtWDay = new Intl.DateTimeFormat(LOCALE, {weekday: "short", day: "numeric", month: "short"});
-  var fmtWeekday = new Intl.DateTimeFormat(LOCALE, {weekday: "long"});
+  var fmtWeekdayShort = new Intl.DateTimeFormat(LOCALE, {weekday: "short"});
+  // A strip of days (weekday, date, count), then "All days" and "Ended": the detail of a list in two rows.
   function whenGrid() {
     var n = {}, last = 1;
     WHENS.forEach(function (w) { n[w] = rowsFor(st.tab, w).length; });
     [2, 3, 4, 5, 6].forEach(function (d) { if (n["d" + d]) last = d; });
-    var lastDay = fmtWDay.format(new Date(dayStart(last)));
-    function opt(w, label, sub) {
-      return '<label class="wn-opt wn-wopt' + (st.when === w ? " on" : "") + '"><input type="radio" name="wn-when" data-when="' + w + '"' + (st.when === w ? " checked" : "") + ">" +
-        "<span>" + esc(label) + (sub ? " <small>" + esc(sub) + "</small>" : "") + '</span><span class="n">' + n[w] + "</span></label>";
+    var cells = "";
+    for (var d = 0; d <= last; d++) {
+      var w = d === 0 ? "today" : d === 1 ? "tomorrow" : "d" + d, day = new Date(dayStart(d));
+      var wd = fmtWeekdayShort.format(day);
+      cells += '<button type="button" class="' + (st.when === w ? "on" : "") + (n[w] ? "" : " zero") + (d === 0 ? " today" : "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
+        "<small>" + esc(wd) + "</small><b>" + day.getDate() + "</b><small>" + n[w] + "</small></button>";
     }
-    var days = opt("today", T.whens.today, fmtWDay.format(new Date())) + opt("tomorrow", T.whens.tomorrow, fmtWDay.format(new Date(dayStart(1))));
-    for (var d = 2; d <= last; d++) {
-      var day = new Date(dayStart(d)), name = fmtWeekday.format(day);
-      days += opt("d" + d, name.charAt(0).toUpperCase() + name.slice(1), fmtWDay.format(day).replace(/^[^ ,]+,? /, ""));
-    }
-    return days + opt("all", T.whens.all, T.through.replace("{d}", lastDay)) + '<div class="wn-wsep"></div>' + opt("past", T.whens.past, "");
+    var sel = st.when === "all" ? T.whens.all + " " + T.through.replace("{d}", fmtWDay.format(new Date(dayStart(last))))
+      : st.when === "past" ? T.whens.past
+      : (function () { var d = st.when === "today" ? 0 : st.when === "tomorrow" ? 1 : +st.when[1]; return (d < 2 ? T.whens[st.when] + ", " : "") + fmtWDay.format(new Date(dayStart(d))); })();
+    return '<div class="wn-days" style="grid-template-columns:repeat(' + (last + 1) + ',1fr)">' + cells + "</div>" +
+      '<div class="wn-seg wn-seg2"><button type="button" class="' + (st.when === "all" ? "on" : "") + '" data-when="all">' + esc(T.whens.all) + " · " + n.all + "</button>" +
+      '<button type="button" class="' + (st.when === "past" ? "on" : "") + '" data-when="past">' + esc(T.whens.ended) + " · " + n.past + "</button></div>" +
+      '<p class="wn-whennow">' + esc(sel) + " · " + esc(cnt(n[st.when])) + "</p>";
   }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
@@ -219,11 +221,13 @@
       (REGION ? "" : '<h4>' + esc(T.show) + "</h4>" + seg) +
       '<h4>' + esc(T.when) + "</h4>" + whenGrid() +
       '<h4>' + esc(T.hazard) + "</h4>" +
-      HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
-        return '<label class="wn-opt"><input type="checkbox" data-h="' + h + '"' + (st.haz.has(h) ? " checked" : "") + ">" + ic(h) + "<span>" + esc(T.hazards[h]) + '</span><span class="n">' + (hc[h] || 0) + "</span></label>";
-      }).join("") +
+      '<div class="wn-hz">' + HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
+        return '<label class="wn-opt' + (st.haz.has(h) ? " on" : "") + '" title="' + esc(T.hazards[h]) + '"><input type="checkbox" data-h="' + h + '"' + (st.haz.has(h) ? " checked" : "") + ">" + ic(h) + "<span>" + esc(T.hazards[h]) + '</span><span class="n">' + (hc[h] || 0) + "</span></label>";
+      }).join("") + "</div>" +
       '<h4>' + esc(T.level) + "</h4>" +
-      [2, 3, 4].map(function (l) { return radio("min", l, st.min === l, esc(lvlName(st.tab, l)) + (l < 4 ? " " + esc(T.andUp) : ""), '<i class="wn-lv k' + l + '"></i>'); }).join("") +
+      '<div class="wn-seg wn-lvseg">' + [2, 3, 4].map(function (l) {
+        return '<button type="button" class="' + (st.min === l ? "on" : "") + '" data-min="' + l + '" title="' + esc(lvlName(st.tab, l) + (l < 4 ? " " + T.andUp : "")) + '"><i class="wn-lv k' + l + '"></i>' + esc(T.lvShort[st.tab][l]) + "</button>";
+      }).join("") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
       '<div class="wn-mbar">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
@@ -321,8 +325,8 @@
     function on(sel, ev, fn) { body.querySelectorAll(sel).forEach(function (el) { el[ev] = function (e) { fn(el, e); }; }); }
     on("[data-more]", "onclick", function () { st.shown += 48; render(); });
     on("[data-mode]", "onclick", function (b) { st.mode = b.getAttribute("data-mode"); render(); window.scrollTo({top: root.offsetTop - 70, behavior: "smooth"}); });
-    on("[data-when]", "onchange", function (b) { st.when = b.getAttribute("data-when"); render(); });
-    on("[data-min]", "onchange", function (b) { st.min = +b.getAttribute("data-min"); render(); });
+    on("[data-when]", "onclick", function (b) { st.when = b.getAttribute("data-when"); render(); });
+    on("[data-min]", "onclick", function (b) { st.min = +b.getAttribute("data-min"); render(); });
     on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
     on("[data-sheet]", "onclick", function (b) { st.sheet = b.getAttribute("data-sheet") === "1"; document.body.style.overflow = st.sheet ? "hidden" : ""; render(); });
     var box = body.querySelector(".wn-mapin"), tip = body.querySelector(".wn-tip");
