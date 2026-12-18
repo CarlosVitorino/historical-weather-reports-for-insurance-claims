@@ -1,9 +1,10 @@
 /* The /warnings page: a map and a list of the official warnings in force (Europe: MeteoAlarm, US: NWS).
    Data: /api/warnings.json (refreshed by the server every 15 minutes). Base maps: static/warnings/*.json.
-   State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&view=ended&mode=list) so a filtered view can be shared. */
+   State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&when=tomorrow&mode=list) so a filtered view can be shared. */
 (function () {
-  var FILTER_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   "use strict";
+  var FILTER_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var CHEV = '<svg class="wn-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var root = document.getElementById("wn");
   if (!root) return;
   var T = JSON.parse(root.getAttribute("data-i18n"));
@@ -27,11 +28,13 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function lvlName(tab, l) { return T.levels[tab][l]; }
 
+  var WHENS = ["now", "today", "tomorrow", "3d", "5d", "past"];
+
   // -- state, kept in the address --------------------------------------------------------------------------------
   var q = new URLSearchParams(location.search);
   var st = {
     tab: q.get("tab") === "us" || q.get("tab") === "eu" ? q.get("tab") : root.getAttribute("data-tab"),
-    view: q.get("view") === "ended" ? "ended" : "active",
+    when: WHENS.indexOf(q.get("when")) >= 0 ? q.get("when") : (q.get("view") === "ended" ? "past" : "today"),
     regions: new Set((q.get("r") || "").split(",").filter(Boolean)),
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
@@ -41,7 +44,7 @@
   function saveState() {
     var p = new URLSearchParams();
     if (st.tab !== root.getAttribute("data-tab")) p.set("tab", st.tab);
-    if (st.view === "ended") p.set("view", "ended");
+    if (st.when !== "today") p.set("when", st.when);
     if (st.mode === "list") p.set("mode", "list");
     if (st.regions.size) p.set("r", Array.from(st.regions).join(","));
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
@@ -51,7 +54,19 @@
   }
 
   var DATA = null, MAPS = {};
-  function rows() { return DATA ? DATA[st.tab][st.view] : []; }
+  // A time window, in the reader's own days: a warning counts when it is in force at any moment of it.
+  function dayStart(n) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); }
+  function inWindow(r, w) {
+    var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now, b = r.ends ? Date.parse(r.ends) : Infinity;
+    var win = {now: [now, now + 1], today: [now, dayStart(1)], tomorrow: [dayStart(1), dayStart(2)],
+               "3d": [now, dayStart(3)], "5d": [now, dayStart(5)]}[w];
+    return a < win[1] && b > win[0];
+  }
+  function rowsFor(tab, w) {
+    if (!DATA) return [];
+    return w === "past" ? DATA[tab].ended : DATA[tab].active.filter(function (r) { return inWindow(r, w); });
+  }
+  function rows() { return rowsFor(st.tab, st.when); }
   function filtered(ignoreRegions) {
     return rows().filter(function (r) {
       return r.level >= st.min && (!st.haz.size || st.haz.has(r.haz)) && (ignoreRegions || !st.regions.size || st.regions.has(r.region));
@@ -81,7 +96,7 @@
 
   // -- report link: only on warnings that have ended, only where a report exists -----------------------------------
   function reportLink(r) {
-    if (st.view !== "ended") return "";
+    if (st.when !== "past") return "";
     var url = r.tab === "us" ? T.order.us : (r.region === "FR" ? T.order.fr : "");
     if (!url) return "";
     return '<a class="wn-rep" href="' + url + "?loss_date=" + localDate(r.onset || r.ends) + '">' + esc(T.report) + " →</a>";
@@ -128,6 +143,16 @@
     return '<label class="wn-opt"><input type="radio" name="wn-' + name + '" data-' + name + '="' + value + '"' + (on ? " checked" : "") + ">" +
       (extra || "") + "<span>" + label + "</span></label>";
   }
+  function whenGrid() {
+    var n = {};
+    WHENS.forEach(function (w) { n[w] = rowsFor(st.tab, w).length; });
+    // Only offer the longer windows when the services have issued anything that far ahead.
+    var shown = WHENS.filter(function (w) { return w !== "5d" || n["5d"] > n["3d"] || st.when === "5d"; });
+    return '<div class="wn-when" role="radiogroup">' + shown.map(function (w) {
+      return '<button type="button" role="radio" aria-checked="' + (st.when === w) + '" class="' + (st.when === w ? "on" : "") + '" data-when="' + w + '"' +
+        (!n[w] && st.when !== w ? " disabled" : "") + ">" + esc(T.whens[w]) + "<small>" + n[w] + "</small></button>";
+    }).join("") + "</div>";
+  }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
     all.forEach(function (r) {
@@ -148,8 +173,7 @@
       '<div class="wn-sideh"><b>' + esc(T.filters) + '</b><button type="button" class="wn-close" data-sheet="0" aria-label="' + esc(T.close) + '">×</button></div>' +
       '<h4>' + esc(T.show) + "</h4>" +
       '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div>" +
-      radio("view", "active", st.view === "active", esc(T.views.active) + ' <span class="n">' + DATA[st.tab].active.length + "</span>") +
-      radio("view", "ended", st.view === "ended", esc(T.views.ended) + ' <span class="n">' + DATA[st.tab].ended.length + "</span>") +
+      '<h4>' + esc(T.when) + "</h4>" + whenGrid() +
       '<h4>' + esc(T.hazard) + "</h4>" +
       HZ_ORDER.filter(function (h) { return hc[h] || st.haz.has(h); }).map(function (h) {
         return '<label class="wn-opt"><input type="checkbox" data-h="' + h + '"' + (st.haz.has(h) ? " checked" : "") + ">" + ic(h) + "<span>" + esc(T.hazards[h]) + '</span><span class="n">' + (hc[h] || 0) + "</span></label>";
@@ -165,12 +189,65 @@
       '<div class="wn-seg"><button type="button" class="' + (st.mode === "map" ? "on" : "") + '" data-mode="map">' + esc(T.mode.map) + '</button><button type="button" class="' + (st.mode === "list" ? "on" : "") + '" data-mode="list">' + esc(T.mode.list) + "</button></div></div>";
   }
 
+  // -- list: grouped by state or country, one line per warning, the official text one tap away --------------------
+  var fmtShort = new Intl.DateTimeFormat(LOCALE, {weekday: "short", hour: "2-digit", minute: "2-digit"});
+  function short(s) { return s ? fmtShort.format(new Date(s)) : ""; }
+  function timing(r) {
+    var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now;
+    if (st.when === "past") return esc(T.ended) + " " + short(r.ends);
+    if (a > now) return esc(T.starts) + " " + short(r.onset);
+    return r.ends ? esc(T.until) + " " + short(r.ends) : "";
+  }
+  // The services issue one warning per district: the same warning over twelve districts becomes one line.
+  function merge(list) {
+    var by = {}, out = [];
+    list.forEach(function (r) {
+      var k = [r.region, r.title, r.level, r.onset, r.ends].join("|");
+      if (!by[k]) { by[k] = {r: r, areas: []}; out.push(by[k]); }
+      r.area.split("; ").forEach(function (a) {
+        if (r.tab === "us") a = a.replace(new RegExp(", " + r.region + "$"), "");   // "Baker, FL" in the Florida group
+        if (a && by[k].areas.indexOf(a) < 0) by[k].areas.push(a);
+      });
+    });
+    return out;
+  }
+  function row(m) {
+    var r = m.r, areas = m.areas.join(", ");
+    var host = (r.url.match(/^https?:\/\/(?:www\.)?([^\/]+)/) || [])[1] || "";
+    return '<details class="wn-row"><summary><i class="wn-bar k' + r.level + '" title="' + esc(lvlName(r.tab, r.level)) + '"></i>' + ic(r.haz) +
+      '<div class="wn-rt"><b>' + esc(r.title) + "</b><span>" + esc(areas) + "</span></div>" +
+      '<div class="wn-tm">' + timing(r) + "</div>" + CHEV + "</summary>" +
+      '<div class="wn-det">' + (m.areas.length > 3 ? '<p class="wn-areas">' + esc(areas) + "</p>" : "") + (r.text ? "<p>" + esc(r.text) + "</p>" : "") +
+      '<p class="wn-by"><span class="wn-pill k' + r.level + '">' + esc(lvlName(r.tab, r.level)) + "</span> " + when(r.onset) + " → " + when(r.ends) + " · " + esc(r.sender) + "</p>" +
+      '<div class="wn-acts">' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(T.official) + " · " + esc(host) + " ↗</a>" : "") + reportLink(r) + "</div></div></details>";
+  }
+  function listHtml(list) {
+    if (!list.length) return '<div class="wn-list"><p class="wn-more">' + esc(st.when === "past" ? T.emptyEnded : T.empty) + "</p></div>";
+    var groups = {}, order = [];
+    list.forEach(function (r) { if (!groups[r.region]) { groups[r.region] = []; order.push(r.region); } groups[r.region].push(r); });
+    order.sort(function (a, b) {
+      var ma = Math.max.apply(null, groups[a].map(function (r) { return r.level; })), mb = Math.max.apply(null, groups[b].map(function (r) { return r.level; }));
+      return mb - ma || groups[b].length - groups[a].length;
+    });
+    var out = "", left = st.shown, total = 0;
+    order.forEach(function (c) {
+      var g = merge(groups[c].slice().sort(function (a, b) { return b.level - a.level || String(a.onset).localeCompare(String(b.onset)); }));
+      total += g.length;
+      if (left <= 0) return;
+      out += '<div class="wn-grp">' + esc(regionName(st.tab, c)) + '<span class="n">' + esc(T.count.replace("{n}", groups[c].length)) + "</span></div>" +
+        g.slice(0, left).map(row).join("");
+      left -= g.length;
+    });
+    var more = total > st.shown ? '<div class="wn-more"><button type="button" class="wn-chip" data-more>' + esc(T.more.replace("{n}", total - st.shown)) + "</button></div>" : "";
+    return '<div class="wn-list">' + out + more + "</div>";
+  }
+
   // -- page ---------------------------------------------------------------------------------------------------------
   var body = root.querySelector(".wn-body");
   var lastKey = "";
   function render() {
     if (!DATA) return;
-    var key = [st.tab, st.view, Array.from(st.regions).join(), Array.from(st.haz).join(), st.min].join("|");
+    var key = [st.tab, st.when, Array.from(st.regions).join(), Array.from(st.haz).join(), st.min].join("|");
     if (key !== lastKey) { st.shown = 48; lastKey = key; }
     var all = rows();
     var base = filtered(true);
@@ -188,21 +265,11 @@
         '<div class="wn-legend">' + [2, 3, 4].map(function (l) { return '<span><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + "</span>"; }).join("") +
         '<button type="button" class="wn-link" data-mode="list">' + esc(T.seeList.replace("{n}", list.length)) + " →</button></div></div>";
     } else {
-      var cards = list.slice(0, st.shown).map(function (r) {
-        var area = r.area.length > 140 ? r.area.slice(0, 137) + "…" : r.area;
-        var timeLine = st.view === "ended" ? esc(T.ended) + " " + when(r.ends) : when(r.onset) + " → " + when(r.ends);
-        return '<li class="wn-card k' + r.level + '"><div class="wn-ct">' + ic(r.haz) + '<a class="wn-ev" href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(r.title) + "</a>" +
-          '<span class="wn-pill k' + r.level + '">' + esc(lvlName(r.tab, r.level)) + "</span></div>" +
-          '<div class="wn-ar">' + esc(area) + " · <b>" + esc(regionName(r.tab, r.region)) + "</b></div>" +
-          '<div class="wn-by">' + timeLine + "<br>" + esc(r.sender) + (r.sent ? " · " + esc(T.issued) + " " + when(r.sent) : "") + "</div>" + reportLink(r) + "</li>";
-      }).join("");
-      var more = list.length > st.shown ? '<li class="wn-more"><button type="button" class="wn-chip" data-more>' + esc(T.more.replace("{n}", list.length - st.shown)) + "</button></li>" : "";
-      var empty = !list.length ? '<li class="wn-more">' + esc(st.view === "ended" ? T.emptyEnded : T.empty) + "</li>" : "";
-      main = '<ul class="wn-cards">' + cards + more + empty + "</ul>";
+      main = listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
       '<div class="wn-mainh"><b>' + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
-      (st.view === "ended" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
+      (st.when === "past" ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     saveState();
   }
@@ -211,7 +278,7 @@
     function on(sel, ev, fn) { body.querySelectorAll(sel).forEach(function (el) { el[ev] = function (e) { fn(el, e); }; }); }
     on("[data-more]", "onclick", function () { st.shown += 48; render(); });
     on("[data-mode]", "onclick", function (b) { st.mode = b.getAttribute("data-mode"); render(); window.scrollTo({top: root.offsetTop - 70, behavior: "smooth"}); });
-    on("[data-view]", "onchange", function (b) { st.view = b.getAttribute("data-view"); render(); });
+    on("[data-when]", "onclick", function (b) { st.when = b.getAttribute("data-when"); render(); });
     on("[data-min]", "onchange", function (b) { st.min = +b.getAttribute("data-min"); render(); });
     on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
     on("[data-pick]", "onchange", function (b) { var k = b.getAttribute("data-pick"); b.checked ? st.regions.add(k) : st.regions.delete(k); render(); });
@@ -243,8 +310,6 @@
   function getJSON(url) { return fetch(url, {credentials: "same-origin"}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   getJSON(root.getAttribute("data-src")).then(function (d) {
     DATA = d;
-    var up = root.querySelector("[data-updated]");
-    if (up && d.updated) up.textContent = T.updated.replace("{t}", when(d.updated));
     render();
   }).catch(function () { body.innerHTML = '<p class="wn-stale">' + esc(T.failed) + "</p>"; });
   getJSON(root.getAttribute("data-map-eu")).then(function (m) { MAPS.eu = m; render(); });

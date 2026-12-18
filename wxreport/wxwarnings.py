@@ -130,6 +130,17 @@ def nws_level(event: str, severity: str) -> int:
         return 4
     return 3 if "Warning" in event else 2
 
+NWS_PART = re.compile(r"\*\s*(WHAT|IMPACTS)\.\.\.(.*?)(?=\n\s*\*|\Z)", re.S)
+
+
+def summary(text: str | None, nws: bool = False, limit: int = 300) -> str:
+    """The issuer's own words, shortened for the list: for NWS the WHAT and IMPACTS paragraphs, else the description."""
+    text = text or ""
+    if nws and (parts := NWS_PART.findall(text)):
+        text = " ".join(body for _k, body in parts)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
 
 def parse_nws(data: dict) -> list[dict]:
     """api.weather.gov alerts GeoJSON → one row per warning and state (a multi-state warning lists in each)."""
@@ -148,6 +159,8 @@ def parse_nws(data: dict) -> list[dict]:
         if not states:
             continue
         ends = iso(p.get("ends") or p.get("expires"))
+        awips = ((p.get("parameters") or {}).get("AWIPSidentifier") or [""])[0]   # e.g. FLWBOX: product + office
+        office = f"https://www.weather.gov/{awips[3:].lower()}" if len(awips) == 6 else "https://www.weather.gov/"
         for st in states:
             out.append({
                 "id": f"{p.get('id', '')}#{st}", "tab": "us", "region": st, "region_name": STATES[st],
@@ -156,7 +169,10 @@ def parse_nws(data: dict) -> list[dict]:
                 "onset": iso(p.get("onset") or p.get("effective")), "ends": ends, "sent": iso(p.get("sent")),
                 "sender": p.get("senderName") or "National Weather Service",
                 "zones": [z for z in zones if z.startswith(st)],
-                "url": f"https://alerts.weather.gov/search?id={p.get('id', '')}" if p.get("id") else "",
+                "text": summary(p.get("description"), nws=True),
+                # The zone's forecast page shows each hazard in force there, with a link to its full text.
+                "url": f"https://forecast.weather.gov/MapClick.php?zoneid={zz[0]}"
+                       if (zz := [z for z in zones if z.startswith(st) and z[2] == "Z"]) else office,
             })
     return out
 
@@ -181,14 +197,13 @@ def parse_atom(xml: bytes | str, slug: str) -> list[dict]:
         onset = iso(e.findtext("cap:onset", None, ATOM) or e.findtext("cap:effective", None, ATOM))
         ends = iso(e.findtext("cap:expires", None, ATOM))
         haz = MA_HAZARD.get(kind, "other")
-        link = next((a.get("href") for a in e.findall("a:link", ATOM) if "geocode=" in (a.get("href") or "")),
-                    "https://meteoalarm.org")
+        link = f"https://meteoalarm.org/en/live/region/{code}"   # the feed's own geocode links don't open a page
         key = (area, haz, onset, ends)
         row = {"id": e.findtext("cap:identifier", "", ATOM) or e.findtext("a:id", "", ATOM), "tab": "eu",
                "region": code, "region_name": name_en, "area": area, "haz": haz, "level": lvl,
                "title": f"{m.group(1).title()} {kind.replace('-', ' ').replace('coastalevent', 'coastal event')} warning",
                "onset": onset, "ends": ends, "sent": iso(e.findtext("cap:sent", None, ATOM)), "sender": service,
-               "zones": [], "url": link}
+               "zones": [], "text": "", "url": link}
         if key not in out or out[key]["level"] < lvl:   # the same spell listed twice: keep the higher level
             out[key] = row
     return list(out.values())
@@ -221,13 +236,14 @@ def parse_json(data: dict, slug: str) -> list[dict]:
         title = f"{colour} {kind.replace('-', ' ').replace('coastalevent', 'coastal event')} warning"
         for area in info.get("area") or []:
             name = (area.get("areaDesc") or "").strip()
-            geo = next((g for g in area.get("geocode") or [] if g.get("valueName") in ("EMMA_ID", "NUTS3", "NUTS2")), None)
             key = (name, haz, onset, ends)
             row = {"id": f"{alert.get('identifier', '')}#{name}", "tab": "eu", "region": code, "region_name": name_en,
                    "area": name, "haz": haz, "level": lvl, "title": title, "onset": onset, "ends": ends,
                    "sent": iso(alert.get("sent")), "sender": info.get("senderName") or service, "zones": [],
-                   "url": f"https://meteoalarm.org?geocode={geo['valueName']}:{geo['value']}" if geo
-                   else "https://meteoalarm.org"}
+                   "text": summary(info.get("description")),
+                   # The issuing service's own warnings page (CAP "web"), else MeteoAlarm's country page.
+                   "url": web if (web := (info.get("web") or "").strip()).startswith("http") and web.rstrip("/") != "https://meteoalarm.org"
+                   else f"https://meteoalarm.org/en/live/region/{code}"}
             if key not in out or out[key]["level"] < lvl:
                 out[key] = row
     return list(out.values())
@@ -261,6 +277,13 @@ class Warnings:
                 self.state = json.loads(self.file.read_text())
             except ValueError:
                 log.warning("warnings: %s unreadable, starting empty", self.file)
+        for tab in ("us", "eu"):   # rows saved before the links changed: point them at a page that opens
+            for r in self.state[tab]["active"] + self.state[tab]["ended"]:
+                r.setdefault("text", "")
+                if r.get("url", "").startswith("https://alerts.weather.gov/search"):
+                    r["url"] = "https://www.weather.gov/"
+                elif r.get("url", "").startswith("https://meteoalarm.org?geocode=") or r.get("url") == "https://meteoalarm.org":
+                    r["url"] = f"https://meteoalarm.org/en/live/region/{r['region']}"
 
     # -- fetching ---------------------------------------------------------------------------------------------
     def _get(self, url: str, accept: str) -> requests.Response:
