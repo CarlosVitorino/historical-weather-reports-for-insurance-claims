@@ -393,7 +393,7 @@ def storm_table(path: str, tq: TableQuery, rows: list[tuple[City, dict]], cities
 
 
 def storm_index(path: str, heading: str, lede: str, trail: list, table: str, where: str = "") -> str:
-    return f"""<div class="sr-wrap sr-wide">{crumbs(trail)}
+    return f"""<div class="page sr-wrap">{crumbs(trail)}
 <header class="sr-intro"><p class="eyebrow">Storm Reports</p><h1>{escape(heading)}</h1>
 <p class="lede">{lede}</p></header>
 <section class="sr-block sr-tbl">{table}</section>
@@ -508,7 +508,7 @@ def city_page(city: City, days: list[dict], selected: dict, also: dict[date, lis
     if nearby:
         chips = "".join(f'<li><a href="{c.path}">{escape(c.label)}</a></li>' for c in nearby)
         near_block = f'<section class="sr-block"><h2>Nearby cities</h2><ul class="sr-chips">{chips}</ul></section>'
-    return f"""<div class="sr-wrap sr-wide">{crumbs([("Home", "/"), ("Storm Reports", SECTION),
+    return f"""<div class="page sr-wrap">{crumbs([("Home", "/"), ("Storm Reports", SECTION),
                                         (city.state_name, f"{SECTION}/{city.state.lower()}"), (city.name, None)])}
 <header class="sr-intro"><p class="eyebrow">Storm Reports · {escape(city.state_name)}</p>
 <h1>{escape(city.label)} hail storm history</h1><p class="lede">{lede}</p></header>

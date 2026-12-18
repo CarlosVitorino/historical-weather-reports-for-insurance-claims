@@ -25,5 +25,6 @@ These are defaults to start from, not rules. If you have a better way to reach t
 
 **Throughout**
 - Keep commits small and the app runnable at every step.
+- Every page, and every new one, follows `docs/design-guide.md`: start `<main>` with `.page` (plus `.page-text`, `.page-form` or `.page-tool`) or a hero band with `.wrap`, and take widths, gutters, title sizes and radii from the CSS tokens. `tests/test_design.py` checks it.
 - If the brief looks wrong or contradicts itself, say so instead of working around it.
 - When the stop condition in the brief is met, tell the person before building anything more.

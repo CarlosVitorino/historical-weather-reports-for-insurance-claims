@@ -134,7 +134,7 @@ def order_page(form: str, price: str, lang: str = "fr") -> str:
         [t("Vent, pluie, grêle, gel, brouillard", "Wind, rain, hail, frost, fog"),
          t("Pluie à l'adresse heure par heure", "Rain at the address, hour by hour"),
          t("Vigilances Météo-France", "Météo-France warnings"), t("PDF en une minute", "PDF in about a minute")]))
-    return f"""<div class="order-wrap"><ol class="stepper"><li class="on">1 · {t("Adresse et date", "Address and date")}</li>
+    return f"""<div class="page page-form order-wrap"><ol class="stepper"><li class="on">1 · {t("Adresse et date", "Address and date")}</li>
 <li>2 · {t("Vérification et paiement", "Check and pay")}</li><li>3 · {t("Téléchargement", "Download")}</li></ol>
 <h1>{t("Où et quand le sinistre a-t-il eu lieu ?", "Where and when did the loss happen?")}</h1>
 <p class="lede">{t(f"Indiquez l'adresse du bien ou placez un point sur la carte, puis la date du sinistre. {price} le relevé.",
