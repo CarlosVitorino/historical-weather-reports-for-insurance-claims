@@ -39,13 +39,18 @@
 
   // -- state, kept in the address --------------------------------------------------------------------------------
   var q = new URLSearchParams(location.search);
+  // Time zone: the browser's own unless the reader picked another (kept in the address and in this browser).
+  var BROWSER_TZ = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } })();
+  function validTz(z) { if (!z) return ""; try { new Intl.DateTimeFormat("en-US", {timeZone: z}); return z; } catch (e) { return ""; } }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { return null; } }
   var st = {
     tab: q.get("tab") === "us" || q.get("tab") === "eu" ? q.get("tab") : root.getAttribute("data-tab"),
     when: WHENS.indexOf(q.get("when")) >= 0 ? q.get("when") : (OLD_WHEN[q.get("when")] || (q.get("view") === "ended" ? "past" : "today")),
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
     mode: REGION || q.get("mode") === "list" ? "list" : "map",
-    shown: 48, sheet: false, area: ""
+    shown: 48, sheet: false, area: "",
+    tz: validTz(q.get("tz")) || validTz(store("wn-tz")) || BROWSER_TZ
   };
   function saveState() {
     var p = new URLSearchParams();
@@ -54,13 +59,24 @@
     if (st.mode === "list" && !REGION) p.set("mode", "list");
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
     if (st.min !== 2) p.set("min", st.min);
+    if (st.tz !== BROWSER_TZ) p.set("tz", st.tz);
     var s = p.toString();
     history.replaceState(null, "", location.pathname + (s ? "?" + s : ""));
   }
 
   var DATA = null, MAPS = {};
   // A time window, in the reader's own days: a warning counts when it is in force at any moment of it.
-  function dayStart(n) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); }
+  // Midnight starting the day n days from today, in the chosen time zone.
+  function tzParts(t) {
+    var o = {};
+    fmtParts.formatToParts(new Date(t)).forEach(function (x) { o[x.type] = +x.value; });
+    return o;
+  }
+  function tzOffset(t) { var o = tzParts(t); return Date.UTC(o.year, o.month - 1, o.day, o.hour % 24, o.minute, o.second) - Math.floor(t / 1000) * 1000; }
+  function dayStart(n) {
+    var o = tzParts(Date.now()), wall = Date.UTC(o.year, o.month - 1, o.day + n), t = wall - tzOffset(wall);
+    return wall - tzOffset(t);
+  }
   function inWindow(r, w) {
     var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now, b = r.ends ? Date.parse(r.ends) : Infinity;
     var n = w === "today" ? 0 : w === "tomorrow" ? 1 : /^d\d$/.test(w) ? +w[1] : -1;
@@ -89,6 +105,7 @@
     if (st.when !== "today") p.set("when", st.when);
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
     if (st.min !== 2) p.set("min", st.min);
+    if (st.tz !== BROWSER_TZ) p.set("tz", st.tz);
     var s = p.toString();
     return s ? "?" + s : "";
   }
@@ -101,22 +118,49 @@
     return (T.regions[tab] && T.regions[tab][code]) || code;
   }
 
-  // -- times: the reader's own time zone -------------------------------------------------------------------------
-  var fmtDay = new Intl.DateTimeFormat(LOCALE, {weekday: "short", day: "numeric", month: "short"});
-  var fmtTime = new Intl.DateTimeFormat(LOCALE, {hour: "2-digit", minute: "2-digit"});
-  var fmtTz = new Intl.DateTimeFormat(LOCALE, {timeZoneName: "short"});
+  // -- times: in the chosen time zone ----------------------------------------------------------------------------
+  var fmtDay, fmtTime, fmtTz, fmtParts, fmtWDay, fmtWeekdayShort, fmtDayNum, fmtShort;
+  function makeFormats() {
+    function f(o) { o.timeZone = st.tz; return new Intl.DateTimeFormat(LOCALE, o); }
+    fmtDay = f({weekday: "short", day: "numeric", month: "short"});
+    fmtTime = f({hour: "2-digit", minute: "2-digit"});
+    fmtTz = f({timeZoneName: "short"});
+    fmtParts = new Intl.DateTimeFormat("en-US", {timeZone: st.tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"});
+    fmtWDay = f({weekday: "short", day: "numeric", month: "short"});
+    fmtWeekdayShort = f({weekday: "short"});
+    fmtDayNum = f({day: "numeric"});
+    fmtShort = f({weekday: "short", hour: "2-digit", minute: "2-digit"});
+  }
+  makeFormats();
   function when(s) {
     if (!s) return "";
     var d = new Date(s);
     return fmtDay.format(d) + " " + fmtTime.format(d);
   }
-  function tzName() {
-    var p = fmtTz.formatToParts(new Date()).filter(function (x) { return x.type === "timeZoneName"; })[0];
+  function tzName(z) {
+    var f = z ? new Intl.DateTimeFormat(LOCALE, {timeZone: z, timeZoneName: "short"}) : fmtTz;
+    var p = f.formatToParts(new Date()).filter(function (x) { return x.type === "timeZoneName"; })[0];
     return p ? p.value : "";
   }
   function localDate(s) {
-    var d = new Date(s);
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    var o = tzParts(Date.parse(s));
+    return o.year + "-" + String(o.month).padStart(2, "0") + "-" + String(o.day).padStart(2, "0");
+  }
+  // The picker: the reader's own zone first, then UTC and the main US and European zones.
+  var TZ_GROUPS = [
+    ["us", ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Puerto_Rico"]],
+    ["eu", ["Atlantic/Azores", "Europe/Lisbon", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Rome", "Europe/Warsaw", "Europe/Helsinki", "Europe/Athens", "Europe/Bucharest", "Europe/Istanbul", "Asia/Jerusalem"]]
+  ];
+  function tzLabel(z) { return z === "UTC" ? "UTC" : z.split("/").pop().replace(/_/g, " ") + " (" + tzName(z) + ")"; }
+  function tzPicker() {
+    function opt(z, label) { return '<option value="' + esc(z) + '"' + (z === st.tz ? " selected" : "") + ">" + esc(label || tzLabel(z)) + "</option>"; }
+    var known = ["UTC"].concat(TZ_GROUPS[0][1], TZ_GROUPS[1][1]);
+    var html = opt(BROWSER_TZ, T.tzMine.replace("{tz}", tzLabel(BROWSER_TZ)));
+    if (known.indexOf(st.tz) < 0 && st.tz !== BROWSER_TZ) html += opt(st.tz);
+    html += (BROWSER_TZ === "UTC" ? "" : opt("UTC")) + TZ_GROUPS.map(function (g) {
+      return '<optgroup label="' + esc(T.tzGroups[g[0]]) + '">' + g[1].filter(function (z) { return z !== BROWSER_TZ; }).map(function (z) { return opt(z); }).join("") + "</optgroup>";
+    }).join("");
+    return '<label class="wn-tz">' + esc(T.timesIn) + ' <span class="wn-tzsel"><select data-tz aria-label="' + esc(T.tzPick) + '">' + html + "</select>" + esc(tzName()) + "</span></label>";
   }
 
   // -- report link: only on warnings that have ended, only where a report exists -----------------------------------
@@ -192,13 +236,11 @@
   }
 
   // -- sidebar ---------------------------------------------------------------------------------------------------
-  var fmtWDay = new Intl.DateTimeFormat(LOCALE, {weekday: "short", day: "numeric", month: "short"});
-  var fmtWeekdayShort = new Intl.DateTimeFormat(LOCALE, {weekday: "short"});
   // Two tabs, Coming and Ended, over one strip of day cards that ends with an "All" card.
   function dayCell(w, d, n, extra) {
     var day = new Date(dayStart(d));
     return '<button type="button" class="' + (st.when === w ? "on" : "") + (n ? "" : " zero") + (d === 0 ? " today" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
-      "<small>" + esc(fmtWeekdayShort.format(day)) + "</small><b>" + day.getDate() + "</b></button>";
+      "<small>" + esc(fmtWeekdayShort.format(day)) + "</small><b>" + fmtDayNum.format(day) + "</b></button>";
   }
   function allCell(w, days, extra) {
     return '<button type="button" class="wn-dall' + (st.when === w ? " on" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(w === "past" ? T.whens.past : T.whens.all) + '">' +
@@ -248,7 +290,6 @@
   }
 
   // -- list: grouped by state or country, one line per warning, the official text one tap away --------------------
-  var fmtShort = new Intl.DateTimeFormat(LOCALE, {weekday: "short", hour: "2-digit", minute: "2-digit"});
   function short(s) { return s ? fmtShort.format(new Date(s)) : ""; }
   function timing(r) {
     var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now;
@@ -328,7 +369,7 @@
       main = (REGION && st.tab === "eu" ? countryMap(filtered(true)) : "") + listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
-      '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
+      '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b>" + tzPicker() + "</div>" + staleNote +
       (isPast(st.when) ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     fitSide();
@@ -359,6 +400,7 @@
     on("[data-more]", "onclick", function () { st.shown += 48; render(); });
     on("[data-mode]", "onclick", function (b) { st.mode = b.getAttribute("data-mode"); render(); window.scrollTo({top: root.offsetTop - 70, behavior: "smooth"}); });
     on("[data-when]", "onclick", function (b) { st.when = b.getAttribute("data-when"); render(); });
+    on("[data-tz]", "onchange", function (b) { st.tz = validTz(b.value) || BROWSER_TZ; store("wn-tz", st.tz === BROWSER_TZ ? "" : st.tz); makeFormats(); render(); });
     on("[data-min]", "onclick", function (b) { st.min = +b.getAttribute("data-min"); render(); });
     on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
     on("[data-sheet]", "onclick", function (b) { st.sheet = b.getAttribute("data-sheet") === "1"; document.body.style.overflow = st.sheet ? "hidden" : ""; render(); });
