@@ -142,24 +142,23 @@ CSS = """<style>
 .wn-side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent}
 .wn-side::-webkit-scrollbar{width:6px}.wn-side::-webkit-scrollbar-thumb{background:#cfd7e0;border-radius:6px}
 .wn-regions{scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent;padding-right:6px}
-.wn-side h4{font:600 .72rem/1.3 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.wn-side h4{font:600 .72rem/1.3 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:var(--sg,14px) 0 6px;display:flex;justify-content:space-between;align-items:center}
 .wn-side h4:first-of-type{margin-top:0}
 .wn-sideh,.wn-sidef,.wn-mbar{display:none}
 .wn-seg{display:flex;background:#e8ecf1;border-radius:9px;padding:3px;gap:3px;margin:0 0 8px}
 .wn-seg button{flex:1 1 auto;border:0;background:none;padding:6px 8px;white-space:nowrap;border-radius:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
 .wn-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .wn-days{display:grid;gap:4px;margin:0 0 6px}
-.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:4px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
+.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:6px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
 .wn-days button b{font-size:.95rem;font-weight:650}.wn-days button small{font-size:.66rem;color:var(--faint);white-space:nowrap;overflow:hidden;max-width:100%}
 .wn-days button small:first-child{text-transform:uppercase;letter-spacing:.03em;font-weight:600;color:var(--muted)}
 .wn-days button:hover{border-color:#b7c2cf}.wn-days button.zero{opacity:.5}
 .wn-days button.today{box-shadow:inset 0 3px 0 var(--amber)}
 .wn-days button.on{background:var(--navy-800);border-color:var(--navy-800);color:#fff}.wn-days button.on small{color:#c9d4e1}
 .wn-seg2{margin:0 0 4px}.wn-seg2 button{font-size:.82rem}
-.wn-whennow{margin:0;font-size:.78rem;color:var(--muted)}
 .wn-hz{display:grid;grid-template-columns:1fr;column-gap:10px}
 .wn-hz .wn-opt{font-size:.86rem;min-width:0}.wn-hz .wn-opt span:not(.n){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.wn-hz .wn-opt input{display:none}.wn-hz .wn-opt{border-radius:6px;padding:4px 6px}.wn-hz .wn-opt.on{background:#e8ecf1;color:var(--ink);font-weight:600}
+.wn-hz .wn-opt input{display:none}.wn-hz .wn-opt{border-radius:6px;padding:var(--hp,4px) 6px}.wn-hz .wn-opt.on{background:#e8ecf1;color:var(--ink);font-weight:600}
 .wn-hz .wn-opt:hover{background:#f0f3f6}
 .wn-lvseg button{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:.76rem;padding:6px 3px}
 .wn-opt{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:.9rem;cursor:pointer;color:var(--body)}
