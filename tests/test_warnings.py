@@ -32,6 +32,9 @@ def test_nws_keeps_land_warnings_one_row_per_state():
     assert by["Flood Warning"]["level"] == 3              # a Warning
     assert by["High Wind Watch"]["level"] == 2            # a Watch
     assert by["Blizzard Warning"]["haz"] == "snow" and by["High Wind Watch"]["haz"] == "wind"
+    assert by["High Wind Watch"]["text"] and "WHERE" not in by["High Wind Watch"]["text"]   # WHAT and IMPACTS only
+    assert all(r["url"].startswith(("https://forecast.weather.gov/MapClick.php?zoneid=", "https://www.weather.gov/"))
+               for r in rows)
     assert by["Blizzard Warning"]["onset"].endswith("Z") and by["Blizzard Warning"]["sender"].startswith("NWS")
 
 
@@ -42,7 +45,8 @@ def test_meteoalarm_json_levels_english_text_and_no_green():
     assert red["region"] == "PT" and red["area"] == "Viana do Castelo" and red["haz"] == "coastal"
     assert red["title"] == "Red coastal event warning"
     assert red["sender"] == "Instituto Português do Mar e da Atmosfera"   # the issuer, from the English info block
-    assert red["url"].startswith("https://meteoalarm.org?geocode=")
+    assert red["url"].startswith("https://www.ipma.pt/")   # the issuing service's own warnings page
+    assert red["text"] and len(red["text"]) <= 301
     assert red["onset"] == "2026-12-19T12:00:00Z"
 
 
