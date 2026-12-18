@@ -14,7 +14,7 @@ from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..config import Settings
 from ..content import Page
 from ..legal import _address, _block, _owner, _run_by
-from . import PREFIX, price_label
+from . import PREFIX, link, price_label, price_text
 
 UPDATED = date(2026, 12, 11)
 MAIL = f'<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>'
@@ -186,3 +186,167 @@ public.</p>""")
 
 
 PAGES = {f"{PREFIX}/cgv": cgv, f"{PREFIX}/confidentialite": privacy, f"{PREFIX}/mentions-legales": mentions}
+
+
+# -- the same three pages in English (/fr/en/terms, /privacy, /legal-notice) -----------------------------------------
+# A translation for English speakers: the French text above is the one that binds, and each page says so. Change
+# both together.
+EN_NOTE = (f'<p class="fine">This English translation is provided for convenience. The French version '
+           f'(<a href="{{fr}}" hreflang="fr">{{name}}</a>) is the one that applies.</p>')
+
+
+def _note(fr_path: str, name: str) -> str:
+    return EN_NOTE.format(fr=fr_path, name=name)
+
+
+def _mediation_en(cfg: Settings) -> str:
+    m = _lines(cfg.legal_mediator)
+    if m:
+        site = f' (<a href="{m[1]}" rel="noopener">{m[1]}</a>)' if len(m) > 1 and m[1].startswith("https://") else ""
+        return (f"<p>If a dispute with us is not resolved, you can refer it free of charge to the consumer mediator: "
+                f"{m[0]}{site}, after sending us a written complaint.</p>")
+    return ("<p>We do not take part in dispute resolution proceedings before a consumer mediation body. You can always "
+            "bring the matter before the competent court.</p>")
+
+
+def _draft_en(cfg: Settings) -> str:
+    return "" if _draft(cfg) == "" else '<p class="err">Draft: not yet reviewed.</p>'
+
+
+def cgv_en(cfg: Settings) -> Page:
+    price = price_text(cfg.price_cents_fr, "en")
+    return Page(
+        path=link(f"{PREFIX}/cgv", "en"), title=f"Terms of sale (France) — {BRAND}", h1="Terms of sale",
+        eyebrow="Legal", updated=UPDATED,
+        description=f"The terms for buying a {BRAND} report for an address in France: one PDF for one address and "
+                    f"date, {price} including VAT, paid through Creem.",
+        body=f"""{_draft_en(cfg)}{_note(f"{PREFIX}/cgv", "Conditions générales de vente")}
+<p>These terms apply to every order placed on {DOMAIN}{PREFIX}. By ordering you accept them, and our
+<a href="{link(f"{PREFIX}/confidentialite", "en")}">privacy policy</a>.</p>
+<h2>Seller</h2>
+<p>{BRAND} ({DOMAIN}){f" is run by {_run_by(cfg)}" if _run_by(cfg) else ""}. Contact: {MAIL}. We answer within 3
+working days.</p>
+<h2>What you buy</h2>
+<p>One PDF report for one address in mainland France and one date. It compiles the public data of Météo-France
+(hourly station measurements), the Base Adresse Nationale and Géorisques, and gives for each measurement the station,
+its distance and its direction from the location you confirmed before paying. The report is usually ready in about a
+minute; you download it from your order page and we send it to the email address you gave. The report is in
+French.</p>
+<h2>What the report is not</h2>
+<ul><li>It is not a certificate issued by Météo-France, nor an expert opinion, nor legal or insurance advice.
+{BRAND} is not affiliated with Météo-France.</li>
+<li>It does not decide a payout: the insurer decides, under your policy.</li>
+<li>It shows what the public data contain. Stations may be several kilometres from the property, and recent data may
+not yet be validated by Météo-France. The report says so.</li></ul>
+<h2>Price and payment</h2>
+<ul><li>Each report costs {price} including VAT, paid once. No subscription.</li>
+<li>The order is processed by our reseller Creem (creem.io), the merchant of record: Creem takes the payment,
+calculates VAT, issues your receipt and handles payment questions and refunds with us. Creem's terms also apply to
+the purchase.</li></ul>
+<h2>Right of withdrawal</h2>
+<p>The report is digital content supplied immediately after payment. Before paying, you expressly ask for this
+immediate supply and acknowledge that you lose your 14-day right of withdrawal on delivery (article L221-28, 13°, of
+the French Consumer Code). Without this agreement the order cannot be paid.</p>
+<h2>Refunds</h2>
+<ul><li><b>Report that can't be produced:</b> we are alerted automatically and either deliver the report or refund you
+in full.</li>
+<li><b>Faulty report:</b> if the PDF doesn't open, covers a different place or date from those you confirmed, or has
+missing sections because of an error on our side, write to us within 14 days: we redo it or refund it.</li>
+<li>A report delivered as ordered is not refundable, including when it shows light winds.</li></ul>
+<h2>Legal guarantee of conformity</h2>
+<p>The report is digital content. You benefit from the legal guarantee of conformity for digital content (articles
+L224-25-12 and following of the French Consumer Code): if it does not conform, you can have it brought into conformity
+or, failing that, refunded. This guarantee is in addition to the refund commitments above.</p>
+<p>For any request, write to {MAIL} from the address used for the order, with the report's reference.</p>
+<h2>Using the report</h2>
+<p>You may use the report for your claim and pass it to the people concerned (insurer, loss adjuster, lawyer,
+tradesperson). You may not resell reports or offer them as your own product.</p>
+<h2>Liability</h2>
+<p>To the extent permitted by law, our liability is limited to the price paid for the report concerned. Nothing here
+limits the rights you hold under consumer law.</p>
+<h2>Complaints, mediation and governing law</h2>
+<p>In case of a dispute, write to us first at {MAIL}: we will look for a solution with you.</p>
+{_mediation_en(cfg)}
+<p>These terms are governed by the law of {escape(cfg.legal_law)}; as a consumer, you keep the protection of the
+mandatory rules of French law if you live in France.</p>""")
+
+
+def privacy_en(cfg: Settings) -> Page:
+    rows = [
+        ("Your email address", "Deliver the report and answer you about the order", "With the order"),
+        ("The address, the point on the map and the date you gave", "Produce the report", "With the order"),
+        ("The report and the data it comes from", "Let you download it again; a reference always means the same "
+         "file", "With the order"),
+        ("Your purchase: amount, date, Creem order number", "Our accounts", "Legal period"),
+        ("A random visitor id, the pages viewed, the referring site", "Understand how people find the site and where "
+         "ordering fails", "Until old statistics are deleted"),
+        ("If you came from one of our Google ads: the click code Google adds to the link (gclid)",
+         "Tell Google Ads that a purchase came from its ad, only if you tick the box offered before paying",
+         "90 days after the click"),
+    ]
+    table = "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a, b, c in rows)
+    owner = _owner(cfg)
+    return Page(
+        path=link(f"{PREFIX}/confidentialite", "en"), title=f"Privacy policy (France) — {BRAND}",
+        h1="Privacy policy", eyebrow="Legal", updated=UPDATED,
+        description=f"What {BRAND} keeps and why: email, order details, a random id. No advertising trackers.",
+        body=f"""{_draft_en(cfg)}{_note(f"{PREFIX}/confidentialite", "Politique de confidentialité")}
+<p>{owner + " runs" if owner else "We run"} {DOMAIN} and {"is" if owner else "are"} responsible for your data (the
+controller under the GDPR):<br>{_block(owner, _address(cfg), MAIL)}</p>
+<h2>What we keep, and why</h2>
+<table class="ctable"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>{table}</tbody></table>
+<p>We don't store your IP address. Legal basis: performance of the contract, and our legitimate interest in running
+and improving the site.</p>
+<h2>Cookies</h2>
+<p>A single first-party cookie, holding a random id, kept for one year, to count visits and link an order to the
+visit it came from. No third-party advertising or tracking cookies.</p>
+<h2>Visit statistics</h2>
+<p>We count visits to public pages with Umami, installed on our own server. Umami sets no cookie and does not keep
+your IP address. It records the page, the referring site, the browser, the device type, the country and a few clicks
+(such as opening the order page). If you arrive through one of our ads, it also records the campaign and the search
+words that showed it (the link's "utm" tags). When a payment succeeds, it records a single "purchase" event with the
+amount and currency, under a generic address. It never sees your address, your email or your order: order pages are
+not counted. We pass neither your visit nor your purchase to advertising platforms, except in the case described
+below.</p>
+<h2>Measuring purchases from Google Ads</h2>
+<p>When you arrive through one of our Google ads, Google adds a click code to the link (gclid). Our server notes it
+with your visitor id; nothing is set or read in your browser for this. If you then buy a report, the payment step
+offers an unticked box to tell Google Ads that the purchase came from its ad. Only if you tick it do we send Google
+the click code, the time of purchase, the amount and the currency, so it can count the sale against the ad. Google
+never receives your email, your address, your order or your report, and we use it neither for ad personalisation
+nor for retargeting. Legal basis: your consent (art. 6.1.a GDPR). You can withdraw it at any time by writing to
+{MAIL}; the report is the same whether you tick the box or not. Google acts as an independent controller for what it
+receives (<a href="https://business.safety.google/adsservices/" rel="noopener">Google's ads data terms</a>). Click
+codes are deleted after 90 days, when Google no longer accepts them.</p>
+<h2>Who else sees your data</h2>
+<ul><li><b>Creem</b> processes the payment as merchant of record. We never see your card details.</li>
+<li><b>Resend</b> sends the email containing your report.</li>
+<li><b>Address search:</b> what you type is sent to the IGN Géoplateforme (Base Adresse Nationale).</li>
+<li><b>Maps:</b> your browser loads map tiles from OpenStreetMap and IGN.</li>
+<li><b>Weather data:</b> data.gouv.fr (Météo-France) and Géorisques receive the place and date, never your email.</li>
+<li><b>Our web host</b> runs the server where the site and your orders are stored.</li></ul>
+<h2>Your rights</h2>
+<p>You can ask to access, correct, export or delete your data by writing to {MAIL}. You can also complain to the
+CNIL or to the data protection authority of your country.</p>""")
+
+
+def mentions_en(cfg: Settings) -> Page:
+    phone = f"<br>Phone: {escape(cfg.legal_phone)}" if cfg.legal_phone else ""
+    vat = f"<p>VAT number: {escape(cfg.legal_vat_id)}</p>" if cfg.legal_vat_id else ""
+    return Page(
+        path=link(f"{PREFIX}/mentions-legales", "en"), title=f"Legal notice (France) — {BRAND}", h1="Legal notice",
+        eyebrow="Legal", updated=UPDATED, description=f"Who runs {BRAND} ({DOMAIN}) and how to contact them.",
+        body=f"""{_draft_en(cfg)}{_note(f"{PREFIX}/mentions-legales", "Mentions légales")}
+<h2>Publisher</h2>
+<p>{_block(_owner(cfg), _address(cfg), f"Email: {MAIL}")}{phone}</p>{vat}
+{f"<p>Publication director: {_owner(cfg)}</p>" if _owner(cfg) else ""}
+{f"<h2>Hosting</h2><p>{_host(cfg)}</p>" if _host(cfg) else ""}
+<h2>Payments</h2>
+<p>Orders are sold and invoiced by our reseller Creem (creem.io), the merchant of record.</p>
+<h2>Data</h2>
+<p>Weather data: Météo-France, Licence Ouverte / Etalab 2.0. Addresses: Base Adresse Nationale (IGN), Licence
+Ouverte. Natural disasters: Géorisques. {BRAND} is not affiliated with Météo-France or any public body.</p>""")
+
+
+PAGES_EN = {link(f"{PREFIX}/cgv", "en"): cgv_en, link(f"{PREFIX}/confidentialite", "en"): privacy_en,
+            link(f"{PREFIX}/mentions-legales", "en"): mentions_en}

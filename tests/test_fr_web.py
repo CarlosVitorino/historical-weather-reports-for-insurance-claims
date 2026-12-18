@@ -326,3 +326,22 @@ def test_lookalike_towns_are_not_indexed():
     assert paris.path in wanted and marseille.path in wanted and antony.path not in wanted
     other = [(paris, days), (antony, [{"day": date(2026, 10, d)} for d in (2, 3, 4)])]
     assert storms.lookalikes(other) == {}                  # different storms: both pages stand
+
+
+def test_every_french_page_has_an_english_twin(env):
+    """Method, guides and legal pages: an English page each, paired both ways (hreflang and the language switch)."""
+    from wxreport.fr import EN_PATHS
+    _, client, _ = env
+    sitemap = client.get("/sitemap.xml").text
+    for fr, en in EN_PATHS.items():
+        f, e = client.get(fr), client.get(en)
+        assert f.status_code == 200 and e.status_code == 200, (fr, en)
+        assert '<html lang="en"' in e.text and "Accueil" not in e.text.split("<main")[1].split("</main>")[0], en
+        assert f'hreflang="en-FR" href="https://reports.test{en}"' in f.text, fr
+        assert f'<a href="{fr}" hreflang="fr" lang="fr">Français</a>' in e.text, en
+        assert f'<a href="{en}" hreflang="en" lang="en">English</a>' in f.text, fr
+        assert f"https://reports.test{en}<" in sitemap, en
+    en_home = client.get("/fr/en").text   # English pages link the English guides, method and legal pages
+    assert 'href="/fr/en/method"' in en_home and 'href="/fr/en/terms"' in en_home and 'href="/fr/en/guides"' in en_home
+    terms = client.get("/fr/en/terms").text
+    assert "French version" in terms and 'href="/fr/cgv"' in terms and "L221-28" in terms

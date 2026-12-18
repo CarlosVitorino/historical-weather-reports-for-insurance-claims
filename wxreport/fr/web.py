@@ -17,8 +17,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from .. import adclicks, check, seo, site, store as store_mod, warnings_page
 from ..fulfil import order_dir
 from ..snapshot import Snapshot, SourceUnavailable
-from . import (EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, geocode, home, kind_of, lang_of, legal, order_path,
-               price_label, price_text, releves, storm_pages, storms, tr, wind)
+from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, content_en, geocode, home, kind_of, lang_of,
+               legal, link, order_path, pair, price_label, price_text, releves, storm_pages, storms, tr, wind)
 from . import check as fr_check, checkdata, site as fr_site
 from .departements import DEPARTEMENTS
 from ..timewin import local_day
@@ -60,11 +60,12 @@ def crumbs_ld(base: str, trail: list[tuple[str, str]]) -> dict:
                                 for i, (n, p) in enumerate(trail, 1)]}
 
 
-def article_ld(base: str, p) -> list[dict]:
-    trail = [("Accueil", PREFIX), *([p.parent] if p.parent else []), (p.h1, p.path)]
+def article_ld(base: str, p, lang: str = "fr") -> list[dict]:
+    trail = [(tr(lang)("Accueil", "Home"), home(lang)), *([p.parent] if p.parent else []), (p.h1, p.path)]
     return [{"@context": "https://schema.org", "@type": "Article", "headline": p.h1, "description": p.description,
-             "url": f"{base}{p.path}", "dateModified": p.updated.isoformat(), "inLanguage": "fr-FR",
-             "author": {"@type": "Organization", "name": "Weather Evidence", "url": f"{base}{PREFIX}"},
+             "url": f"{base}{p.path}", "dateModified": p.updated.isoformat(),
+             "inLanguage": "en" if lang == "en" else "fr-FR",
+             "author": {"@type": "Organization", "name": "Weather Evidence", "url": f"{base}{home(lang)}"},
              "publisher": {"@type": "Organization", "name": "Weather Evidence", "url": f"{base}/"}},
             crumbs_ld(base, trail)]
 
@@ -83,14 +84,16 @@ def sitemap_alternates(base: str) -> dict:
     """path → hreflang set, for every France page that has an English version (the same sets the pages carry)."""
     out = {PREFIX: home_alternates(base), EN_PREFIX: home_alternates(base)}
     for fr_path, en_path in [(order_path("fr"), order_path("en")), (releves.INDEX["fr"], releves.INDEX["en"]),
-                             *((releves.alternates(r)["fr"], releves.alternates(r)["en"]) for r in releves.RELEVES)]:
+                             *((releves.alternates(r)["fr"], releves.alternates(r)["en"]) for r in releves.RELEVES),
+                             *EN_PATHS.items()]:
         out[fr_path] = out[en_path] = pair_alternates(base, fr_path, en_path)
     return out
 
 
-def crumbs_html(trail: list[tuple[str, str]]) -> str:
+def crumbs_html(trail: list[tuple[str, str]], lang: str = "fr") -> str:
     links = " / ".join(f'<a href="{p}">{escape(n)}</a>' for n, p in trail[:-1])
-    return f'<nav class="crumbs" aria-label="Fil d\'Ariane">{links} / {escape(trail[-1][0])}</nav>'
+    label = "Breadcrumb" if lang == "en" else "Fil d\'Ariane"
+    return f'<nav class="crumbs" aria-label="{label}">{links} / {escape(trail[-1][0])}</nav>'
 
 
 def has_sample() -> bool:
@@ -103,7 +106,10 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
            *((p.path, p.updated) for p in pages.values()), *((p, legal.UPDATED) for p in legal.PAGES),
            *((r.path, releves.UPDATED) for r in releves.RELEVES),
            (EN_PREFIX, content.UPDATED), (f"{EN_PREFIX}/order", content.UPDATED),
-           *((p, releves.UPDATED) for p in releves.BY_PATH_EN), *((p, releves.UPDATED) for p in releves.INDEX.values())]
+           *((p, releves.UPDATED) for p in releves.BY_PATH_EN), *((p, releves.UPDATED) for p in releves.INDEX.values()),
+           *((link(p, "en"), d) for p, d in [(f"{PREFIX}/guides", content.UPDATED),
+                                             *((p.path, p.updated) for p in pages.values()),
+                                             *((p, legal.UPDATED) for p in legal.PAGES)])]
     if has_sample():
         out.append((fr_site.SAMPLE_PDF, content.UPDATED))
     if db is not None:
@@ -326,37 +332,64 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     def fr_check_part_en(request: Request):
         return check_view(request, "en", partial=True)
 
+    guides_en, pages_en = content_en.pages(prices["en"])
+
+    def guides_index(request: Request, lang: str):
+        log_view(request)
+        t = tr(lang)
+        items = "".join(f'<li><a href="{p.path}"><b>{escape(p.h1)}</b><span>{escape(p.description)}</span></a></li>'
+                        for p in (guides_en if lang == "en" else guides))
+        path = link(f"{PREFIX}/guides", lang)
+        storms_link = link(storms.SECTION, lang)
+        body = (f'<div class="page page-text article">{crumbs_html([(t("Accueil", "Home"), home(lang)), ("Guides", "")], lang)}'
+                f'<p class="eyebrow">Guides</p><h1>{t("Tempête, assurance et données météo", "Storms, insurance and weather data in France")}</h1>'
+                + t(f'<p class="lede">Des guides pour retrouver et lire les mesures météo d\'une date passée, et les '
+                    f'utiliser après un sinistre. Pour une tempête précise, voir les <a href="{storms_link}">jours de '
+                    f'tempête</a>.</p>',
+                    f'<p class="lede">Guides to finding and reading the weather measurements of a past date in France, '
+                    f'and using them after a loss. For a particular storm, see the <a href="{storms_link}">storm '
+                    f'days</a>.</p>') + f'<ul class="glist">{items}</ul></div>')
+        alt = pair(path)
+        return page(t("Guides : tempête, assurance et relevés météo — Weather Evidence",
+                      "Guides: storms, insurance and weather records in France — Weather Evidence"), body,
+                    url=f"{base}{path}", index=True, lang=lang, alt=alt, alternates=pair_alternates(base, alt["fr"], alt["en"]),
+                    jsonld=[crumbs_ld(base, [(t("Accueil", "Home"), home(lang)), ("Guides", path)])],
+                    description=t("Certificat d'intempérie, seuil de 100 km/h, refus de l'assureur, station météo la "
+                                  "plus proche : guides pour votre sinistre tempête.",
+                                  "Weather certificate, the 100 km/h threshold, a refused claim, the nearest weather "
+                                  "station: guides for a storm claim in France."))
+
     @app.get(f"{PREFIX}/guides", response_class=HTMLResponse)
     def fr_guides(request: Request):
-        log_view(request)
-        items = "".join(f'<li><a href="{p.path}"><b>{escape(p.h1)}</b><span>{escape(p.description)}</span></a></li>'
-                        for p in guides)
-        body = (f'<div class="page page-text article">{crumbs_html([("Accueil", PREFIX), ("Guides", "")])}<p class="eyebrow">Guides'
-                f'</p><h1>Tempête, assurance et données météo</h1><p class="lede">Des guides pour retrouver et lire les '
-                f'mesures météo d\'une date passée, et les utiliser après un sinistre. Pour une tempête précise, voir '
-                f'les <a href="{PREFIX}/tempetes">jours de tempête</a>.</p><ul class="glist">{items}</ul></div>')
-        return page("Guides : tempête, assurance et relevés météo — Weather Evidence", body, url=f"{base}{PREFIX}/guides",
-                    index=True, jsonld=[crumbs_ld(base, [("Accueil", PREFIX), ("Guides", f"{PREFIX}/guides")])],
-                    description="Certificat d'intempérie, seuil de 100 km/h, refus de l'assureur, station météo la "
-                                "plus proche : guides pour votre sinistre tempête.")
+        return guides_index(request, "fr")
+
+    @app.get(link(f"{PREFIX}/guides", "en"), response_class=HTMLResponse)
+    def fr_guides_en(request: Request):
+        return guides_index(request, "en")
 
     def content_page(request: Request):
-        p = pages[request.url.path]
+        path = request.url.path
+        lang = "en" if path in pages_en else "fr"
+        t = tr(lang)
+        p = (pages_en if lang == "en" else pages)[path]
         log_view(request)
-        rel = content.related(p.path, guides)
+        rel = content.related(p.path, guides_en if lang == "en" else guides)
         more = ""
         if rel:
             li = "".join(f'<li><a href="{r.path}"><b>{escape(r.h1)}</b><span>{escape(r.description)}</span></a></li>'
                          for r in rel)
-            more = f'<div class="more"><h2>À lire aussi</h2><ul class="glist">{li}</ul></div>'
-        trail = [("Accueil", PREFIX), *([p.parent] if p.parent else []), (p.h1, p.path)]
-        body = (f'<article class="page page-text article">{crumbs_html(trail)}<p class="eyebrow">{escape(p.eyebrow)}</p>'
-                f'<h1>{escape(p.h1)}</h1><p class="updated">Mis à jour le {p.updated.day} '
-                f'{wind.MOIS[p.updated.month - 1]} {p.updated.year}</p>{p.body}{more}</article>')
-        return page(p.title, body, url=f"{base}{p.path}", index=True, jsonld=article_ld(base, p),
-                    description=p.description)
+            more = f'<div class="more"><h2>{t("À lire aussi", "Read next")}</h2><ul class="glist">{li}</ul></div>'
+        trail = [(t("Accueil", "Home"), home(lang)), *([p.parent] if p.parent else []), (p.h1, p.path)]
+        updated = (f"Mis à jour le {p.updated.day} {wind.MOIS[p.updated.month - 1]} {p.updated.year}" if lang == "fr"
+                   else f"Updated {p.updated.day} {p.updated:%B %Y}")
+        body = (f'<article class="page page-text article">{crumbs_html(trail, lang)}<p class="eyebrow">{escape(p.eyebrow)}</p>'
+                f'<h1>{escape(p.h1)}</h1><p class="updated">{updated}</p>{p.body}{more}</article>')
+        alt = pair(path)
+        return page(p.title, body, url=f"{base}{p.path}", index=True, jsonld=article_ld(base, p, lang),
+                    description=p.description, lang=lang, alt=alt,
+                    alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
-    for path in pages:
+    for path in [*pages, *pages_en]:
         app.add_api_route(path, content_page, methods=["GET"], response_class=HTMLResponse)
 
     def releve_page(request: Request):
@@ -377,13 +410,18 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         app.add_api_route(path, releve_page, methods=["GET"], response_class=HTMLResponse)
 
     def legal_page(request: Request):
-        lp = legal.PAGES[request.url.path](cfg)
+        path = request.url.path
+        lang = "en" if path in legal.PAGES_EN else "fr"
+        lp = (legal.PAGES_EN if lang == "en" else legal.PAGES)[path](cfg)
         log_view(request)
-        body = (f'<article class="page page-text article">{crumbs_html([("Accueil", PREFIX), (lp.h1, lp.path)])}'
+        body = (f'<article class="page page-text article">'
+                f'{crumbs_html([(tr(lang)("Accueil", "Home"), home(lang)), (lp.h1, lp.path)], lang)}'
                 f'<p class="eyebrow">{escape(lp.eyebrow)}</p><h1>{escape(lp.h1)}</h1>{lp.body}</article>')
-        return page(lp.title, body, url=f"{base}{lp.path}", index=True, description=lp.description)
+        alt = pair(path)
+        return page(lp.title, body, url=f"{base}{lp.path}", index=True, description=lp.description, lang=lang,
+                    alt=alt, alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
-    for path in legal.PAGES:
+    for path in [*legal.PAGES, *legal.PAGES_EN]:
         app.add_api_route(path, legal_page, methods=["GET"], response_class=HTMLResponse)
 
     def releves_index(request: Request, lang: str):
