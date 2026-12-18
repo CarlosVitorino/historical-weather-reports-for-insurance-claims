@@ -126,6 +126,24 @@ def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     # Ciarán is released to search engines; Brest (one storm day) and its département page are not.
     assert "/fr/tempetes/2023-11-02" in sm and "/fr/tempetes/finistere/brest" not in sm and "/fr/tempetes/finistere<" not in sm
     assert 'content="noindex' not in client.get("/fr/tempetes/2023-11-02").text
+    # The same tree in English, paired with the French pages
+    r = client.get("/fr/en/storms")
+    assert r.status_code == 200 and '<html lang="en"' in r.text and "Storms and hail in France by town" in r.text
+    assert 'href="/fr/en/storms/finistere/brest"' in r.text and 'action="/fr/en/storms"' in r.text
+    assert "Storm Ciarán, 2 November 2023" in r.text and 'href="/fr/en/storms/2023-11-02"' in r.text
+    r = client.get("/fr/en/storms/finistere/brest")
+    assert r.status_code == 200 and "Brest: storm and hail history" in r.text and "144 km/h" in r.text
+    assert 'action="/fr/en/check"' in r.text and "Highest gust" in r.text and "historique" not in r.text
+    assert '<a href="/fr/tempetes/finistere/brest" hreflang="fr" lang="fr">Français</a>' in r.text
+    assert 'hreflang="en-FR" href="https://reports.test/fr/en/storms/finistere/brest"' in \
+        client.get("/fr/tempetes/finistere/brest").text
+    r = client.get("/fr/en/storms/2023-11-02")
+    assert r.status_code == 200 and "Storm Ciarán, 2 November 2023: the gusts measured" in r.text
+    assert client.get("/fr/en/storms/finistere").status_code == 200
+    assert client.get("/fr/en/storms/ciaran", follow_redirects=False).headers["location"] == "/fr/en/storms/2023-11-02"
+    assert client.get("/fr/en/storms?state=finistere", follow_redirects=False).headers["location"] == \
+        "/fr/en/storms/finistere"
+    assert "/fr/en/storms/2023-11-02<" in client.get("/sitemap.xml").text
 
 
 def _day(d, n=5):

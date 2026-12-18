@@ -80,9 +80,14 @@ def pair_alternates(base: str, fr_path: str, en_path: str) -> list[tuple[str, st
     return [("fr-FR", f"{base}{fr_path}"), ("en-FR", f"{base}{en_path}")]
 
 
-def sitemap_alternates(base: str) -> dict:
-    """path → hreflang set, for every France page that has an English version (the same sets the pages carry)."""
+def sitemap_alternates(base: str, paths=()) -> dict:
+    """path → hreflang set, for every France page that has an English version (the same sets the pages carry).
+    paths: the sitemap's other entries; the storm pages among them are paired with their twin."""
     out = {PREFIX: home_alternates(base), EN_PREFIX: home_alternates(base)}
+    for path in paths:
+        if path.startswith((storms.SECTION, link(storms.SECTION, "en"))):
+            alt = pair(path)
+            out[path] = pair_alternates(base, alt["fr"], alt["en"])
     for fr_path, en_path in [(order_path("fr"), order_path("en")), (releves.INDEX["fr"], releves.INDEX["en"]),
                              *((releves.alternates(r)["fr"], releves.alternates(r)["en"]) for r in releves.RELEVES),
                              *EN_PATHS.items()]:
@@ -119,10 +124,13 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
             out.append((storms.SECTION, today))
         ok = released(db)
         towns = [(c, days) for c, days in data["towns"] if c.path in ok]
-        out += [(f"{storms.SECTION}/{d}", today) for d in sorted({c.dep_slug for c, _ in towns})]
-        out += [(c.path, days[0]["day"]) for c, days in towns]
-        out += [(wind.day_path(d["day"]), date.fromisoformat(d["day"])) for d in data["national"]
-                if wind.day_path(d["day"]) in ok]
+        st = [(f"{storms.SECTION}/{d}", today) for d in sorted({c.dep_slug for c, _ in towns})]
+        st += [(c.path, days[0]["day"]) for c, days in towns]
+        st += [(wind.day_path(d["day"]), date.fromisoformat(d["day"])) for d in data["national"]
+               if wind.day_path(d["day"]) in ok]
+        out += st + [(link(p, "en"), d) for p, d in st]     # each storm page in English too
+        if data["towns"]:
+            out.append((link(storms.SECTION, "en"), today))
     return out
 
 
@@ -448,26 +456,35 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return releves_index(request, "en")
 
     # -- storm pages (data-driven), the US Storm Reports tree: index → département → town ------------------------
+    # The same tree in English under /fr/en/storms (storm_pages takes the language; slugs are the French ones).
     sec = storms.SECTION
 
-    def storm_response(title, body, path, trail, description, index=True):
+    def storm_response(title, body, path, trail, description, index=True, lang="fr"):
+        alt = pair(path)
         return page(title, body, url=f"{base}{path}", index=index, map_assets=True, description=description,
-                    jsonld=[crumbs_ld(base, trail)])
+                    jsonld=[crumbs_ld(base, trail)], lang=lang, alt=alt,
+                    alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
-    def storm_list(request: Request, dep_slug: str = ""):
+    def storm_list(request: Request, dep_slug: str = "", lang: str = "fr"):
+        t = tr(lang)
         data = storm_data(db)
         towns = data["towns"]
         log_view(request)
+        lsec = link(sec, lang)
         if not towns and not data["national"] and not dep_slug:   # the menu links here: until the first sync has run, a short page
             syncing = os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes")
-            lede = ("Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans quelques minutes."
-                    if syncing else   # a local server that never synced: say so, not "come back in a few minutes"
-                    "Les données Météo-France des tempêtes n'ont pas encore été chargées sur ce serveur.")
+            if syncing:
+                lede = t("Les données Météo-France des tempêtes sont en cours de chargement. Revenez dans quelques "
+                         "minutes.", "The Météo-France storm data are loading. Come back in a few minutes.")
+            else:   # a local server that never synced: say so, not "come back in a few minutes"
+                lede = t("Les données Météo-France des tempêtes n'ont pas encore été chargées sur ce serveur.",
+                         "The Météo-France storm data have not been loaded on this server yet.")
             hint = "" if syncing else "<!-- load them: wxreport fr-wind sync --dep 13 (or FR_WIND_SYNC=1) -->"
-            body = ('<div class="page page-text article"><p class="eyebrow">Tempêtes</p><h1>Tempêtes et coups de vent en France</h1>'
-                    f'<p class="lede">{lede}</p>{hint}' + content.cta(price) + '</div>')
-            return page("Tempêtes en France — Weather Evidence", body, url=f"{base}{sec}", index=False,
-                        refresh=60 if syncing else None)
+            body = (f'<div class="page page-text article"><p class="eyebrow">{t("Tempêtes", "Storms")}</p>'
+                    f'<h1>{t("Tempêtes et coups de vent en France", "Storms and gales in France")}</h1>'
+                    f'<p class="lede">{lede}</p>{hint}' + storm_pages.cta(prices[lang], lang=lang) + '</div>')
+            return page(t("Tempêtes en France — Weather Evidence", "Storms in France — Weather Evidence"), body,
+                        url=f"{base}{lsec}", index=False, refresh=60 if syncing else None, lang=lang, alt=pair(lsec))
         tq = storm_pages.TableQuery.parse(request.query_params)
         mine = [(c, d) for c, d in towns if not dep_slug or c.dep_slug == dep_slug]
         if dep_slug and not mine:
@@ -477,55 +494,82 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         for c, _ in towns:
             counts[(c.dep_slug, c.dep_name)] = counts.get((c.dep_slug, c.dep_name), 0) + 1
         deps = sorted(((sl, name, n) for (sl, name), n in counts.items()), key=lambda x: x[1])
-        path = f"{sec}/{dep_slug}" if dep_slug else sec
+        path = f"{lsec}/{dep_slug}" if dep_slug else lsec
         rows = storm_pages.table_rows(mine, tq, today)
         latest = {c.insee: d[0]["day"] for c, d in mine}
-        table = storm_pages.storm_table(path, tq, rows, [c for c, _ in mine], latest, deps, dep_slug)
-        names = storm_pages.join([c.name for c, _ in mine][:12] + (["d'autres"] if len(mine) > 12 else []))
+        table = storm_pages.storm_table(path, tq, rows, [c for c, _ in mine], latest, deps, dep_slug, lang)
+        names = storm_pages.join([c.name for c, _ in mine][:12] + ([t("d'autres", "others")] if len(mine) > 12 else []),
+                                 lang)
+        y = wind.HISTORY_FROM.year
         if dep_slug:
             dep = mine[0][0].dep_name
-            trail = [("Accueil", PREFIX), ("Tempêtes", sec), (dep, None)]
-            heading = f"{dep} : tempêtes et grêle par commune"
-            title = f"Tempêtes et grêle dans le département {dep} ({mine[0][0].dep}) par commune — Weather Evidence"
-            lede = (f"Chaque jour de rafales à {storms.STORM_KMH} km/h ou de grêle près de {escape(names)} depuis "
-                    f"{wind.HISTORY_FROM.year}, d'après les stations Météo-France. Choisissez une ligne pour voir les "
-                    f"stations sur une carte.")
-            description = (f"Rafales et grêle mesurées par Météo-France près de {names} ({dep}) depuis "
-                           f"{wind.HISTORY_FROM.year} : dates, rafales et stations.")
+            trail = [*storm_pages.trail_home(lang), (dep, None)]
+            if lang == "en":
+                heading = f"{dep}: storms and hail by town"
+                title = f"Storms and hail in {dep} ({mine[0][0].dep}), France, by town — Weather Evidence"
+                lede = (f"Every day of {storms.STORM_KMH} km/h gusts or hail near {escape(names)} since {y}, from "
+                        f"Météo-France stations. Pick a row to see the stations on a map.")
+                description = (f"Gusts and hail measured by Météo-France near {names} ({dep}) since {y}: dates, "
+                               f"gusts and stations.")
+            else:
+                heading = f"{dep} : tempêtes et grêle par commune"
+                title = f"Tempêtes et grêle dans le département {dep} ({mine[0][0].dep}) par commune — Weather Evidence"
+                lede = (f"Chaque jour de rafales à {storms.STORM_KMH} km/h ou de grêle près de {escape(names)} depuis "
+                        f"{y}, d'après les stations Météo-France. Choisissez une ligne pour voir les "
+                        f"stations sur une carte.")
+                description = (f"Rafales et grêle mesurées par Météo-France près de {names} ({dep}) depuis "
+                               f"{y} : dates, rafales et stations.")
             extra = ""
         else:
-            trail = [("Accueil", PREFIX), ("Tempêtes", None)]
-            heading = "Tempêtes et grêle par commune et par date"
-            title = "Historique des tempêtes et de la grêle par commune — Weather Evidence"
-            lede = ("Quand une tempête ou la grêle a-t-elle touché votre commune ? Chaque jour de rafales à "
-                    f"{storms.STORM_KMH} km/h ou de grêle près des communes ci-dessous, depuis "
-                    f"{wind.HISTORY_FROM.year}, avec les rafales mesurées et les stations sur une carte. De nouvelles "
-                    "communes s'ajoutent à chaque nouvelle tempête.")
-            description = ("Quand une tempête ou la grêle a-t-elle touché votre commune ? Dates, rafales et grêle "
-                           f"mesurées par Météo-France près des communes françaises depuis {wind.HISTORY_FROM.year}.")
-            extra = storm_pages.great_storms(data["national"])
-        body = storm_pages.storm_index(path, heading, lede, trail, table, price,
-                                       mine[0][0].dep_name if dep_slug else "", extra)
+            trail = [storm_pages.trail_home(lang)[0], (t("Tempêtes", "Storms"), None)]
+            if lang == "en":
+                heading = "Storms and hail in France by town and date"
+                title = "Storm and hail history by town in France — Weather Evidence"
+                lede = ("When did a storm or hail hit your town? Every day of "
+                        f"{storms.STORM_KMH} km/h gusts or hail near the towns below, since {y}, with the gusts "
+                        "measured and the stations on a map. New towns are added with each new storm.")
+                description = ("When did a storm or hail hit your town? Dates, gusts and hail measured by "
+                               f"Météo-France near French towns since {y}.")
+            else:
+                heading = "Tempêtes et grêle par commune et par date"
+                title = "Historique des tempêtes et de la grêle par commune — Weather Evidence"
+                lede = ("Quand une tempête ou la grêle a-t-elle touché votre commune ? Chaque jour de rafales à "
+                        f"{storms.STORM_KMH} km/h ou de grêle près des communes ci-dessous, depuis "
+                        f"{y}, avec les rafales mesurées et les stations sur une carte. De nouvelles "
+                        "communes s'ajoutent à chaque nouvelle tempête.")
+                description = ("Quand une tempête ou la grêle a-t-elle touché votre commune ? Dates, rafales et grêle "
+                               f"mesurées par Météo-France près des communes françaises depuis {y}.")
+            extra = storm_pages.great_storms(data["national"], lang=lang)
+        body = storm_pages.storm_index(path, heading, lede, trail, table, prices[lang],
+                                       mine[0][0].dep_name if dep_slug else "", extra, lang)
         # The index is always indexed; a département page once one of its towns is (storms.release).
         ok = released(db) if dep_slug else set()
         listed = not dep_slug or any(c.path in ok for c, _ in mine)
         return storm_response(title, body, path, [(n, p or path) for n, p in trail], description,
-                              index=listed and not tq.filtered)
+                              index=listed and not tq.filtered, lang=lang)
+
+    def storms_root(request: Request, state: str, lang: str):
+        if state:   # the filter form's département choice: the département page is the real URL
+            rest = {k: v for k, v in request.query_params.items() if k != "state" and v}
+            return RedirectResponse(f"{link(sec, lang)}/{state}" + (f"?{urlencode(rest)}" if rest else ""),
+                                    status_code=303)
+        return storm_list(request, lang=lang)
 
     @app.get(sec, response_class=HTMLResponse)
     def fr_storms(request: Request, state: str = ""):
-        if state:   # the filter form's département choice: the département page is the real URL
-            rest = {k: v for k, v in request.query_params.items() if k != "state" and v}
-            return RedirectResponse(f"{sec}/{state}" + (f"?{urlencode(rest)}" if rest else ""), status_code=303)
-        return storm_list(request)
+        return storms_root(request, state, "fr")
 
-    def national_day(request: Request, key: str):
+    @app.get(link(sec, "en"), response_class=HTMLResponse)
+    def fr_storms_en(request: Request, state: str = ""):
+        return storms_root(request, state, "en")
+
+    def national_day(request: Request, key: str, lang: str = "fr"):
         if key in wind.NAMED:     # /fr/tempetes/ciaran → the windiest day of that storm
             _, a, b = wind.NAMED[key]
             days = [d for d in db.storm_days(500) if a.isoformat() <= d["day"] <= b.isoformat()]
             if not days:
                 raise HTTPException(404)
-            return RedirectResponse(wind.day_path(max(days, key=lambda d: d["n"])["day"]), status_code=301)
+            return RedirectResponse(link(wind.day_path(max(days, key=lambda d: d["n"])["day"]), lang), status_code=301)
         rows = db.day(key)
         low = [r for r in rows if wind.lowland(r["num"], r["alt"]) and r["fxi"] * 3.6 >= wind.STORM_KMH]
         if len(low) < wind.STORM_MIN_STATIONS:
@@ -533,46 +577,62 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         log_view(request)
         day = date.fromisoformat(key)
         hit = [(c, x) for c, days in storm_data(db)["towns"] for x in days if x["day"] == day]
-        title, h1, description, body = storm_pages.day_page(key, rows, hit, price)
-        return storm_response(title, body, wind.day_path(key),
-                              [("Accueil", PREFIX), ("Tempêtes", sec), (wind.day_fr(day), wind.day_path(key))],
-                              description, index=wind.day_path(key) in released(db))
+        title, h1, description, body = storm_pages.day_page(key, rows, hit, prices[lang], lang)
+        path = link(wind.day_path(key), lang)
+        return storm_response(title, body, path,
+                              [*storm_pages.trail_home(lang), (storm_pages.day_txt(day, lang), path)],
+                              description, index=wind.day_path(key) in released(db), lang=lang)
 
-    @app.get(sec + "/{key}", response_class=HTMLResponse)
-    def fr_storm_key(request: Request, key: str):
+    def storm_key(request: Request, key: str, lang: str):
         """A date or a named storm (the national day page), or a département (its towns)."""
         if db is None:
             raise HTTPException(404)
         if key in wind.NAMED:
-            return national_day(request, key)
+            return national_day(request, key, lang)
         try:
             date.fromisoformat(key)
         except ValueError:
             if key not in wind.DEP_BY_SLUG:
                 raise HTTPException(404)
-            return storm_list(request, key)
-        return national_day(request, key)
+            return storm_list(request, key, lang)
+        return national_day(request, key, lang)
 
-    @app.get(sec + "/{dep_slug}/{town_slug}", response_class=HTMLResponse)
-    def fr_storm_town(request: Request, dep_slug: str, town_slug: str, jour: str = ""):
+    @app.get(sec + "/{key}", response_class=HTMLResponse)
+    def fr_storm_key(request: Request, key: str):
+        return storm_key(request, key, "fr")
+
+    @app.get(link(sec, "en") + "/{key}", response_class=HTMLResponse)
+    def fr_storm_key_en(request: Request, key: str):
+        return storm_key(request, key, "en")
+
+    def storm_town(request: Request, dep_slug: str, town_slug: str, jour: str, lang: str):
         data = storm_data(db)
         towns = data["towns"]
         town, days = next(((c, d) for c, d in towns if c.dep_slug == dep_slug and c.slug == town_slug), (None, None))
         if town is None:   # not a town of 20,000+, or no storm since the pages started: no page
             raise HTTPException(404)
+        path = link(town.path, lang)
         selected = next((d for d in days if d["day"].isoformat() == jour), None) if jour else days[0]
         if selected is None:
-            return RedirectResponse(town.path, status_code=303)
+            return RedirectResponse(path, status_code=303)
         log_view(request)
         others = [c for c, _ in towns if c.insee != town.insee]
         nearby = sorted(others, key=lambda c: storms.km(town.lat, town.lon, c.lat, c.lon))[:6]
         national = {d["day"] for d in data["national"]}
-        body = storm_pages.town_page(town, days, selected, nearby, national, price)
+        body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang)
         # ?jour= shows another storm day; same page, so it is canonical to the town and not indexed.
         return storm_response(
-            storm_pages.town_title(town, days) + " — Weather Evidence", body, town.path,
-            [("Accueil", PREFIX), ("Tempêtes", sec), (town.dep_name, f"{sec}/{town.dep_slug}"), (town.name, town.path)],
-            storm_pages.town_description(town, days), index=town.path in released(db) and not jour)
+            storm_pages.town_title(town, days, lang) + " — Weather Evidence", body, path,
+            [*storm_pages.trail_home(lang), (town.dep_name, f"{link(sec, lang)}/{town.dep_slug}"), (town.name, path)],
+            storm_pages.town_description(town, days, lang), index=town.path in released(db) and not jour, lang=lang)
+
+    @app.get(sec + "/{dep_slug}/{town_slug}", response_class=HTMLResponse)
+    def fr_storm_town(request: Request, dep_slug: str, town_slug: str, jour: str = ""):
+        return storm_town(request, dep_slug, town_slug, jour, "fr")
+
+    @app.get(link(sec, "en") + "/{dep_slug}/{town_slug}", response_class=HTMLResponse)
+    def fr_storm_town_en(request: Request, dep_slug: str, town_slug: str, jour: str = ""):
+        return storm_town(request, dep_slug, town_slug, jour, "en")
 
     @app.get(PREFIX + "/rafales/{dep_slug}")
     def fr_dep_old(dep_slug: str):

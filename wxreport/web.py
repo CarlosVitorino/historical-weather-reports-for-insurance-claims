@@ -391,9 +391,10 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                                                                              warnings_page.all_region_paths("fr")))
         warn_alt = {p: [("en", f"{base}{en}"), ("fr", f"{base}{fr}")] for en, fr in pairs for p in (en, fr)}
         today_ = datetime.now(timezone.utc).date()
-        return seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db) +
-                           [(p, today_) for pair in pairs for p in pair],
-                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base), **warn_alt})
+        fr_entries = fr_web.sitemap_entries(cfg, wind_db)
+        return seo.sitemap(base, storm_sitemap() + fr_entries + [(p, today_) for pair in pairs for p in pair],
+                           alternates={"/": fr_web.home_alternates(base),
+                                       **fr_web.sitemap_alternates(base, [p for p, _ in fr_entries]), **warn_alt})
 
     @app.get("/sitemap.xml")
     def sitemap():
