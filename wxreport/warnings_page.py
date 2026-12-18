@@ -8,7 +8,7 @@ import re
 import unicodedata
 from html import escape
 
-from .assets import asset
+from .assets import STATIC, asset
 from .wxwarnings import COUNTRIES, STATES
 
 US_PATH = "/warnings"
@@ -72,9 +72,12 @@ def strings(lang: str) -> dict:
         "regions": {"eu": {c[0]: (c[2] if fr else c[1]) for c in COUNTRIES.values()}, "us": dict(STATES)},
         "views": {"active": t("En cours et à venir", "Active and upcoming"), "ended": t("Terminées (3 jours)", "Ended (last 3 days)")},
         "when": t("Quand", "When"),
-        "whens": {"today": t("Aujourd'hui", "Today"), "tomorrow": t("Demain", "Tomorrow"), "next": t("Prochains jours", "Next days")},
-        "showEnded": t("Terminées ces 3 derniers jours ({n})", "Ended in the last 3 days ({n})"),
-        "backUpcoming": t("Revenir aux alertes à venir", "Back to upcoming warnings"),
+        "whens": {"today": t("Aujourd'hui", "Today"), "tomorrow": t("Demain", "Tomorrow"), "all": t("Tous les jours", "All days"),
+                  "past": t("Terminées (3 derniers jours)", "Ended (last 3 days)")},
+        "through": t("jusqu'au {d}", "through {d}"),
+        "areaMapLabel": t("Carte des zones d'alerte", "Map of the warning areas"),
+        "areaHint": t("Cliquez sur une zone pour n'afficher que ses alertes", "Click an area to list only its warnings"),
+        "allAreas": t("Toutes les zones", "All areas"),
         "back": {"eu": t("Carte de l'Europe", "Map of Europe"), "us": t("Carte des États-Unis", "Map of the US")},
         "paths": {tab: {c: region_path(lang, tab, c) for c in region_codes(tab)} for tab in ("us", "eu")},
         "home": FR_PATH if fr else US_PATH,
@@ -105,7 +108,7 @@ def strings(lang: str) -> dict:
         "order": {"us": "/order", "fr": "/fr/commande" if fr else "/fr/en/order"},
         "report": t("Relevé de ce jour-là", "Record of that day"),
         "from": t("du", "from"), "to": t("au", "to"), "ended": t("Terminée", "Ended"), "issued": t("émise", "issued"),
-        "times": t("Heures en {tz}", "Times in {tz}"), "count": t("{n} alertes", "{n} warnings"),
+        "times": t("Heures en {tz}", "Times in {tz}"), "count": t("{n} alertes", "{n} warnings"), "countOne": t("{n} alerte", "{n} warning"),
         "highest": t("niveau max :", "highest:"), "noneHere": t("Aucune alerte", "No warnings"),
         "remove": t("Retirer", "Remove"), "none": t("Aucun résultat", "No match"),
         "more": t("Afficher plus ({n} restantes)", "Show more ({n} left)"),
@@ -200,22 +203,21 @@ CSS = """<style>
 .wn-rep{display:inline-block;font-size:.84rem;font-weight:600;color:var(--amber-ink);text-decoration:none}
 .wn-rep:hover{text-decoration:underline}
 .wn-more{padding:14px;border-top:1px solid #eef1f4;text-align:center;color:var(--muted);font-size:.88rem}
-.wn-browse{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.wn-browse h2{font:600 .72rem/1.3 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 6px}
-.wn-browse p{margin:0;font-size:.82rem;line-height:1.7;color:var(--faint)}.wn-browse a{color:var(--muted);text-decoration:none}
-.wn-browse a:hover{color:var(--ink);text-decoration:underline}
+.wn-cmap{margin:0 0 14px}.wn-cmap svg{max-height:460px;margin:0 auto}
+.wn-area.k0{fill:#e9edf2;cursor:default}.wn-base{fill:#e9edf2;cursor:default}.wn-area.sel{stroke:var(--ink);stroke-width:1.6}
+.wn-areachip{margin-left:auto;font-weight:600;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
+.wn-hint2{margin-left:auto;color:var(--faint)}
 .wn-back{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;font-weight:600;color:var(--ink);text-decoration:none;border:1px solid var(--rule);background:#fff;border-radius:9px;padding:6px 12px}
 .wn-back:hover{border-color:#b7c2cf}
 .wn-grp a{color:inherit;text-decoration:none}.wn-grp a:hover{text-decoration:underline}
-.wn-endlink{border:0;background:none;padding:4px 2px;font:inherit;font-size:.84rem;color:var(--muted);cursor:pointer;text-decoration:underline;text-align:left}
-.wn-endlink.on{color:var(--ink);font-weight:600}
+.wn-wopt small{color:var(--faint);font-size:.78rem;margin-left:2px}
+.wn-wsep{border-top:1px solid var(--rule);margin:4px 0}
 .wn-src{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--faint);line-height:1.5}
 .wn-src a{color:var(--muted)}
 .wn-static{margin-top:18px}.wn-static li{margin:4px 0;font-size:.9rem}
 .wn-legend .wn-link{margin-left:auto;font-size:.82rem}
 @media (max-width:900px){
- .wn-browse{grid-template-columns:1fr}
- .wn-mainh .wn-back{display:none}.wn-mbar .wn-back{min-height:40px}.wn-mbar .wn-back+.wn-filterbtn{margin-left:auto}
+ .wn-mainh .wn-back{display:none}.wn-hint2{display:none}.wn-legend{flex-wrap:wrap}.wn-mbar .wn-back{min-height:40px}.wn-mbar .wn-back+.wn-filterbtn{margin-left:auto}
  .wn-layout{grid-template-columns:1fr;gap:12px}
  .wn-mbar{display:flex;gap:10px;align-items:center;order:-1}.wn-mbar .wn-seg{margin:0;flex:1;max-width:220px;margin-left:auto}.wn-mbar .wn-seg button{min-height:34px}
  .wn-filterbtn{min-height:40px;padding:0 16px;font-size:.92rem}
@@ -248,16 +250,6 @@ def static_list(state: dict, tab: str, lang: str, limit: int = 30, region: str |
     return f'<ul>{items}</ul>'
 
 
-def browse(lang: str) -> str:
-    """Links to every state and country page: how readers and search engines reach them without the map."""
-    t = (lambda f, e: f) if lang == "fr" else (lambda f, e: e)
-    out = []
-    for tab, title in (("us", t("Alertes par État", "Warnings by state")), ("eu", t("Alertes par pays", "Warnings by country"))):
-        links = sorted(((region_name(tab, c, lang), region_path(lang, tab, c)) for c in region_codes(tab)), key=lambda x: x[0])
-        out.append(f'<div><h2>{title}</h2><p>' + " · ".join(f'<a href="{p}">{escape(n)}</a>' for n, p in links) + "</p></div>")
-    return f'<nav class="wn-browse">{"".join(out)}</nav>'
-
-
 def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -> str:
     """The map page, or with region=(tab, code) the page of one state or country: its list only."""
     fr = lang == "fr"
@@ -272,23 +264,23 @@ def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -
         "États-Unis, <b>National Weather Service</b> (api.weather.gov), domaine public ; produits marins non affichés. "
         "Heures d'émission telles que publiées. Les alertes sont reproduites sans modification de leur niveau ni de leurs "
         "dates. Ces informations peuvent être incomplètes ou en retard : seuls les sites officiels font foi "
-        "(meteoalarm.org, vigilance.meteofrance.fr, weather.gov). Fonds de carte : Natural Earth, US Census Bureau, NWS.",
+        "(meteoalarm.org, vigilance.meteofrance.fr, weather.gov). Fonds de carte : Natural Earth, US Census Bureau, NWS, zones d'alerte MeteoAlarm.",
         "Sources: Europe, <b>EUMETNET – MeteoAlarm</b> (<a href=\"https://meteoalarm.org\" rel=\"nofollow\">meteoalarm.org</a>), "
         "from the national weather services named on each warning, under terms equivalent to CC BY 4.0. United States, "
         "<b>National Weather Service</b> (api.weather.gov), public domain; marine-only products are not shown. Issue "
         "times as published. Warnings are shown without changing their level or times. This information may be "
         "incomplete or delayed: only the official sites are authoritative (meteoalarm.org, weather.gov). Base maps: "
-        "Natural Earth, US Census Bureau, NWS.")
+        "Natural Earth, US Census Bureau, NWS, MeteoAlarm warning areas.")
     rname = region_name(tab, region[1], lang) if region else ""
+    area_map = asset(f"warnings/eu/{region[1]}.json") if region and tab == "eu" and (STATIC / "warnings" / "eu" / f"{region[1]}.json").exists() else ""
     h1 = escape(t(f"Alertes météo : {rname}", f"Weather warnings in {rname}") if region else t("Alertes météo", "Weather warnings"))
     tabs = "" if region else f'<div class="wn-tabs" role="tablist"><button type="button" role="tab" data-tab="{tab}" class="on">{tab_label[tab]}</button><button type="button" role="tab" data-tab="{other}">{tab_label[other]}</button></div>'
-    return f"""{CSS}<section class="wn" id="wn" data-lang="{lang}" data-tab="{tab}" data-region="{region[1] if region else ""}" data-i18n="{i18n}"
+    return f"""{CSS}<section class="wn" id="wn" data-lang="{lang}" data-tab="{tab}" data-region="{region[1] if region else ""}" data-map-area="{area_map}" data-i18n="{i18n}"
  data-src="{API_PATH}" data-map-eu="{asset("warnings/eu-countries.json")}" data-map-us="{asset("warnings/us-states.json")}">
 <p class="eyebrow wn-eyebrow">{t("Alertes officielles · mises à jour toutes les 15 min", "Official warnings · updated every 15 min")}</p>
 <div class="wn-head"><div><h1>{h1}</h1></div>
 {tabs}</div>
 <div class="wn-body"><p class="wn-maploading">{t("Chargement des alertes…", "Loading the warnings…")}</p>
 <noscript><div class="wn-static">{static_list(state, tab, lang, 100 if region else 30, region[1] if region else None)}</div></noscript></div>
-{browse(lang)}
 <p class="wn-src">{source}</p>
 </section><script defer src="{asset("warnings.js")}"></script>"""

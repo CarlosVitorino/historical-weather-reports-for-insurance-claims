@@ -18,17 +18,19 @@ shows the last state at once.
 import gzip
 import json
 import logging
+import math
 import re
 import threading
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
 import requests
 
-from .usmap import UA, ZoneShapes
+from .usmap import UA, ZoneShapes, svg_path
 
 log = logging.getLogger(__name__)
 
@@ -191,6 +193,53 @@ def nws_ended(pages: list[dict], now: datetime) -> list[dict]:
     return [r for r in parse_nws({"features": last}) if r["ends"] and r["ends"] < nowz]
 
 
+# -- European country maps (static/warnings/eu/<ISO>.json, built by scripts/warning-maps/build-eu-areas.mjs) -------
+EU_MAPS = Path(__file__).parent / "static" / "warnings"
+
+
+@lru_cache(maxsize=1)
+def eu_aliases() -> dict:
+    """"NUTS3:BG311" → the MeteoAlarm (EMMA_ID) areas it stands for."""
+    f = EU_MAPS / "eu-aliases.json"
+    return json.loads(f.read_text()) if f.exists() else {}
+
+
+@lru_cache(maxsize=64)
+def eu_transform(iso: str) -> dict | None:
+    f = EU_MAPS / "eu" / f"{iso}.json"
+    return json.loads(f.read_text()).get("tf") if f.exists() else None
+
+
+def eu_codes(geocodes: list[dict]) -> list[str]:
+    """CAP geocodes → the MeteoAlarm areas drawn on the country map."""
+    out = []
+    for g in geocodes or []:
+        name, value = (g.get("valueName") or "").strip(), (g.get("value") or "").strip()
+        for code in ([value] if name == "EMMA_ID" else eu_aliases().get(f"{name}:{value}", [])):
+            if code and code not in out:
+                out.append(code)
+    return out
+
+
+def eu_area_path(iso: str, polygons: list[str] | None) -> str:
+    """CAP polygons ("lat,lon lat,lon ...") → an SVG path on the country map, for services that send shapes, not codes."""
+    tf = eu_transform(iso)
+    if not tf or not polygons:
+        return ""
+    def project(lon, lat):
+        y = math.degrees(math.log(math.tan(math.pi / 4 + math.radians(max(-85, min(85, lat))) / 2)))
+        return tf["k"] * lon + tf["tx"], -tf["k"] * y + tf["ty"]
+    rings = []
+    for poly in polygons if isinstance(polygons, list) else [polygons]:
+        try:
+            ring = [(float(lon), float(lat)) for lat, lon in (p.split(",") for p in str(poly).split())]
+        except ValueError:
+            continue
+        if len(ring) >= 3:
+            rings.append([list(c) for c in ring])
+    return svg_path({"type": "MultiPolygon", "coordinates": [[r] for r in rings]}, project) if rings else ""
+
+
 TITLE = re.compile(r"^(Green|Yellow|Orange|Red)\s+(.+?)\s+Warning\b", re.I)
 
 
@@ -217,7 +266,11 @@ def parse_atom(xml: bytes | str, slug: str) -> list[dict]:
                "region": code, "region_name": name_en, "area": area, "haz": haz, "level": lvl,
                "title": f"{m.group(1).title()} {kind.replace('-', ' ').replace('coastalevent', 'coastal event')} warning",
                "onset": onset, "ends": ends, "sent": iso(e.findtext("cap:sent", None, ATOM)), "sender": service,
-               "zones": [], "text": "", "url": link}
+               # <cap:geocode> holds <valueName> and <value> in the feed's default (Atom) namespace
+               "zones": eu_codes([{"valueName": g.findtext("a:valueName", "", ATOM) or g.findtext("cap:valueName", "", ATOM),
+                                   "value": g.findtext("a:value", "", ATOM) or g.findtext("cap:value", "", ATOM)}
+                                  for g in e.findall("cap:geocode", ATOM)]), "poly": "",
+               "text": "", "url": link}
         if key not in out or out[key]["level"] < lvl:   # the same spell listed twice: keep the higher level
             out[key] = row
     return list(out.values())
@@ -253,7 +306,8 @@ def parse_json(data: dict, slug: str) -> list[dict]:
             key = (name, haz, onset, ends)
             row = {"id": f"{alert.get('identifier', '')}#{name}", "tab": "eu", "region": code, "region_name": name_en,
                    "area": name, "haz": haz, "level": lvl, "title": title, "onset": onset, "ends": ends,
-                   "sent": iso(alert.get("sent")), "sender": info.get("senderName") or service, "zones": [],
+                   "sent": iso(alert.get("sent")), "sender": info.get("senderName") or service,
+                   "zones": eu_codes(area.get("geocode")), "poly": "" if eu_codes(area.get("geocode")) else eu_area_path(code, area.get("polygon")),
                    "text": summary(info.get("description")),
                    # The issuing service's own warnings page (CAP "web"), else MeteoAlarm's country page.
                    "url": web if (web := (info.get("web") or "").strip()).startswith("http") and web.rstrip("/") != "https://meteoalarm.org"
