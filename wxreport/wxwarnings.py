@@ -35,6 +35,10 @@ log = logging.getLogger(__name__)
 REFRESH = 15 * 60
 ENDED_KEEP = timedelta(days=3)
 NWS_URL = "https://api.weather.gov/alerts/active?status=actual&message_type=alert,update"
+# The last days' alerts, for the Ended view: the active feed drops a warning once it ends, so warnings that ended
+# while the server was not watching (a deploy, a fresh data folder) would otherwise never show as ended.
+NWS_HISTORY_URL = "https://api.weather.gov/alerts?status=actual&message_type=alert,update&region_type=land&limit=500&start={}"
+NWS_HISTORY_EVERY = timedelta(hours=1)
 JSON_URL = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-{}"
 ATOM_URL = "https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-{}"
 ATOM_ONLY = {"netherlands", "israel"}
@@ -177,6 +181,16 @@ def parse_nws(data: dict) -> list[dict]:
     return out
 
 
+def nws_ended(pages: list[dict], now: datetime) -> list[dict]:
+    """NWS alert history → the warnings that have ended. Each update names the messages it replaces ("references"),
+    so only the last message of each warning is kept; a warning whose last message is a cancellation is dropped."""
+    feats = [f for d in pages for f in d.get("features", [])]
+    replaced = {ref.get("identifier") for f in feats for ref in (f.get("properties") or {}).get("references") or []}
+    last = [f for f in feats if (f.get("properties") or {}).get("id") not in replaced]
+    nowz = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [r for r in parse_nws({"features": last}) if r["ends"] and r["ends"] < nowz]
+
+
 TITLE = re.compile(r"^(Green|Yellow|Orange|Red)\s+(.+?)\s+Warning\b", re.I)
 
 
@@ -272,6 +286,7 @@ class Warnings:
         self.state = {"updated": None, "us": {"ok": None, "active": [], "ended": []},
                       "eu": {"ok": None, "active": [], "ended": [], "countries": {}}}
         self._payload, self._gz = None, None
+        self._history_at: datetime | None = None
         if self.file.exists():
             try:
                 self.state = json.loads(self.file.read_text())
@@ -293,6 +308,15 @@ class Warnings:
 
     def fetch_us(self) -> list[dict]:
         return parse_nws(self._get(NWS_URL, "application/geo+json").json())
+
+    def fetch_us_ended(self, now: datetime, max_pages: int = 12) -> list[dict]:
+        url = NWS_HISTORY_URL.format((now - ENDED_KEEP).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        pages = []
+        while url and len(pages) < max_pages:
+            d = self._get(url, "application/geo+json").json()
+            pages.append(d)
+            url = (d.get("pagination") or {}).get("next") if d.get("features") else None
+        return nws_ended(pages, now)
 
     def fetch_eu(self) -> tuple[list[dict], dict]:
         """All countries in parallel. A country whose feed fails keeps its previous warnings, marked stale."""
@@ -317,7 +341,7 @@ class Warnings:
         return rows, status
 
     # -- state ----------------------------------------------------------------------------------------------------
-    def merge(self, tab: str, fresh: list[dict] | None, now: datetime) -> None:
+    def merge(self, tab: str, fresh: list[dict] | None, now: datetime, history: list[dict] | None = None) -> None:
         """New warnings replace the active list. Warnings past their end time (whether still in the feed or gone
         from it) move to 'ended' for ENDED_KEEP. A warning that left the feed before its end time was cancelled or
         replaced, so it is dropped, not shown as ended."""
@@ -330,8 +354,9 @@ class Warnings:
         active, ended_now = by_end(fresh, now)
         _, ended_prev = by_end(old["active"], now)   # left the feed after their end time
         keep_from = (now - ENDED_KEEP).strftime("%Y-%m-%dT%H:%M:%SZ")
-        ended = {r["id"]: r for r in old.get("ended", []) + ended_prev + ended_now
-                 if r["ends"] >= keep_from and keep_ended(r)}
+        live = {r["id"] for r in active}
+        ended = {r["id"]: r for r in (history or []) + old.get("ended", []) + ended_prev + ended_now
+                 if r["ends"] >= keep_from and keep_ended(r) and r["id"] not in live}
         old["active"] = sorted(active, key=lambda r: (-r["level"], r["onset"] or "", r["region"]))
         old["ended"] = sorted(ended.values(), key=lambda r: r["ends"], reverse=True)
 
@@ -343,8 +368,15 @@ class Warnings:
             log.warning("warnings: NWS unavailable")
             us = None
         eu, status = self.fetch_eu()
+        history = None
+        if self._history_at is None or now - self._history_at >= NWS_HISTORY_EVERY:
+            try:
+                history = self.fetch_us_ended(now)
+                self._history_at = now
+            except (requests.RequestException, ValueError):
+                log.warning("warnings: NWS alert history unavailable")
         with self.lock:
-            self.merge("us", us, now)
+            self.merge("us", us, now, history)
             self.merge("eu", eu, now)
             self.state["eu"]["countries"] = status
             self.state["updated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")

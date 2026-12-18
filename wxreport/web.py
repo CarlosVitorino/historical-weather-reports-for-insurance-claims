@@ -353,6 +353,25 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                     description="Official weather warnings in force and coming up across the US (NWS) and Europe "
                                 "(MeteoAlarm) on one map: wind, rain, thunderstorms and hail, snow and ice, extreme cold."))
 
+    @app.get(warnings_page.US_PATH + "/{seg}/{slug}", response_class=HTMLResponse)
+    def warnings_region(request: Request, seg: str, slug: str):
+        region = warnings_page.region_from_path("en", seg, slug)
+        if not region:
+            raise HTTPException(404)
+        log_view(request)
+        tab, code = region
+        name = warnings_page.region_name(tab, code, "en")
+        path, fr_path = warnings_page.region_path("en", tab, code), warnings_page.region_path("fr", tab, code)
+        src = "the National Weather Service" if tab == "us" else "MeteoAlarm and the national weather service"
+        return HTMLResponse(site.layout(
+                    f"Weather warnings in {name} now — {site.BRAND}", warnings_page.page(warnings.state, "en", region),
+                    url=f"{base}{path}", index=True,
+                    alternates=[("en", f"{base}{path}"), ("fr", f"{base}{fr_path}")],
+                    jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH),
+                                                   (name, path)])],
+                    description=f"Official weather warnings in force and coming up in {name}, from {src}: wind, "
+                                f"rain, thunderstorms and hail, snow and ice, extreme cold, flood."))
+
     @app.get(warnings_page.API_PATH)
     def warnings_json(request: Request):
         headers = {"Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding"}
@@ -368,12 +387,13 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         return seo.robots(base)
 
     def sitemap_xml() -> str:
-        wp = (warnings_page.US_PATH, warnings_page.FR_PATH)
-        warn_alt = [("en", f"{base}{wp[0]}"), ("fr", f"{base}{wp[1]}")]
+        pairs = [(warnings_page.US_PATH, warnings_page.FR_PATH)] + list(zip(warnings_page.all_region_paths("en"),
+                                                                             warnings_page.all_region_paths("fr")))
+        warn_alt = {p: [("en", f"{base}{en}"), ("fr", f"{base}{fr}")] for en, fr in pairs for p in (en, fr)}
+        today_ = datetime.now(timezone.utc).date()
         return seo.sitemap(base, storm_sitemap() + fr_web.sitemap_entries(cfg, wind_db) +
-                           [(p, datetime.now(timezone.utc).date()) for p in wp],
-                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base),
-                                       wp[0]: warn_alt, wp[1]: warn_alt})
+                           [(p, today_) for pair in pairs for p in pair],
+                           alternates={"/": fr_web.home_alternates(base), **fr_web.sitemap_alternates(base), **warn_alt})
 
     @app.get("/sitemap.xml")
     def sitemap():

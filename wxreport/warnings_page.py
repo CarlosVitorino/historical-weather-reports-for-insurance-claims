@@ -4,6 +4,8 @@ The page is a shell: static/warnings.js draws the map and the list from /api/war
 plain list of the strongest warnings too, for readers without JavaScript and for search engines.
 """
 import json
+import re
+import unicodedata
 from html import escape
 
 from .assets import asset
@@ -12,6 +14,41 @@ from .wxwarnings import COUNTRIES, STATES
 US_PATH = "/warnings"
 FR_PATH = "/fr/alertes-meteo"
 API_PATH = "/api/warnings.json"
+SEG = {"en": {"us": "us", "eu": "europe"}, "fr": {"us": "etats-unis", "eu": "europe"}}
+
+
+def slugify(name: str) -> str:
+    ascii_ = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")
+
+
+def region_name(tab: str, code: str, lang: str) -> str:
+    if tab == "us":
+        return STATES[code]
+    c = next(c for c in COUNTRIES.values() if c[0] == code)
+    return c[2] if lang == "fr" else c[1]
+
+
+def region_codes(tab: str) -> list[str]:
+    return sorted(STATES) if tab == "us" else sorted(c[0] for c in COUNTRIES.values())
+
+
+def region_path(lang: str, tab: str, code: str) -> str:
+    """/warnings/us/california, /warnings/europe/spain, /fr/alertes-meteo/europe/espagne."""
+    base = FR_PATH if lang == "fr" else US_PATH
+    return f"{base}/{SEG[lang][tab]}/{slugify(region_name(tab, code, lang))}"
+
+
+def region_from_path(lang: str, seg: str, slug: str) -> tuple[str, str] | None:
+    tab = next((t for t, sg in SEG[lang].items() if sg == seg), None)
+    if not tab:
+        return None
+    code = next((c for c in region_codes(tab) if slugify(region_name(tab, c, lang)) == slug), None)
+    return (tab, code) if code else None
+
+
+def all_region_paths(lang: str) -> list[str]:
+    return [region_path(lang, tab, c) for tab in ("us", "eu") for c in region_codes(tab)]
 
 HAZARDS = {
     "en": {"wind": "Wind", "rain": "Heavy rain", "storm": "Thunderstorm / hail", "snow": "Snow and ice",
@@ -35,8 +72,12 @@ def strings(lang: str) -> dict:
         "regions": {"eu": {c[0]: (c[2] if fr else c[1]) for c in COUNTRIES.values()}, "us": dict(STATES)},
         "views": {"active": t("En cours et à venir", "Active and upcoming"), "ended": t("Terminées (3 jours)", "Ended (last 3 days)")},
         "when": t("Quand", "When"),
-        "whens": {"now": t("En ce moment", "Right now"), "today": t("Aujourd'hui", "Today"), "tomorrow": t("Demain", "Tomorrow"),
-                  "3d": t("3 jours", "3 days"), "5d": t("5 jours", "5 days"), "past": t("Terminées", "Ended")},
+        "whens": {"today": t("Aujourd'hui", "Today"), "tomorrow": t("Demain", "Tomorrow"), "next": t("Prochains jours", "Next days")},
+        "showEnded": t("Terminées ces 3 derniers jours ({n})", "Ended in the last 3 days ({n})"),
+        "backUpcoming": t("Revenir aux alertes à venir", "Back to upcoming warnings"),
+        "back": {"eu": t("Carte de l'Europe", "Map of Europe"), "us": t("Carte des États-Unis", "Map of the US")},
+        "paths": {tab: {c: region_path(lang, tab, c) for c in region_codes(tab)} for tab in ("us", "eu")},
+        "home": FR_PATH if fr else US_PATH,
         "until": t("jusqu'à", "until"), "starts": t("à partir de", "from"), "official": t("Texte officiel", "Official text"),
         "details": t("Détails", "Details"),
         "pick": {"all": {"eu": t("Tous les pays", "All countries"), "us": t("Tous les États", "All states")},
@@ -44,8 +85,8 @@ def strings(lang: str) -> dict:
                  "title": {"eu": t("Pays", "Countries"), "us": t("États", "States")},
                  "search": {"eu": t("Chercher un pays", "Search a country"), "us": t("Chercher un État", "Search a state")},
                  "clear": t("Tout effacer", "Clear all"), "done": t("Valider", "Done")},
-        "hint": {"eu": t("Par pays · cliquez pour filtrer", "By country · click to filter"),
-                 "us": t("Par zone d'alerte NWS · cliquez pour filtrer", "By NWS warning zone · click to filter")},
+        "hint": {"eu": t("Par pays · cliquez pour voir ses alertes", "By country · click one to see its warnings"),
+                 "us": t("Par zone d'alerte NWS · cliquez sur un État", "By NWS warning zone · click a state to see its warnings")},
         "mapLabel": {"eu": t("Carte des alertes en Europe par pays", "Map of warnings in Europe by country"),
                      "us": t("Carte des alertes aux États-Unis par zone", "Map of warnings in the US by zone")},
         "endNote": {
@@ -100,14 +141,8 @@ CSS = """<style>
 .wn-side h4:first-of-type{margin-top:0}
 .wn-sideh,.wn-sidef,.wn-mbar{display:none}
 .wn-seg{display:flex;background:#e8ecf1;border-radius:9px;padding:3px;gap:3px;margin:0 0 8px}
-.wn-seg button{flex:1;border:0;background:none;padding:6px 0;border-radius:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
+.wn-seg button{flex:1 1 auto;border:0;background:none;padding:6px 8px;white-space:nowrap;border-radius:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
 .wn-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.wn-when{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 4px}
-.wn-when button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:7px 4px 6px;font:inherit;font-size:.84rem;font-weight:600;color:var(--ink);cursor:pointer;line-height:1.15;display:flex;flex-direction:column;align-items:center;gap:2px}
-.wn-when button small{font-weight:500;font-size:.72rem;color:var(--faint);font-variant-numeric:tabular-nums}
-.wn-when button:hover{border-color:#b7c2cf}
-.wn-when button.on{background:var(--navy-800);border-color:var(--navy-800);color:#fff}.wn-when button.on small{color:#c9d4e1}
-.wn-when button:disabled{opacity:.45;cursor:default}
 .wn-opt{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:.9rem;cursor:pointer;color:var(--body)}
 .wn-opt input{margin:0;accent-color:var(--ink)}.wn-opt .wn-ic{color:var(--navy-800,#12263f)}
 .wn-opt .n{margin-left:auto;color:var(--faint);font-variant-numeric:tabular-nums;font-size:.84rem}
@@ -119,11 +154,11 @@ CSS = """<style>
 .wn-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:6px;background:var(--amber);color:#1b1205;font-size:.74rem;font-weight:700}
 .wn-main{min-width:0}
 .wn-mainh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 10px}
-.wn-mainh b{color:var(--ink)}.wn-mainh span{font-size:.78rem;color:var(--faint);white-space:nowrap}
+.wn-mainh b{color:var(--ink);margin-right:auto}.wn-mainh span{font-size:.78rem;color:var(--faint);white-space:nowrap}
 .wn-list{background:#fff;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
 .wn-grp{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#f6f8fa;border-top:1px solid var(--rule);font-size:.8rem;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.05em}
 .wn-grp:first-child{border-top:0}.wn-grp .n{margin-left:auto;font-weight:500;color:var(--faint);letter-spacing:0;text-transform:none}
-.wn-row{border-top:1px solid #eef1f4}
+.wn-row{border-top:1px solid #eef1f4}.wn-row:first-child{border-top:0}
 .wn-row>summary{list-style:none;display:grid;grid-template-columns:4px 20px minmax(0,1fr) auto 14px;gap:10px;align-items:center;padding:9px 14px 9px 10px;cursor:pointer}
 .wn-row>summary::-webkit-details-marker{display:none}
 .wn-row>summary:hover{background:#fafbfc}
@@ -165,11 +200,22 @@ CSS = """<style>
 .wn-rep{display:inline-block;font-size:.84rem;font-weight:600;color:var(--amber-ink);text-decoration:none}
 .wn-rep:hover{text-decoration:underline}
 .wn-more{padding:14px;border-top:1px solid #eef1f4;text-align:center;color:var(--muted);font-size:.88rem}
+.wn-browse{margin-top:28px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.wn-browse h2{font:600 .72rem/1.3 var(--sans);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 6px}
+.wn-browse p{margin:0;font-size:.82rem;line-height:1.7;color:var(--faint)}.wn-browse a{color:var(--muted);text-decoration:none}
+.wn-browse a:hover{color:var(--ink);text-decoration:underline}
+.wn-back{display:inline-flex;align-items:center;gap:6px;font-size:.88rem;font-weight:600;color:var(--ink);text-decoration:none;border:1px solid var(--rule);background:#fff;border-radius:9px;padding:6px 12px}
+.wn-back:hover{border-color:#b7c2cf}
+.wn-grp a{color:inherit;text-decoration:none}.wn-grp a:hover{text-decoration:underline}
+.wn-endlink{border:0;background:none;padding:4px 2px;font:inherit;font-size:.84rem;color:var(--muted);cursor:pointer;text-decoration:underline;text-align:left}
+.wn-endlink.on{color:var(--ink);font-weight:600}
 .wn-src{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--faint);line-height:1.5}
 .wn-src a{color:var(--muted)}
 .wn-static{margin-top:18px}.wn-static li{margin:4px 0;font-size:.9rem}
 .wn-legend .wn-link{margin-left:auto;font-size:.82rem}
 @media (max-width:900px){
+ .wn-browse{grid-template-columns:1fr}
+ .wn-mainh .wn-back{display:none}.wn-mbar .wn-back{min-height:40px}.wn-mbar .wn-back+.wn-filterbtn{margin-left:auto}
  .wn-layout{grid-template-columns:1fr;gap:12px}
  .wn-mbar{display:flex;gap:10px;align-items:center;order:-1}.wn-mbar .wn-seg{margin:0;flex:1;max-width:220px;margin-left:auto}.wn-mbar .wn-seg button{min-height:34px}
  .wn-filterbtn{min-height:40px;padding:0 16px;font-size:.92rem}
@@ -189,11 +235,11 @@ def _fmt(iso: str | None) -> str:
     return (iso or "")[:16].replace("T", " ") + (" UTC" if iso else "")
 
 
-def static_list(state: dict, tab: str, lang: str, limit: int = 30) -> str:
+def static_list(state: dict, tab: str, lang: str, limit: int = 30, region: str | None = None) -> str:
     """Plain HTML list of the strongest warnings now, for readers without JavaScript and for search engines."""
     names = strings(lang)["regions"][tab]
     lv = LEVELS[lang][tab]
-    rows = (state.get(tab) or {}).get("active", [])[:limit]
+    rows = [r for r in (state.get(tab) or {}).get("active", []) if not region or r["region"] == region][:limit]
     if not rows:
         return ""
     items = "".join(f'<li><b>{escape(lv.get(r["level"], ""))}</b> · {escape(r["title"])}: {escape(r["area"][:140])}, '
@@ -202,9 +248,20 @@ def static_list(state: dict, tab: str, lang: str, limit: int = 30) -> str:
     return f'<ul>{items}</ul>'
 
 
-def page(state: dict, lang: str = "en") -> str:
+def browse(lang: str) -> str:
+    """Links to every state and country page: how readers and search engines reach them without the map."""
+    t = (lambda f, e: f) if lang == "fr" else (lambda f, e: e)
+    out = []
+    for tab, title in (("us", t("Alertes par État", "Warnings by state")), ("eu", t("Alertes par pays", "Warnings by country"))):
+        links = sorted(((region_name(tab, c, lang), region_path(lang, tab, c)) for c in region_codes(tab)), key=lambda x: x[0])
+        out.append(f'<div><h2>{title}</h2><p>' + " · ".join(f'<a href="{p}">{escape(n)}</a>' for n, p in links) + "</p></div>")
+    return f'<nav class="wn-browse">{"".join(out)}</nav>'
+
+
+def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -> str:
+    """The map page, or with region=(tab, code) the page of one state or country: its list only."""
     fr = lang == "fr"
-    tab = "eu" if fr else "us"
+    tab = region[0] if region else ("eu" if fr else "us")
     t = (lambda f, e: f) if fr else (lambda f, e: e)
     i18n = escape(json.dumps(strings(lang), ensure_ascii=False, separators=(",", ":")), quote=True)
     other = "us" if tab == "eu" else "eu"
@@ -222,12 +279,16 @@ def page(state: dict, lang: str = "en") -> str:
         "times as published. Warnings are shown without changing their level or times. This information may be "
         "incomplete or delayed: only the official sites are authoritative (meteoalarm.org, weather.gov). Base maps: "
         "Natural Earth, US Census Bureau, NWS.")
-    return f"""{CSS}<section class="wn" id="wn" data-lang="{lang}" data-tab="{tab}" data-i18n="{i18n}"
+    rname = region_name(tab, region[1], lang) if region else ""
+    h1 = escape(t(f"Alertes météo : {rname}", f"Weather warnings in {rname}") if region else t("Alertes météo", "Weather warnings"))
+    tabs = "" if region else f'<div class="wn-tabs" role="tablist"><button type="button" role="tab" data-tab="{tab}" class="on">{tab_label[tab]}</button><button type="button" role="tab" data-tab="{other}">{tab_label[other]}</button></div>'
+    return f"""{CSS}<section class="wn" id="wn" data-lang="{lang}" data-tab="{tab}" data-region="{region[1] if region else ""}" data-i18n="{i18n}"
  data-src="{API_PATH}" data-map-eu="{asset("warnings/eu-countries.json")}" data-map-us="{asset("warnings/us-states.json")}">
 <p class="eyebrow wn-eyebrow">{t("Alertes officielles · mises à jour toutes les 15 min", "Official warnings · updated every 15 min")}</p>
-<div class="wn-head"><div><h1>{t("Alertes météo", "Weather warnings")}</h1></div>
-<div class="wn-tabs" role="tablist"><button type="button" role="tab" data-tab="{tab}" class="on">{tab_label[tab]}</button><button type="button" role="tab" data-tab="{other}">{tab_label[other]}</button></div></div>
+<div class="wn-head"><div><h1>{h1}</h1></div>
+{tabs}</div>
 <div class="wn-body"><p class="wn-maploading">{t("Chargement des alertes…", "Loading the warnings…")}</p>
-<noscript><div class="wn-static">{static_list(state, tab, lang)}</div></noscript></div>
+<noscript><div class="wn-static">{static_list(state, tab, lang, 100 if region else 30, region[1] if region else None)}</div></noscript></div>
+{browse(lang)}
 <p class="wn-src">{source}</p>
 </section><script defer src="{asset("warnings.js")}"></script>"""
