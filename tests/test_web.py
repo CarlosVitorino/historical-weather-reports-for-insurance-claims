@@ -242,6 +242,8 @@ def test_legal_pages_are_drafts_until_owner_set(env):
     app, _, _ = env
     draft = TestClient(web.create_app(replace(app.state.cfg, legal_owner=""), app.state.store))
     assert "Draft" in draft.get("/terms").text
+    for path in ("/terms", "/privacy", "/imprint"):   # a missing name or address is left out, not a [placeholder]
+        assert "[legal name" not in draft.get(path).text and "[postal address]" not in draft.get(path).text
     named = TestClient(web.create_app(replace(app.state.cfg, legal_owner="Jane Doe"), app.state.store))
     assert "Draft" in named.get("/terms").text   # the imprint needs a postal address too
     full = replace(app.state.cfg, legal_owner="Jane Doe", legal_address="Musterstr. 1 | 10115 Berlin | Germany")

@@ -234,7 +234,10 @@ def test_legal_pages_best_effort_checks(env):
     assert "plateforme européenne" not in cgv          # the EU ODR platform closed in July 2025
     assert "Nous ne participons pas" in cgv            # no mediator configured: say so plainly
     mentions = client.get("/fr/mentions-legales").text
-    assert "Directeur de la publication" in mentions and "[hébergeur" in mentions
+    # nothing configured: the fields are left out, never shown as [placeholders]
+    assert "Directeur de la publication" not in mentions and "Hébergement" not in mentions and "[" not in \
+        mentions.split("<main")[1].split("</main>")[0].replace("[aria", "")
+    assert "Nous exploitons" in client.get("/fr/confidentialite").text
 
 
 def test_legal_settings_fill_host_and_mediator(tmp_path):
@@ -244,6 +247,7 @@ def test_legal_settings_fill_host_and_mediator(tmp_path):
                   legal_mediator="Médiateur Exemple | https://mediateur.example")
     m = legal.mentions(cfg).body
     assert "Host SAS<br>1 rue X, 75001 Paris" in m and "Projet" not in m
+    assert "Directeur de la publication : Example GmbH" in m and "Str. 1<br>10115 Berlin" in m
     c = legal.cgv(cfg).body
     assert "Médiateur Exemple" in c and "https://mediateur.example" in c
 

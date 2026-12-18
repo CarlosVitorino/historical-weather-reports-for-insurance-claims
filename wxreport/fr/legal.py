@@ -13,7 +13,7 @@ from html import escape
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL
 from ..config import Settings
 from ..content import Page
-from ..legal import _address, _owner
+from ..legal import _address, _block, _owner, _run_by
 from . import PREFIX, price_label
 
 UPDATED = date(2026, 12, 11)
@@ -29,7 +29,7 @@ def _lines(v: str) -> list[str]:
 
 
 def _host(cfg: Settings) -> str:
-    return "<br>".join(_lines(cfg.legal_host)) or "[hébergeur : nom, adresse, téléphone]"
+    return "<br>".join(_lines(cfg.legal_host))
 
 
 def _mediation(cfg: Settings) -> str:
@@ -54,7 +54,7 @@ def cgv(cfg: Settings) -> Page:
 <p>Ces conditions s'appliquent à toute commande passée sur {DOMAIN}{PREFIX}. En commandant, vous les acceptez, ainsi
 que notre <a href="{PREFIX}/confidentialite">politique de confidentialité</a>.</p>
 <h2>Vendeur</h2>
-<p>{BRAND} ({DOMAIN}) est exploité par {_owner(cfg)}, {_address(cfg).replace("<br>", ", ")}. Contact : {MAIL}. Nous
+<p>{BRAND} ({DOMAIN}){f" est exploité par {_run_by(cfg)}" if _run_by(cfg) else ""}. Contact : {MAIL}. Nous
 répondons sous 3 jours ouvrés.</p>
 <h2>Ce que vous achetez</h2>
 <p>Un relevé au format PDF pour une adresse en France métropolitaine et une date. Il reprend les données publiques de
@@ -123,8 +123,8 @@ def privacy(cfg: Settings) -> Page:
         description=f"Les données que {BRAND} conserve et pourquoi : e-mail, détails de commande, un identifiant "
                     "aléatoire. Aucun traceur publicitaire.",
         body=f"""{_draft(cfg)}
-<p>{_owner(cfg)} exploite {DOMAIN} et est responsable du traitement de vos données (RGPD) :<br>{_owner(cfg)}<br>
-{_address(cfg)}<br>{MAIL}</p>
+<p>{_owner(cfg) + " exploite" if _owner(cfg) else "Nous exploitons"} {DOMAIN} et {"est responsable" if _owner(cfg) else "sommes responsables"} du traitement de vos données (RGPD) :<br>
+{_block(_owner(cfg), _address(cfg), MAIL)}</p>
 <h2>Ce que nous conservons, et pourquoi</h2>
 <table class="ctable"><thead><tr><th>Quoi</th><th>Pourquoi</th><th>Durée</th></tr></thead><tbody>{table}</tbody></table>
 <p>Nous ne conservons pas votre adresse IP. Base légale : l'exécution du contrat, et notre intérêt légitime à faire
@@ -174,10 +174,9 @@ def mentions(cfg: Settings) -> Page:
         "contacter.",
         body=f"""{_draft(cfg)}
 <h2>Éditeur du site</h2>
-<p>{_owner(cfg)}<br>{_address(cfg)}<br>E-mail : {MAIL}{phone}</p>{vat}
-<p>Directeur de la publication : {_owner(cfg)}</p>
-<h2>Hébergement</h2>
-<p>{_host(cfg)}</p>
+<p>{_block(_owner(cfg), _address(cfg), f"E-mail : {MAIL}")}{phone}</p>{vat}
+{f"<p>Directeur de la publication : {_owner(cfg)}</p>" if _owner(cfg) else ""}
+{f"<h2>Hébergement</h2><p>{_host(cfg)}</p>" if _host(cfg) else ""}
 <h2>Paiements</h2>
 <p>Les commandes sont vendues et facturées par notre revendeur Creem (creem.io), marchand officiel.</p>
 <h2>Données</h2>
