@@ -110,7 +110,8 @@ def strings(lang: str) -> dict:
         "order": {"us": "/order", "fr": "/fr/commande" if fr else "/fr/en/order"},
         "report": t("Relevé de ce jour-là", "Record of that day"),
         "from": t("du", "from"), "to": t("au", "to"), "ended": t("Terminée", "Ended"), "issued": t("émise", "issued"),
-        "times": t("Heures en {tz}", "Times in {tz}"), "count": t("{n} alertes", "{n} warnings"), "countOne": t("{n} alerte", "{n} warning"),
+        "times": t("Heures en {tz}", "Times in {tz}"), "timesIn": t("Heures :", "Times in"), "tzPick": t("Fuseau horaire", "Time zone"),
+        "tzMine": t("Votre heure : {tz}", "Your time: {tz}"), "tzGroups": {"us": t("États-Unis", "United States"), "eu": t("Europe", "Europe")}, "count": t("{n} alertes", "{n} warnings"), "countOne": t("{n} alerte", "{n} warning"),
         "highest": t("niveau max :", "highest:"), "noneHere": t("Aucune alerte", "No warnings"),
         "remove": t("Retirer", "Remove"), "none": t("Aucun résultat", "No match"),
         "more": t("Afficher plus ({n} restantes)", "Show more ({n} left)"),
@@ -177,7 +178,11 @@ CSS = """<style>
 .wn-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:6px;background:var(--amber);color:#1b1205;font-size:.74rem;font-weight:700}
 .wn-main{min-width:0}
 .wn-mainh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 10px}
-.wn-mainh b{color:var(--ink);margin-right:auto}.wn-mainh span{font-size:.78rem;color:var(--faint);white-space:nowrap}
+.wn-mainh b{color:var(--ink);margin-right:auto}.wn-mainh>span{font-size:.78rem;color:var(--faint);white-space:nowrap}
+.wn-tz{font-size:.78rem;color:var(--faint);white-space:nowrap;display:inline-flex;align-items:baseline;gap:4px}
+.wn-mainh .wn-tzsel{position:relative;display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:600;border:1px solid var(--rule);background:#fff;border-radius:6px;padding:2px 22px 2px 8px;cursor:pointer}
+.wn-tzsel::after{content:'';position:absolute;right:8px;top:50%;width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.wn-tzsel:hover{border-color:#b7c2cf}.wn-tzsel select{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 .wn-list{background:#fff;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
 .wn-grp{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#f6f8fa;border-top:1px solid var(--rule);font-size:.8rem;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.05em}
 .wn-grp:first-child{border-top:0}.wn-grp .n{margin-left:auto;font-weight:500;color:var(--faint);letter-spacing:0;text-transform:none}
@@ -249,7 +254,7 @@ CSS = """<style>
  .wn-regions{max-height:none}
  .wn-legend .wn-link{display:none}.wn-legend span{white-space:nowrap}
 }
-@media (max-width:560px){.wn{padding:16px 14px 56px}.wn-eyebrow{font-size:.62rem}.wn-head h1{font-size:1.45rem}.wn-tabs button{padding:7px 12px}.wn-long{display:none}.wn-short{display:inline}.wn-det{padding-left:14px}.wn-row>summary{grid-template-columns:4px 18px minmax(0,1fr);row-gap:1px;padding-right:12px}.wn-row .wn-bar{grid-row:span 2}.wn-row .wn-ic{grid-row:span 2}.wn-tm{grid-column:3;text-align:left;font-size:.76rem}.wn-chev{display:none}.wn-layout{margin-top:14px}.wn-hint{display:none}.wn-mainh span{display:none}}
+@media (max-width:560px){.wn{padding:16px 14px 56px}.wn-eyebrow{font-size:.62rem}.wn-head h1{font-size:1.45rem}.wn-tabs button{padding:7px 12px}.wn-long{display:none}.wn-short{display:inline}.wn-det{padding-left:14px}.wn-row>summary{grid-template-columns:4px 18px minmax(0,1fr);row-gap:1px;padding-right:12px}.wn-row .wn-bar{grid-row:span 2}.wn-row .wn-ic{grid-row:span 2}.wn-tm{grid-column:3;text-align:left;font-size:.76rem}.wn-chev{display:none}.wn-layout{margin-top:14px}.wn-hint{display:none}.wn-tz{font-size:.74rem}}
 </style>"""
 
 
