@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ..brand import mark_svg
 from ..site import asset
-from . import EN_PREFIX, PREFIX, THRESHOLDS_KMH, home, order_path, tr
+from . import EN_PREFIX, PREFIX, THRESHOLDS_KMH, home, link, order_path, tr
 from . import check as fr_check
 
 UPDATED = date(2026, 12, 8)
@@ -464,7 +464,7 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 <li><div><b>{t("Téléchargez le PDF", "Download the PDF")}</b><span>{t("Construit à partir des données Météo-France pendant que vous patientez, et envoyé par e-mail.", "Built from Météo-France data while you wait, and sent by email.")}</span></div></li></ol></div></section>
 <section class="rs"><div class="wrap"><div class="section-head center"><p class="eyebrow">Questions</p>
 <h2>{t("Questions fréquentes.", "Common questions.")}</h2></div><div class="faq">{faq}</div>
-<p class="rs-more">{t("Pour aller plus loin :", "To go further:")} <a href="{PREFIX}/guides/{r.guide}">{t("le guide", "the guide (in French)")}</a>.</p></div></section>
+<p class="rs-more">{t("Pour aller plus loin :", "To go further:")} <a href="{link(PREFIX + "/guides/" + r.guide, lang)}">{t("le guide", "the guide")}</a>.</p></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Autres relevés", "Other reports")}</p>
 <h2>{t("Pour un autre sinistre.", "For another claim.")}</h2></div><div class="rt-grid rt-three rt-compact">{cards}</div>{credits}</div></section>
 <section class="cta cta-check"><div class="wrap"><h2>{escape(name)}{t(" : le temps qu'il faisait chez vous ce jour-là.", ": the weather at your home that day.")}</h2>

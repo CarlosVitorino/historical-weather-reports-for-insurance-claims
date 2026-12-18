@@ -23,7 +23,8 @@ def _price(cfg: Settings) -> str:
 
 
 def _owner(cfg: Settings) -> str:
-    return cfg.legal_owner or "[legal name of the business]"
+    """The legal name, or "" while LEGAL_OWNER is unset: pages leave the line out rather than show a placeholder."""
+    return escape(cfg.legal_owner)
 
 
 def _draft(cfg: Settings) -> str:
@@ -33,9 +34,19 @@ def _draft(cfg: Settings) -> str:
 def _address(cfg: Settings) -> str:
     """LEGAL_ADDRESS, lines separated by "|": "Musterstr. 1 | 10115 Berlin | Germany"."""
     if not cfg.legal_address:
-        return "[postal address]"
+        return ""
     parts = [x.strip() for x in cfg.legal_address.split("|") if x.strip()]
     return "<br>".join(escape(x) for x in parts)
+
+
+def _block(*lines: str) -> str:
+    """The lines that have a value, one per line (a missing name or address is left out, never a placeholder)."""
+    return "<br>".join(x for x in lines if x)
+
+
+def _run_by(cfg: Settings) -> str:
+    """"name, address" on one line, or whichever of the two is set, or ""."""
+    return ", ".join(x for x in (_owner(cfg), _address(cfg).replace("<br>", ", ")) if x)
 
 
 def terms(cfg: Settings) -> Page:
@@ -49,7 +60,7 @@ def terms(cfg: Settings) -> Page:
 <a href="/privacy">Privacy policy</a> and <a href="/refunds">Refund policy</a>.</p>
 
 <h2>Who we are</h2>
-<p>{BRAND} ({DOMAIN}) is run by {_owner(cfg)}, {_address(cfg).replace("<br>", ", ")}. Support: {MAIL}. We answer within 3 business days.</p>
+<p>{BRAND} ({DOMAIN}){f" is run by {_run_by(cfg)}" if _run_by(cfg) else ""}. Support: {MAIL}. We answer within 3 business days.</p>
 
 <h2>What you buy</h2>
 <p>One PDF report for one US address and one date of loss. It compiles public US government weather records
@@ -110,8 +121,8 @@ def privacy(cfg: Settings) -> Page:
         description=f"What {BRAND} keeps about you and why: your email and order details, a random visitor id. "
                     "No advertising trackers, nothing sold.",
         body=f"""{_draft(cfg)}
-<p>{_owner(cfg)} runs {DOMAIN} and is responsible for your data (the controller under the GDPR):</p>
-<p>{_owner(cfg)}<br>{_address(cfg)}<br>{MAIL}</p>
+<p>{_owner(cfg) + " runs" if _owner(cfg) else "We run"} {DOMAIN} and {"is" if _owner(cfg) else "are"} responsible for your data (the controller under the GDPR):</p>
+<p>{_block(_owner(cfg), _address(cfg), MAIL)}</p>
 <p> We collect what we need to
 build and deliver your report, sell nothing, and use no advertising trackers.</p>
 
@@ -193,8 +204,7 @@ def imprint(cfg: Settings) -> Page:
         description=f"Who runs {BRAND} ({DOMAIN}) and how to reach them.",
         body=f"""{_draft(cfg)}
 <p>Information under § 5 of the German Digital Services Act (DDG).</p>
-<h2>Operator</h2>
-<p>{_owner(cfg)}<br>{_address(cfg)}</p>
+{f"<h2>Operator</h2><p>{_block(_owner(cfg), _address(cfg))}</p>" if _block(_owner(cfg), _address(cfg)) else ""}
 <h2>Contact</h2>
 <p>Email: {MAIL}{phone}</p>
 {vat}

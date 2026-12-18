@@ -16,14 +16,13 @@ from pathlib import Path
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
 from ..brand import mark_svg
 from ..site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
-from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, order_path, tr
+from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, link, order_path, tr
 from . import check as fr_check
 from . import releves
 from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
 SAMPLE_MAP = Path(__file__).resolve().parent.parent / "static" / "fr" / "site-map.json"
-FR_ONLY = " (en français)"                      # after links to pages that exist in French only
 
 
 def _sample_card(lang: str = "fr") -> str | None:
@@ -48,25 +47,25 @@ def _sample_card(lang: str = "fr") -> str | None:
 def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
     """alt: this page's French and English addresses, for the language switch (the two home pages if None)."""
     t = tr(lang)
-    fr_only = "" if lang == "fr" else '<small>In French</small>'
-    links = (f'<a href="{PREFIX}/guides"><b>Guides</b>{fr_only}</a><a href="{PREFIX}/methodologie">'
-             f'<b>{t("Méthode", "Method")}</b>{fr_only}</a>'
+    fr_only = "" if lang == "fr" else '<small>In French</small>'    # the sample is the French report itself
+    links = (f'<a href="{link(PREFIX + "/guides", lang)}"><b>Guides</b></a><a href="{link(PREFIX + "/methodologie", lang)}">'
+             f'<b>{t("Méthode", "Method")}</b></a>'
              f'<a href="{SAMPLE_PDF}"><b>{t("Exemple de relevé", "Sample report")}</b>{fr_only}</a>')
     menu = report_menu(lang)
     reports = "".join(f'<a href="{p}"><b>{escape(n)}</b><small>{escape(x)}</small></a>' for n, p, x in menu) + \
         f'<a class="ndrop-all" href="{REPORTS_INDEX[lang]}">{t("Tous les relevés", "All reports")}</a>'
     desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Reports")}{CHEVRON}</summary><div class="ndrop-panel">'
                f'{reports}</div></details>'
-               f'<a class="hide-sm" href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
+               f'<a class="hide-sm" href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a>'
                f'<a class="hide-sm" href="{PREFIX}/alertes-meteo">{t("Alertes", "Warnings")}</a>'
                f'<details class="ndrop"><summary>{t("Ressources", "Resources")}{CHEVRON}</summary>'
                f'<div class="ndrop-panel">{links}</div></details>')
     mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
               f'<div class="mnav-panel"><p class="mnav-h">{t("Relevés", "Reports")}</p>'
               + "".join(f'<a href="{p}">{escape(n)}</a>' for n, p, _ in menu) +
-              f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a>'
+              f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a>'
               f'<a href="{PREFIX}/alertes-meteo">{t("Alertes météo", "Weather warnings")}</a>'
-              f'<a href="{PREFIX}/guides">Guides</a><a href="{PREFIX}/methodologie">{t("Méthode", "Method")}</a>'
+              f'<a href="{link(PREFIX + "/guides", lang)}">Guides</a><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a>'
               f'{region_menu("fr", lang, alt)}</div></details>{NAV_SCRIPT}')
     return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
             f'{region_switch("fr", lang, alt)}{mobile}')
@@ -79,11 +78,11 @@ def footer(lang: str = "fr") -> str:
       "publiques ; ce ne sont pas des certificats officiels ni des expertises.",
       "Weather Evidence is not affiliated with Météo-France or any public body. Reports compile public data; they are "
       "not official certificates or expert opinions.")}</p></div>
-<div><p class="links"><a href="{PREFIX}/methodologie">{t("Méthode", "Method")}</a><a href="{PREFIX}/guides">Guides</a>
-<a href="{PREFIX}/tempetes">{t("Tempêtes", "Storms")}</a><a href="{home(lang)}#faq">{t("Questions", "Questions")}</a><a href="{order_path(lang)}">{t("Commander", "Order")}</a></p>
-<p class="links"><a href="{PREFIX}/cgv">{t("CGV", "Terms of sale")}</a><a href="{PREFIX}/confidentialite">{t("Confidentialité", "Privacy")}</a>
-<a href="{PREFIX}/mentions-legales">{t("Mentions légales", "Legal notice")}</a><a href="/" hreflang="en">USA (English)</a></p>
-<p>{"Legal pages and guides are in French. Contact:" if lang == "en" else "Contact :"} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
+<div><p class="links"><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a><a href="{link(PREFIX + "/guides", lang)}">Guides</a>
+<a href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a><a href="{home(lang)}#faq">{t("Questions", "Questions")}</a><a href="{order_path(lang)}">{t("Commander", "Order")}</a></p>
+<p class="links"><a href="{link(PREFIX + "/cgv", lang)}">{t("CGV", "Terms of sale")}</a><a href="{link(PREFIX + "/confidentialite", lang)}">{t("Confidentialité", "Privacy")}</a>
+<a href="{link(PREFIX + "/mentions-legales", lang)}">{t("Mentions légales", "Legal notice")}</a><a href="/" hreflang="en">USA (English)</a></p>
+<p>{t("Contact :", "Contact:")} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
 <p>{DOMAIN} · {t("Paiement géré par Creem, notre revendeur (merchant of record)", "Payments processed by Creem, our merchant of record")}</p></div></div></footer>"""
 
 
@@ -308,7 +307,7 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
         what = ""
 
     perils = "".join(_peril_card(*p, lang=lang) for p in PERILS)
-    guides = " · ".join(f'<a href="{PREFIX}/guides/{p[5]}">{escape(PERILS_EN[p[0]][0] if lang == "en" else p[1])}</a>'
+    guides = " · ".join(f'<a href="{link(PREFIX + "/guides/" + p[5], lang)}">{escape(PERILS_EN[p[0]][0] if lang == "en" else p[1])}</a>'
                         for p in PERILS)
     claims = f"""<section id="sinistres" class="alt"><div class="wrap">
 <div class="section-head"><p class="eyebrow">{t("Votre sinistre", "Your claim")}</p><h2>{t("Un relevé pour chaque sinistre lié à la météo.", "A report for every weather-related claim.")}</h2>
@@ -319,7 +318,7 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
                    "measurements, because water damage sometimes comes from a hailstorm, and a refusal is often "
                    "challenged with a reading nobody expected.")}</p></div>
 <div class="rt-grid rt-three rt-compact">{perils}</div>{credits(lang)}
-<p class="guides-line"><b>{t("Les guides :", "Guides (in French):")}</b> {guides}</p></div></section>"""
+<p class="guides-line"><b>{t("Les guides :", "Guides:")}</b> {guides}</p></div></section>"""
 
     sample = ""
     if art and art.get("gallery"):
@@ -401,8 +400,8 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
             ("Is it an official weather certificate?",
              "No. The report compiles the data Météo-France publishes, with the station, distance and direction of each "
              "reading. It is not issued by Météo-France and is not an expert opinion. If your insurer requires "
-             f'Météo-France\'s own certificate, ask Météo-France for it; our <a href="{PREFIX}/guides/'
-             'certificat-intemperie">guide to the certificate</a> (in French) explains how.'),
+             f'Météo-France\'s own certificate, ask Météo-France for it; our <a href="{link(PREFIX + "/guides/certificat-intemperie", "en")}">'
+             'guide to the certificate</a> explains how.'),
             ("Why is the report in French?",
              "It goes to a French insurer, so it uses the terms of French policies and of Météo-France: rafale (gust), "
              "vigilance (warning), arrêté de catastrophe naturelle (natural disaster decree). Its numbers, maps and "
@@ -424,7 +423,7 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
              "are archived from 28 November 2022."),
             ("What if the report can't be produced?",
              "We are alerted automatically and deliver the report or refund you. See the "
-             f'<a href="{PREFIX}/cgv">terms of sale</a> (in French).'),
+             f'<a href="{link(PREFIX + "/cgv", "en")}">terms of sale</a>.'),
             ("Who takes the payment?",
              "Creem (creem.io), our reseller. It takes the payment, handles VAT and sends you the receipt. Questions "
              f'about an order: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>.'),
@@ -508,7 +507,7 @@ def confirm(o: dict, price: str, oid: str, token: str, back: str, payments_ready
 <p class="fine">{t("Le relevé est centré sur le point affiché. Si ce n'est pas le bien, choisissez Modifier et placez le point sur le bâtiment.",
                    "The report is centred on the pin shown. If it isn't the property, choose Edit and place the pin on the building.")}</p>
 <p class="fine">{t(f'Le paiement est traité par Creem (creem.io), notre revendeur et marchand officiel (merchant of record), qui émet votre reçu. En payant, vous acceptez nos <a href="{PREFIX}/cgv">conditions générales de vente</a>. Le relevé est produit et livré immédiatement.',
-                   f'Payment is processed by Creem (creem.io), our reseller and merchant of record, which issues your receipt. By paying you accept our <a href="{PREFIX}/cgv">terms of sale</a> (in French). The report is produced and delivered immediately.')}</p></div>"""
+                   f'Payment is processed by Creem (creem.io), our reseller and merchant of record, which issues your receipt. By paying you accept our <a href="{link(PREFIX + "/cgv", "en")}">terms of sale</a>. The report is produced and delivered immediately.')}</p></div>"""
 
 
 STATUS_TEXT = {

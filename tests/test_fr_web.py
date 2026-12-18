@@ -85,7 +85,10 @@ def test_sitemap_lists_french_pages_with_alternates(env):
 def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     _, client, db = env
     r = client.get("/fr/tempetes")     # linked from the menu, so a short "loading" page, not indexed, instead of a 404
-    assert r.status_code == 200 and "en cours de chargement" in r.text and 'content="noindex' in r.text
+    assert r.status_code == 200 and "pas encore été chargées" in r.text and 'content="noindex' in r.text
+    monkeypatch.setenv("FR_WIND_SYNC", "1")         # the server syncs: the first load is under way
+    assert "en cours de chargement" in client.get("/fr/tempetes").text
+    monkeypatch.delenv("FR_WIND_SYNC")
     assert client.get("/fr/rafales/finistere", follow_redirects=False).headers["location"] == "/fr/tempetes"
     assert client.get("/fr/tempetes/finistere/brest").status_code == 404
     path = tmp_path / "H_29.csv.gz"
@@ -123,6 +126,24 @@ def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     # Ciarán is released to search engines; Brest (one storm day) and its département page are not.
     assert "/fr/tempetes/2023-11-02" in sm and "/fr/tempetes/finistere/brest" not in sm and "/fr/tempetes/finistere<" not in sm
     assert 'content="noindex' not in client.get("/fr/tempetes/2023-11-02").text
+    # The same tree in English, paired with the French pages
+    r = client.get("/fr/en/storms")
+    assert r.status_code == 200 and '<html lang="en"' in r.text and "Storms and hail in France by town" in r.text
+    assert 'href="/fr/en/storms/finistere/brest"' in r.text and 'action="/fr/en/storms"' in r.text
+    assert "Storm Ciarán, 2 November 2023" in r.text and 'href="/fr/en/storms/2023-11-02"' in r.text
+    r = client.get("/fr/en/storms/finistere/brest")
+    assert r.status_code == 200 and "Brest: storm and hail history" in r.text and "144 km/h" in r.text
+    assert 'action="/fr/en/check"' in r.text and "Highest gust" in r.text and "historique" not in r.text
+    assert '<a href="/fr/tempetes/finistere/brest" hreflang="fr" lang="fr">Français</a>' in r.text
+    assert 'hreflang="en-FR" href="https://reports.test/fr/en/storms/finistere/brest"' in \
+        client.get("/fr/tempetes/finistere/brest").text
+    r = client.get("/fr/en/storms/2023-11-02")
+    assert r.status_code == 200 and "Storm Ciarán, 2 November 2023: the gusts measured" in r.text
+    assert client.get("/fr/en/storms/finistere").status_code == 200
+    assert client.get("/fr/en/storms/ciaran", follow_redirects=False).headers["location"] == "/fr/en/storms/2023-11-02"
+    assert client.get("/fr/en/storms?state=finistere", follow_redirects=False).headers["location"] == \
+        "/fr/en/storms/finistere"
+    assert "/fr/en/storms/2023-11-02<" in client.get("/sitemap.xml").text
 
 
 def _day(d, n=5):
@@ -234,7 +255,10 @@ def test_legal_pages_best_effort_checks(env):
     assert "plateforme européenne" not in cgv          # the EU ODR platform closed in July 2025
     assert "Nous ne participons pas" in cgv            # no mediator configured: say so plainly
     mentions = client.get("/fr/mentions-legales").text
-    assert "Directeur de la publication" in mentions and "[hébergeur" in mentions
+    # nothing configured: the fields are left out, never shown as [placeholders]
+    assert "Directeur de la publication" not in mentions and "Hébergement" not in mentions and "[" not in \
+        mentions.split("<main")[1].split("</main>")[0].replace("[aria", "")
+    assert "Nous exploitons" in client.get("/fr/confidentialite").text
 
 
 def test_legal_settings_fill_host_and_mediator(tmp_path):
@@ -244,6 +268,7 @@ def test_legal_settings_fill_host_and_mediator(tmp_path):
                   legal_mediator="Médiateur Exemple | https://mediateur.example")
     m = legal.mentions(cfg).body
     assert "Host SAS<br>1 rue X, 75001 Paris" in m and "Projet" not in m
+    assert "Directeur de la publication : Example GmbH" in m and "Str. 1<br>10115 Berlin" in m
     c = legal.cgv(cfg).body
     assert "Médiateur Exemple" in c and "https://mediateur.example" in c
 
@@ -319,3 +344,22 @@ def test_lookalike_towns_are_not_indexed():
     assert paris.path in wanted and marseille.path in wanted and antony.path not in wanted
     other = [(paris, days), (antony, [{"day": date(2026, 10, d)} for d in (2, 3, 4)])]
     assert storms.lookalikes(other) == {}                  # different storms: both pages stand
+
+
+def test_every_french_page_has_an_english_twin(env):
+    """Method, guides and legal pages: an English page each, paired both ways (hreflang and the language switch)."""
+    from wxreport.fr import EN_PATHS
+    _, client, _ = env
+    sitemap = client.get("/sitemap.xml").text
+    for fr, en in EN_PATHS.items():
+        f, e = client.get(fr), client.get(en)
+        assert f.status_code == 200 and e.status_code == 200, (fr, en)
+        assert '<html lang="en"' in e.text and "Accueil" not in e.text.split("<main")[1].split("</main>")[0], en
+        assert f'hreflang="en-FR" href="https://reports.test{en}"' in f.text, fr
+        assert f'<a href="{fr}" hreflang="fr" lang="fr">Français</a>' in e.text, en
+        assert f'<a href="{en}" hreflang="en" lang="en">English</a>' in f.text, fr
+        assert f"https://reports.test{en}<" in sitemap, en
+    en_home = client.get("/fr/en").text   # English pages link the English guides, method and legal pages
+    assert 'href="/fr/en/method"' in en_home and 'href="/fr/en/terms"' in en_home and 'href="/fr/en/guides"' in en_home
+    terms = client.get("/fr/en/terms").text
+    assert "French version" in terms and 'href="/fr/cgv"' in terms and "L221-28" in terms
