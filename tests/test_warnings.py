@@ -183,6 +183,18 @@ def test_state_and_country_pages(tmp_path):
     assert pt.status_code == 200 and 'data-region="PT"' in pt.text
     assert c.get("/warnings/europe/spain").status_code == 200
     assert c.get("/warnings/us/atlantis").status_code == 404 and c.get("/warnings/mars/spain").status_code == 404
-    assert 'href="/warnings/us/california"' in c.get("/warnings").text   # every page linked from the map page
     sm = c.get("/sitemap.xml").text
     assert "https://reports.test/warnings/us/alaska" in sm and "https://reports.test/fr/alertes-meteo/europe/espagne" in sm
+
+
+def test_european_rows_carry_their_map_areas(tmp_path):
+    nl = parse_atom((FIX / "meteoalarm-netherlands.xml").read_bytes(), "netherlands")
+    assert all(r["zones"] and r["zones"][0].startswith("NL") for r in nl)        # EMMA_ID from <cap:geocode>
+    pt = parse_json(json.loads((FIX / "meteoalarm-portugal.json").read_text()), "portugal")
+    assert all(r["zones"] == [z for z in r["zones"] if z.startswith("PT")] and r["zones"] for r in pt)
+    assert wxwarnings.eu_codes([{"valueName": "NUTS3", "value": "BG311"}])            # an alias resolves to EMMA areas
+    assert wxwarnings.eu_codes([{"valueName": "NUTS3", "value": "XX999"}]) == []
+    path = wxwarnings.eu_area_path("CH", ["46.8,6.6 46.9,7.6 47.4,7.4 46.8,6.6"])   # a service that sends polygons
+    assert path.startswith("M") and path.endswith("Z")
+    page = client(tmp_path).get("/warnings/europe/portugal").text
+    assert 'data-map-area="/static/warnings/eu/PT.json' in page

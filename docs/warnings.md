@@ -42,3 +42,11 @@ Each state and country has its own page: `/warnings/us/<state>`, `/warnings/euro
 ## Ended US warnings
 
 The NWS active feed drops a warning once it ends, so the server alone only sees the warnings that end while it runs. Once an hour it also reads the last 3 days of NWS alerts (`/alerts?start=…&region_type=land`) and keeps the last message of each warning that has ended. A warning whose last message is a cancellation is left out.
+
+## European country maps
+
+Each European country page shows that country's MeteoAlarm warning areas, coloured by the highest warning in each one. Clicking an area lists only that area's warnings.
+- Shapes come from MeteoAlarm's own geocode file and alias list (https://gitlab.com/meteoalarm-pm-group/documents). They are built into `wxreport/static/warnings/eu/<ISO>.json` and `eu-aliases.json` by `scripts/warning-maps/build-eu-areas.mjs`. Re-run the script when MeteoAlarm publishes a new geocode file.
+- Each warning row carries `zones`, the EMMA_ID areas it covers. Some services send NUTS2/NUTS3/WARNCELLID/CISORP/FIPS codes instead, and these are mapped to EMMA_ID through the alias list. Services that send polygons instead (Norway, Sweden, Switzerland, Estonia, Latvia, Slovenia) get a `poly` path drawn on the country's outline (Natural Earth).
+- The UK, Luxembourg and Israel send neither codes nor polygons, so their pages show the list without a map.
+- Licence: the repository states no licence. We use the file under the same MeteoAlarm terms as the warnings themselves, and the commercial-use question to MeteoAlarm should cover it too.

@@ -26,10 +26,13 @@
   };
   function ic(h) { return '<svg class="wn-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[h] || ICON.other) + "</svg>"; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+  function cnt(n) { return (n === 1 ? T.countOne : T.count).replace("{n}", n); }
   function lvlName(tab, l) { return T.levels[tab][l]; }
 
-  var WHENS = ["today", "tomorrow", "next", "past"];
-  var OLD_WHEN = {now: "today", "3d": "next", "5d": "next"};
+  // When: one day at a time (today, tomorrow, then each later day the services have issued warnings for), all of
+  // them together, or the warnings that ended in the last 3 days.
+  var WHENS = ["today", "tomorrow", "d2", "d3", "d4", "d5", "d6", "all", "past"];
+  var OLD_WHEN = {now: "today", next: "all", "3d": "all", "5d": "all"};
   var REGION = root.getAttribute("data-region") || "";
 
   // -- state, kept in the address --------------------------------------------------------------------------------
@@ -40,7 +43,7 @@
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
     mode: REGION || q.get("mode") === "list" ? "list" : "map",
-    shown: 48, sheet: false
+    shown: 48, sheet: false, area: ""
   };
   function saveState() {
     var p = new URLSearchParams();
@@ -58,8 +61,8 @@
   function dayStart(n) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); }
   function inWindow(r, w) {
     var now = Date.now(), a = r.onset ? Date.parse(r.onset) : now, b = r.ends ? Date.parse(r.ends) : Infinity;
-    var win = {now: [now, now + 1], today: [now, dayStart(1)], tomorrow: [dayStart(1), dayStart(2)],
-               next: [now, Infinity]}[w];
+    var n = w === "today" ? 0 : w === "tomorrow" ? 1 : /^d\d$/.test(w) ? +w[1] : -1;
+    var win = n === 0 ? [now, dayStart(1)] : n > 0 ? [dayStart(n), dayStart(n + 1)] : [now, Infinity];
     return a < win[1] && b > win[0];
   }
   function rowsFor(tab, w) {
@@ -68,9 +71,9 @@
       .filter(function (r) { return !REGION || r.region === REGION; });
   }
   function rows() { return rowsFor(st.tab, st.when); }
-  function filtered(ignoreRegions) {
+  function filtered(ignoreArea) {
     return rows().filter(function (r) {
-      return r.level >= st.min && (!st.haz.size || st.haz.has(r.haz));
+      return r.level >= st.min && (!st.haz.size || st.haz.has(r.haz)) && (ignoreArea || !st.area || r.zones.indexOf(st.area) >= 0 || r.id === st.area);
     });
   }
   // A state's or country's own page, keeping the reader's filters.
@@ -128,8 +131,8 @@
       return '<svg viewBox="0 0 ' + m.w + " " + m.h + '" role="img" aria-label="' + esc(T.mapLabel.eu) + '"><rect class="wn-sea" width="' + m.w + '" height="' + m.h + '"/>' +
         m.countries.map(function (c) {
           if (!c.code) return '<path class="wn-land wn-out" d="' + c.d + '"/>';
-          return '<path class="wn-land k' + (max[c.code] || 0) + (sel.has(c.code) ? " sel" : "") + (sel.size && !sel.has(c.code) ? " dim" : "") +
-            '" d="' + c.d + '" data-c="' + c.code + '" data-n="' + (n[c.code] || 0) + '" data-l="' + (max[c.code] || 0) + '"/>';
+          var path = '<path class="wn-land k' + (max[c.code] || 0) + '" d="' + c.d + '" data-c="' + c.code + '" data-n="' + (n[c.code] || 0) + '" data-l="' + (max[c.code] || 0) + '"/>';
+          return T.paths.eu[c.code] ? '<a href="' + esc(regionHref("eu", c.code)) + '" aria-label="' + esc(regionName("eu", c.code)) + '">' + path + "</a>" : path;
         }).join("") + "</svg>";
     }
     var zl = {}, zev = {};
@@ -142,7 +145,7 @@
     var zones = Object.keys(zl).filter(function (z) { return DATA.zones[z]; }).sort(function (a, b) { return zl[a] - zl[b]; });
     return '<svg viewBox="0 0 ' + m.w + " " + m.h + '" role="img" aria-label="' + esc(T.mapLabel.us) + '">' +
       m.states.map(function (s) {
-        return '<path class="wn-land' + (sel.has(s.code) ? " sel" : "") + '" d="' + s.d + '" data-c="' + s.code + '" data-n="' + (n[s.code] || 0) + '" data-l="' + (max[s.code] || 0) + '"/>';
+        return '<a href="' + esc(regionHref("us", s.code)) + '" aria-label="' + esc(regionName("us", s.code)) + '"><path class="wn-land" d="' + s.d + '" data-c="' + s.code + '" data-n="' + (n[s.code] || 0) + '" data-l="' + (max[s.code] || 0) + '"/></a>';
       }).join("") +
       '<g class="wn-zones' + (sel.size ? " has-sel" : "") + '">' + zones.map(function (z) {
         var s = z.slice(0, 2);
@@ -153,18 +156,54 @@
       m.states.filter(function (s) { return sel.has(s.code); }).map(function (s) { return '<path class="wn-selline" d="' + s.d + '"/>'; }).join("") + "</svg>";
   }
 
+  // -- a European country's own map: its MeteoAlarm warning areas, coloured by the highest warning in each --------
+  var AREA_MAP = root.getAttribute("data-map-area"), areaMap = null;
+  function countryMap(list) {
+    if (!areaMap) return "";
+    var lv = {}, ev = {}, polys = [];
+    list.forEach(function (r) {
+      r.zones.forEach(function (z) { lv[z] = Math.max(lv[z] || 0, r.level); (ev[z] = ev[z] || {})[r.title] = 1; });
+      if (r.poly) polys.push(r);
+    });
+    var names = {};
+    areaMap.areas.forEach(function (a) { names[a.c] = a.n; });
+    var svg = '<svg viewBox="0 0 ' + areaMap.w + " " + areaMap.h + '" role="img" aria-label="' + esc(T.areaMapLabel) + '">' +
+      areaMap.areas.filter(function (a) { return !a.sea || lv[a.c]; }).sort(function (a, b) { return (a.sea ? 0 : 1) - (b.sea ? 0 : 1); }).map(function (a) {
+        if (a.outline) return '<path class="wn-land wn-base" d="' + a.d + '"/>';
+        return '<path class="wn-land wn-area k' + (lv[a.c] || 0) + (st.area === a.c ? " sel" : "") + (st.area && st.area !== a.c ? " dim" : "") + '" d="' + a.d +
+          '" data-a="' + a.c + '" data-name="' + esc(a.n) + '" data-ev="' + esc(Object.keys(ev[a.c] || {}).join(", ")) + '"/>';
+      }).join("") +
+      polys.sort(function (a, b) { return a.level - b.level; }).map(function (r) {
+        return '<path class="wn-zone k' + r.level + (st.area && st.area !== r.id ? " dim" : "") + '" d="' + r.poly + '" data-a="' + esc(r.id) + '" data-name="' + esc(r.area) + '" data-ev="' + esc(r.title) + '"/>';
+      }).join("") + "</svg>";
+    var chip = st.area ? '<span class="wn-areachip">' + esc(names[st.area] || (list.filter(function (r) { return r.id === st.area; })[0] || {}).area || "") +
+      ' <button type="button" class="wn-link" data-area="">' + esc(T.allAreas) + "</button></span>" : '<span class="wn-hint2">' + esc(T.areaHint) + "</span>";
+    return '<div class="wn-map wn-cmap"><div class="wn-mapin">' + svg + '<div class="wn-tip" hidden></div></div>' +
+      '<div class="wn-legend">' + [2, 3, 4].map(function (l) { return '<span><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + "</span>"; }).join("") + chip + "</div></div>";
+  }
+
   // -- sidebar ---------------------------------------------------------------------------------------------------
   function radio(name, value, on, label, extra) {
     return '<label class="wn-opt"><input type="radio" name="wn-' + name + '" data-' + name + '="' + value + '"' + (on ? " checked" : "") + ">" +
       (extra || "") + "<span>" + label + "</span></label>";
   }
+  var fmtWDay = new Intl.DateTimeFormat(LOCALE, {weekday: "short", day: "numeric", month: "short"});
+  var fmtWeekday = new Intl.DateTimeFormat(LOCALE, {weekday: "long"});
   function whenGrid() {
-    var past = st.when === "past";
-    return '<div class="wn-seg" role="radiogroup">' + ["today", "tomorrow", "next"].map(function (w) {
-      return '<button type="button" role="radio" aria-checked="' + (st.when === w) + '" class="' + (st.when === w ? "on" : "") + '" data-when="' + w + '">' + esc(T.whens[w]) + "</button>";
-    }).join("") + "</div>" +
-      '<button type="button" class="wn-endlink' + (past ? " on" : "") + '" data-when="' + (past ? "today" : "past") + '">' +
-      esc(past ? "← " + T.backUpcoming : T.showEnded.replace("{n}", rowsFor(st.tab, "past").length)) + "</button>";
+    var n = {}, last = 1;
+    WHENS.forEach(function (w) { n[w] = rowsFor(st.tab, w).length; });
+    [2, 3, 4, 5, 6].forEach(function (d) { if (n["d" + d]) last = d; });
+    var lastDay = fmtWDay.format(new Date(dayStart(last)));
+    function opt(w, label, sub) {
+      return '<label class="wn-opt wn-wopt' + (st.when === w ? " on" : "") + '"><input type="radio" name="wn-when" data-when="' + w + '"' + (st.when === w ? " checked" : "") + ">" +
+        "<span>" + esc(label) + (sub ? " <small>" + esc(sub) + "</small>" : "") + '</span><span class="n">' + n[w] + "</span></label>";
+    }
+    var days = opt("today", T.whens.today, fmtWDay.format(new Date())) + opt("tomorrow", T.whens.tomorrow, fmtWDay.format(new Date(dayStart(1))));
+    for (var d = 2; d <= last; d++) {
+      var day = new Date(dayStart(d)), name = fmtWeekday.format(day);
+      days += opt("d" + d, name.charAt(0).toUpperCase() + name.slice(1), fmtWDay.format(day).replace(/^[^ ,]+,? /, ""));
+    }
+    return days + opt("all", T.whens.all, T.through.replace("{d}", lastDay)) + '<div class="wn-wsep"></div>' + opt("past", T.whens.past, "");
   }
   function sidebar(all) {
     var hc = {}, counts = {}, max = {};
@@ -237,7 +276,7 @@
       total += g.length;
       if (left <= 0) return;
       out += (REGION ? "" : '<div class="wn-grp"><a href="' + esc(regionHref(st.tab, c)) + '">' + esc(regionName(st.tab, c)) + " →</a>" +
-        '<span class="n">' + esc(T.count.replace("{n}", groups[c].length)) + "</span></div>") +
+        '<span class="n">' + esc(cnt(groups[c].length)) + "</span></div>") +
         g.slice(0, left).map(row).join("");
       left -= g.length;
     });
@@ -252,6 +291,7 @@
     if (!DATA) return;
     var key = [st.tab, st.when, Array.from(st.haz).join(), st.min].join("|");
     if (key !== lastKey) { st.shown = 48; lastKey = key; }
+    if (st.area && !filtered(true).some(function (r) { return r.zones.indexOf(st.area) >= 0 || r.id === st.area; })) st.area = "";
     var all = rows();
     var base = filtered(true);
     var list = filtered(false);
@@ -260,7 +300,7 @@
     var staleNote = (stale === true || (stale.length && stale.length > 0))
       ? '<p class="wn-stale">' + esc(stale === true ? T.stale.us : T.stale.eu.replace("{list}", stale.map(function (c) { return regionName("eu", c); }).join(", "))) + "</p>" : "";
 
-    var head = (REGION ? "" : T.pick.all[st.tab] + " · ") + T.count.replace("{n}", list.length);
+    var head = (REGION ? "" : T.pick.all[st.tab] + " · ") + cnt(list.length);
     var main;
     if (st.mode === "map") {
       main = '<div class="wn-map"><div class="wn-mapin">' + mapSvg(base) + '<div class="wn-tip" hidden></div>' +
@@ -268,7 +308,7 @@
         '<div class="wn-legend">' + [2, 3, 4].map(function (l) { return '<span><i class="wn-lv k' + l + '"></i>' + esc(lvlName(st.tab, l)) + "</span>"; }).join("") +
         '<button type="button" class="wn-link" data-mode="list">' + esc(T.seeList.replace("{n}", list.length)) + " →</button></div></div>";
     } else {
-      main = listHtml(list);
+      main = (REGION && st.tab === "eu" ? countryMap(filtered(true)) : "") + listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
       '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b><span>" + esc(T.times.replace("{tz}", tzName())) + "</span></div>" + staleNote +
@@ -281,17 +321,29 @@
     function on(sel, ev, fn) { body.querySelectorAll(sel).forEach(function (el) { el[ev] = function (e) { fn(el, e); }; }); }
     on("[data-more]", "onclick", function () { st.shown += 48; render(); });
     on("[data-mode]", "onclick", function (b) { st.mode = b.getAttribute("data-mode"); render(); window.scrollTo({top: root.offsetTop - 70, behavior: "smooth"}); });
-    on("[data-when]", "onclick", function (b) { st.when = b.getAttribute("data-when"); render(); });
+    on("[data-when]", "onchange", function (b) { st.when = b.getAttribute("data-when"); render(); });
     on("[data-min]", "onchange", function (b) { st.min = +b.getAttribute("data-min"); render(); });
     on("[data-h]", "onchange", function (b) { var h = b.getAttribute("data-h"); b.checked ? st.haz.add(h) : st.haz.delete(h); render(); });
     on("[data-sheet]", "onclick", function (b) { st.sheet = b.getAttribute("data-sheet") === "1"; document.body.style.overflow = st.sheet ? "hidden" : ""; render(); });
     var box = body.querySelector(".wn-mapin"), tip = body.querySelector(".wn-tip");
     if (!box) return;
+    on("[data-area]", "onclick", function (b) { st.area = b.getAttribute("data-area"); render(); });
+    box.querySelectorAll("[data-a]").forEach(function (p) {
+      p.onmousemove = function (e) {
+        var r = box.getBoundingClientRect(), evs = p.getAttribute("data-ev");
+        tip.innerHTML = "<b>" + esc(p.getAttribute("data-name")) + "</b>" + esc(evs || T.noneHere);
+        tip.hidden = false;
+        tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 230) + "px";
+        tip.style.top = (e.clientY - r.top + 14) + "px";
+      };
+      p.onmouseleave = function () { tip.hidden = true; };
+      p.onclick = function () { if (!p.getAttribute("data-ev")) return; var a = p.getAttribute("data-a"); st.area = st.area === a ? "" : a; render(); };
+    });
     box.querySelectorAll("[data-c]").forEach(function (p) {
       p.onmousemove = function (e) {
         var r = box.getBoundingClientRect(), l = +p.getAttribute("data-l"), n = +p.getAttribute("data-n");
         var z = p.getAttribute("data-z"), name = regionName(st.tab, p.getAttribute("data-c"));
-        tip.innerHTML = "<b>" + esc(name) + "</b>" + (z ? esc(p.getAttribute("data-ev")) : (n ? esc(T.count.replace("{n}", n)) + (l ? " · " + esc(T.highest) + " " + esc(lvlName(st.tab, l)) : "") : esc(T.noneHere)));
+        tip.innerHTML = "<b>" + esc(name) + "</b>" + (z ? esc(p.getAttribute("data-ev")) : (n ? esc(cnt(n)) + (l ? " · " + esc(T.highest) + " " + esc(lvlName(st.tab, l)) : "") : esc(T.noneHere)));
         tip.hidden = false;
         tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 230) + "px";
         tip.style.top = (e.clientY - r.top + 14) + "px";
@@ -313,4 +365,5 @@
   }).catch(function () { body.innerHTML = '<p class="wn-stale">' + esc(T.failed) + "</p>"; });
   getJSON(root.getAttribute("data-map-eu")).then(function (m) { MAPS.eu = m; render(); });
   getJSON(root.getAttribute("data-map-us")).then(function (m) { MAPS.us = m; render(); });
+  if (AREA_MAP) getJSON(AREA_MAP).then(function (m) { areaMap = m; render(); });
 })();
