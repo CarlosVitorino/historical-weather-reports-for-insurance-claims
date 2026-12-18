@@ -24,7 +24,7 @@ brief's "no real-time or forecast data".
   the page has our own "may be incomplete, only the official sites are authoritative" line until then.
 - Don't change the warnings: levels, times and areas are shown as issued.
 
-**Open before launch:** MeteoAlarm has not confirmed that commercial use is allowed (sources disagree). Ask
+**Launch decision (founder, 2026-12-18):** both tabs go live now. The warnings are complementary information next to the reports, not sold themselves, so the founder accepts launching before MeteoAlarm answers. MeteoAlarm has still not confirmed that commercial use is allowed (sources disagree). Ask
 meteoalarm@geosphere.at, and ask in the same email for the shapes of their EMMA_ID areas, which would let the
 Europe map show regions instead of whole countries.
 
