@@ -139,7 +139,7 @@ CSS = """<style>
 .wn-ic{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .wn-lv{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;background:#e6ebf0}
 .wn-lv.k2{background:#f5cc3d}.wn-lv.k3{background:#f08a24}.wn-lv.k4{background:#c8372d}
-.wn-layout{display:grid;grid-template-columns:264px 1fr;gap:28px;margin-top:20px;align-items:start}
+.wn-layout{display:grid;grid-template-columns:292px 1fr;gap:28px;margin-top:20px;align-items:start}
 .wn-side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent}
 .wn-side::-webkit-scrollbar{width:6px}.wn-side::-webkit-scrollbar-thumb{background:#cfd7e0;border-radius:6px}
 .wn-regions{scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent;padding-right:6px}
@@ -150,8 +150,8 @@ CSS = """<style>
 .wn-seg button{flex:1 1 auto;border:0;background:none;padding:6px 8px;white-space:nowrap;border-radius:6px;font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
 .wn-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .wn-days{display:grid;gap:4px;margin:0 0 6px}
-.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:6px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
-.wn-days button b{font-size:.95rem;font-weight:650}.wn-days button small{font-size:.66rem;color:var(--faint);white-space:nowrap;overflow:hidden;max-width:100%}
+.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:9px;padding:7px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
+.wn-days button b{font-size:1.02rem;font-weight:650}.wn-days button small{font-size:.68rem;color:var(--faint);white-space:nowrap;overflow:hidden;max-width:100%}
 .wn-days button small:first-child{text-transform:uppercase;letter-spacing:.03em;font-weight:600;color:var(--muted)}
 .wn-days button:hover{border-color:#b7c2cf}.wn-days button.zero{opacity:.5}
 .wn-days button.today{box-shadow:inset 0 3px 0 var(--amber)}
