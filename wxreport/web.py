@@ -365,7 +365,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         src = "the National Weather Service" if tab == "us" else "MeteoAlarm and the national weather service"
         return HTMLResponse(site.layout(
                     f"Weather warnings in {name} now — {site.BRAND}", warnings_page.page(warnings.state, "en", region),
-                    url=f"{base}{path}", index=True,
+                    url=f"{base}{path}", index=False,   # noindex, follow: see docs/warnings.md, Search engines
                     alternates=[("en", f"{base}{path}"), ("fr", f"{base}{fr_path}")],
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH),
                                                    (name, path)])],
@@ -387,12 +387,14 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         return seo.robots(base)
 
     def sitemap_xml() -> str:
-        pairs = [(warnings_page.US_PATH, warnings_page.FR_PATH)] + list(zip(warnings_page.all_region_paths("en"),
-                                                                             warnings_page.all_region_paths("fr")))
+        # Only the two warnings hubs: state and country pages are noindex (docs/warnings.md, Search engines). lastmod
+        # is when the warnings in force last changed, not the time of the last fetch.
+        pairs = [(warnings_page.US_PATH, warnings_page.FR_PATH)]
         warn_alt = {p: [("en", f"{base}{en}"), ("fr", f"{base}{fr}")] for en, fr in pairs for p in (en, fr)}
-        today_ = datetime.now(timezone.utc).date()
+        changed = warnings.state.get("changed") or warnings.state.get("updated")
+        warn_day = date.fromisoformat(changed[:10]) if changed else datetime.now(timezone.utc).date()
         fr_entries = fr_web.sitemap_entries(cfg, wind_db)
-        return seo.sitemap(base, storm_sitemap() + fr_entries + [(p, today_) for pair in pairs for p in pair],
+        return seo.sitemap(base, storm_sitemap() + fr_entries + [(p, warn_day) for pair in pairs for p in pair],
                            alternates={"/": fr_web.home_alternates(base),
                                        **fr_web.sitemap_alternates(base, [p for p, _ in fr_entries]), **warn_alt})
 

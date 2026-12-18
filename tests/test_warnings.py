@@ -2,7 +2,7 @@
 import gzip
 import json
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -138,7 +138,9 @@ def test_pages_and_api(tmp_path):
     r = c.get("/warnings")
     assert r.status_code == 200
     assert "EUMETNET – MeteoAlarm" in r.text and "National Weather Service" in r.text   # attribution
-    assert 'data-tab="us"' in r.text and "warnings.js" in r.text and "Blizzard Warning" in r.text   # noscript list
+    assert 'data-tab="us"' in r.text and "warnings.js" in r.text and "Blizzard Warning" in r.text   # plain list
+    assert "<noscript>" not in r.text.split('class="wn-body"')[1].split("</section>")[0]   # in the page, not noscript
+    assert 'href="/storm-reports"' in r.text and 'content="index,follow"' in r.text
     assert 'href="/warnings"' in r.text                                                       # in the nav
     fr = c.get("/fr/alertes-meteo")
     assert fr.status_code == 200 and 'data-tab="eu"' in fr.text and "Alertes météo" in fr.text
@@ -153,6 +155,9 @@ def test_pages_and_api(tmp_path):
     assert json.loads(gzip.decompress(c.app.state.warnings.payload_gz())) == data
     sm = c.get("/sitemap.xml").text
     assert "https://reports.test/warnings" in sm and "https://reports.test/fr/alertes-meteo" in sm
+    assert "<loc>https://reports.test/warnings</loc><lastmod>2026-12-17</lastmod>" in sm   # last change, not today
+    robots = c.get("/robots.txt").text
+    assert "Allow: /api/warnings.json" in robots and "Disallow: /api/" in robots
 
 
 def test_nws_history_keeps_the_last_message_of_each_ended_warning():
@@ -183,8 +188,28 @@ def test_state_and_country_pages(tmp_path):
     assert pt.status_code == 200 and 'data-region="PT"' in pt.text
     assert c.get("/warnings/europe/spain").status_code == 200
     assert c.get("/warnings/us/atlantis").status_code == 404 and c.get("/warnings/mars/spain").status_code == 404
+    # Not indexed and not in the sitemap: only the two hubs are (docs/warnings.md, Search engines).
+    assert 'content="noindex"' in ak.text and 'content="noindex"' in pt.text
     sm = c.get("/sitemap.xml").text
-    assert "https://reports.test/warnings/us/alaska" in sm and "https://reports.test/fr/alertes-meteo/europe/espagne" in sm
+    assert "/warnings/us/" not in sm and "/alertes-meteo/europe/" not in sm and "/warnings/europe/" not in sm
+    es = c.get("/fr/alertes-meteo/europe/espagne").text   # no warning there: says so, links to the storm records
+    assert "Aucune alerte officielle en cours" in es and 'href="/fr/tempetes"' in es and 'href="/storm-reports"' in es
+    fr = c.get("/warnings/europe/france").text
+    assert 'href="/fr/en/storms"' in fr and 'href="/storm-reports"' not in fr.split('class="wn-rec"')[1].split("</p>")[0]
+
+
+def test_changed_moves_only_when_the_warnings_do(tmp_path):
+    w = Warnings(tmp_path)
+    w.fetch_us = lambda: [row("x", "2026-12-19T00:00:00Z", tab="us", region="CA")]
+    w.fetch_eu = lambda: ([], {})
+    w.fetch_us_ended = lambda now: []
+    w.refresh(NOW)
+    first = w.state["changed"]
+    w.refresh(NOW + timedelta(minutes=15))                 # same warnings: a new fetch, no change
+    assert w.state["changed"] == first and w.state["updated"] != first
+    w.fetch_us = lambda: [row("x", "2026-12-19T00:00:00Z", level=4, tab="us", region="CA")]
+    w.refresh(NOW + timedelta(minutes=30))                 # raised to red: changed
+    assert w.state["changed"] == w.state["updated"] != first
 
 
 def test_european_rows_carry_their_map_areas(tmp_path):

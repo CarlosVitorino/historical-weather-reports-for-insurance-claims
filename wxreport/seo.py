@@ -92,5 +92,6 @@ def sitemap(base: str, extra: list[tuple[str, date]] = (), alternates: dict | No
 
 
 def robots(base: str) -> str:
-    return ("User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /webhooks/\n"
+    # /api/warnings.json stays open: the warnings page draws its map and list from it, and Google renders the page.
+    return ("User-agent: *\nDisallow: /admin\nAllow: /api/warnings.json\nDisallow: /api/\nDisallow: /webhooks/\n"
             f"\nSitemap: {base}/sitemap.xml\n")

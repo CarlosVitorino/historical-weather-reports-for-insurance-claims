@@ -337,7 +337,7 @@ class Warnings:
         self.session = session or requests.Session()
         self.zones = ZoneShapes(data_dir / "warning_zones", self.session)
         self.lock = threading.Lock()
-        self.state = {"updated": None, "us": {"ok": None, "active": [], "ended": []},
+        self.state = {"updated": None, "changed": None, "us": {"ok": None, "active": [], "ended": []},
                       "eu": {"ok": None, "active": [], "ended": [], "countries": {}}}
         self._payload, self._gz = None, None
         self._history_at: datetime | None = None
@@ -414,6 +414,12 @@ class Warnings:
         old["active"] = sorted(active, key=lambda r: (-r["level"], r["onset"] or "", r["region"]))
         old["ended"] = sorted(ended.values(), key=lambda r: r["ends"], reverse=True)
 
+    def signature(self) -> tuple:
+        """What a reader sees: the warnings in force and their level and end. 'changed' (the sitemap's lastmod) moves
+        only when this does, not on every 15-minute fetch."""
+        return tuple(sorted((r["id"], r["level"], r["ends"] or "") for tab in ("us", "eu")
+                            for r in self.state[tab]["active"]))
+
     def refresh(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
         try:
@@ -430,10 +436,13 @@ class Warnings:
             except (requests.RequestException, ValueError):
                 log.warning("warnings: NWS alert history unavailable")
         with self.lock:
+            before = self.signature()
             self.merge("us", us, now, history)
             self.merge("eu", eu, now)
             self.state["eu"]["countries"] = status
             self.state["updated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if self.signature() != before or not self.state.get("changed"):
+                self.state["changed"] = self.state["updated"]
             self._payload = None
         for r in self.state["us"]["active"] + self.state["us"]["ended"]:   # shapes for new zones, cached on disk
             for z in r["zones"]:
