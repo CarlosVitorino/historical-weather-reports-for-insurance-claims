@@ -197,8 +197,7 @@ def parse_atom(xml: bytes | str, slug: str) -> list[dict]:
         onset = iso(e.findtext("cap:onset", None, ATOM) or e.findtext("cap:effective", None, ATOM))
         ends = iso(e.findtext("cap:expires", None, ATOM))
         haz = MA_HAZARD.get(kind, "other")
-        link = next((a.get("href") for a in e.findall("a:link", ATOM) if "geocode=" in (a.get("href") or "")),
-                    "https://meteoalarm.org")
+        link = f"https://meteoalarm.org/en/live/region/{code}"   # the feed's own geocode links don't open a page
         key = (area, haz, onset, ends)
         row = {"id": e.findtext("cap:identifier", "", ATOM) or e.findtext("a:id", "", ATOM), "tab": "eu",
                "region": code, "region_name": name_en, "area": area, "haz": haz, "level": lvl,
@@ -243,7 +242,7 @@ def parse_json(data: dict, slug: str) -> list[dict]:
                    "sent": iso(alert.get("sent")), "sender": info.get("senderName") or service, "zones": [],
                    "text": summary(info.get("description")),
                    # The issuing service's own warnings page (CAP "web"), else MeteoAlarm's country page.
-                   "url": web if (web := (info.get("web") or "").strip()).startswith("http")
+                   "url": web if (web := (info.get("web") or "").strip()).startswith("http") and web.rstrip("/") != "https://meteoalarm.org"
                    else f"https://meteoalarm.org/en/live/region/{code}"}
             if key not in out or out[key]["level"] < lvl:
                 out[key] = row
@@ -283,7 +282,7 @@ class Warnings:
                 r.setdefault("text", "")
                 if r.get("url", "").startswith("https://alerts.weather.gov/search"):
                     r["url"] = "https://www.weather.gov/"
-                elif r.get("url", "").startswith("https://meteoalarm.org?geocode="):
+                elif r.get("url", "").startswith("https://meteoalarm.org?geocode=") or r.get("url") == "https://meteoalarm.org":
                     r["url"] = f"https://meteoalarm.org/en/live/region/{r['region']}"
 
     # -- fetching ---------------------------------------------------------------------------------------------
