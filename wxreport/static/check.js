@@ -1,8 +1,44 @@
 /* The free check form (wxreport/check.py): address suggestions, the point picked, and the bar that stays at the
    bottom of a phone screen once the check box has scrolled away. Several forms can share a page; each is set up once.
    Suggestions come from the order form's own endpoints (data-api: /api or /api/fr), which are rate limited. */
+
+/* A typed date in the form's order (fr, en-GB: day first; en-US: month first), with a 4- or 2-digit year
+   ("14/12/2026", "14.12.26"). Returns a Date, or null when it is not a real day. Shared with the calendar below. */
+window.weReadDay = function (text, locale) {
+  var m = /^(\d{1,2})\s*[\/.\-\s]\s*(\d{1,2})\s*[\/.\-\s]\s*(\d{2}|\d{4})$/.exec((text || "").trim());
+  if (!m) return null;
+  var monthFirst = locale === "en-US", a = +m[1], b = +m[2], y = +m[3];
+  if (y < 100) y += 2000;
+  var day = monthFirst ? b : a, month = monthFirst ? a : b, d = new Date(y, month - 1, day);
+  return d.getFullYear() === y && d.getMonth() === month - 1 && d.getDate() === day ? d : null;
+};
+
 (function () {
   "use strict";
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function parseIso(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+  function fmt(d, loc) {
+    return loc === "en-US" ? pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + "/" + d.getFullYear()
+                           : pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear();
+  }
+  /* Why a check can't be sent, said to the visitor (the form used to refuse without a word). */
+  var MSG = {
+    fr: {
+      address: "Entrez l'adresse du sinistre.",
+      date: "Choisissez la date du sinistre.",
+      format: "Date non reconnue : écrivez-la jj/mm/aaaa, par exemple {ex}.",
+      future: "Les relevés d'une journée sont publiés le lendemain : choisissez une date jusqu'au {max}.",
+      past: "Les relevés commencent le {min} : choisissez une date à partir de ce jour."
+    },
+    en: {
+      address: "Enter the address of the loss.",
+      date: "Choose the date of the loss.",
+      format: "Date not recognised: type it as {ph}, for example {ex}.",
+      future: "A day's records are published the next day: choose a date up to {max}.",
+      past: "Records start on {min}: choose that day or later."
+    }
+  };
+
   function setup(form) {
     if (form.dataset.ready) return;
     form.dataset.ready = "1";
@@ -55,14 +91,45 @@
       else if (e.key === "Escape") close();
     });
     input.addEventListener("blur", function () { setTimeout(close, 120); });
+    var loc = form.getAttribute("data-locale") || "en-US", words = MSG[loc === "fr" ? "fr" : "en"];
+    var err = document.createElement("p");
+    err.className = "qc-err"; err.setAttribute("role", "alert"); err.hidden = true;
+    form.appendChild(err);                              // a full row under the fields and the button
+    function clear() {
+      err.hidden = true; delete form.dataset.blocked;
+      Array.prototype.forEach.call(form.querySelectorAll("label.qc-bad"), function (l) { l.classList.remove("qc-bad"); });
+    }
+    function block(e, why, field, vars) {
+      e.preventDefault();
+      form.dataset.blocked = why;                       // analytics.js sends it as check_blocked
+      var text = words[why];
+      Object.keys(vars || {}).forEach(function (k) { text = text.replace("{" + k + "}", vars[k]); });
+      err.textContent = text; err.hidden = false;
+      var lab = field.closest("label"); if (lab) lab.classList.add("qc-bad");
+      field.focus();
+    }
+    form.addEventListener("input", clear);
+    form.addEventListener("change", clear);
     form.addEventListener("submit", function (e) {
-      if (!input.value.trim()) { e.preventDefault(); input.focus(); return; }
-      if (!day.value) {
-        e.preventDefault();
-        var typed = form.querySelector(".qc-dtext");      // our calendar (below), on a computer
-        if (typed) { typed.focus(); return; }
-        day.focus(); if (day.showPicker) try { day.showPicker(); } catch (x) {}
+      clear();
+      if (!input.value.trim()) { block(e, "address", input); return; }
+      var typed = form.querySelector(".qc-dtext");      // our calendar (below), on a computer
+      var field = typed || day;
+      var min = parseIso(day.min), max = parseIso(day.max);
+      // The picked day: the hidden ISO value, or what was typed when the calendar could not read it.
+      var d = parseIso(day.value) || (typed && typed.value.trim() ? window.weReadDay(typed.value, loc) : null);
+      if (!d) {
+        if (typed && typed.value.trim()) {
+          block(e, "format", typed, { ph: typed.placeholder, ex: fmt(max || new Date(), loc) });
+        } else {
+          block(e, "date", field);
+          if (!typed && day.showPicker) try { day.showPicker(); } catch (x) {}
+        }
+        return;
       }
+      if (max && d > max) { block(e, "future", field, { max: fmt(max, loc) }); return; }
+      if (min && d < min) { block(e, "past", field, { min: fmt(min, loc) }); return; }
+      if (!day.value) day.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
     });
   }
   function sticky() {
@@ -202,10 +269,8 @@
     vis.addEventListener("focus", open);
     vis.addEventListener("click", open);
     vis.addEventListener("input", function () {
-      var m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(vis.value.trim());
-      if (!m) { real.value = ""; return; }
-      var a = +m[1], b = +m[2], d = monthFirst ? new Date(+m[3], a - 1, b) : new Date(+m[3], b - 1, a);
-      if (d.getDate() !== (monthFirst ? b : a) || !inRange(d)) { real.value = ""; return; }
+      var d = window.weReadDay(vis.value, loc);   // out of range: the form says why when it is sent
+      if (!d || !inRange(d)) { real.value = ""; return; }
       real.value = iso(d); view = new Date(d.getFullYear(), d.getMonth(), 1); if (!cal.hidden) render();
     });
     vis.addEventListener("keydown", function (e) {

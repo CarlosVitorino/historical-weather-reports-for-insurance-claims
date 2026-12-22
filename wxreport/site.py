@@ -798,6 +798,10 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qc .ac ul{left:-14px;right:-14px;text-transform:none;letter-spacing:0;font-family:var(--sans)}
 .qc .btn{margin:0;padding:14px 22px;border-radius:var(--r-md);white-space:nowrap}
 .qc label.qc-date{position:relative}
+.qc .qc-err{grid-column:1/-1;margin:6px 4px 2px;padding:8px 12px;border-radius:var(--r-sm);background:#fbecea;
+  font:500 .88rem/1.4 var(--sans);color:var(--red);text-transform:none;letter-spacing:0}
+.qc .qc-err[hidden]{display:none}
+.qc label.qc-bad{border-color:var(--red);box-shadow:0 0 0 2px rgba(163,58,43,.18)}
 .qc-dtext{width:100%;padding-right:22px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231c3554' stroke-width='1.6' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E") right center/16px no-repeat!important;cursor:pointer}
 .qc-cal{position:absolute;z-index:1100;top:calc(100% + 6px);right:0;width:300px;padding:12px;background:#fff;border:1px solid var(--rule);
   border-radius:var(--r-lg);box-shadow:0 18px 50px rgba(10,22,40,.28);font:400 .9rem/1.2 var(--sans);letter-spacing:0;text-transform:none;

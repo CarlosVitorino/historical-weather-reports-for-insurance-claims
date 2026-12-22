@@ -5,7 +5,8 @@
    leave the browser. An outside referrer keeps only its site.
 
    Events are fixed words, never anything a visitor typed. The funnel, in order (each carries market: us | fr):
-     check_submit   the free check form is sent      where: hero | storm_card | storm_page | guide | page | result
+     check_submit   the free check form is sent (passed check.js's checks)   where: hero | storm_card | storm_page | guide | page | result
+     check_blocked  the free check form was refused, with the reason shown   why: address | date | format | future | past
      check_result   a free check answer is shown     level: storm | wind | calm | none | error   (here or check.js)
      check_order    the report button on a free check result   level: storm | wind | calm | none
      order_cta      a link to the order page        where: header | menu | hero | storm_card | storm_page | guide | page
@@ -85,6 +86,12 @@
 
   document.addEventListener("submit", function (e) {
     if (e.target && e.target.id === "order-form") weTrack("order_submit");
-    else if (e.target && e.target.classList && e.target.classList.contains("qc")) weTrack("check_submit", { where: where(e.target) });
   }, true);
+  // The free check: listened to after check.js (bubbling, on the document), so a form it refused is told apart.
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || !f.classList || !f.classList.contains("qc")) return;
+    if (e.defaultPrevented) weTrack("check_blocked", { why: f.dataset.blocked || "other", where: where(f) });
+    else weTrack("check_submit", { where: where(f) });
+  });
 })();
