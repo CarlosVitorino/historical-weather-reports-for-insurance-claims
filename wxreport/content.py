@@ -121,12 +121,12 @@ check the numbers against the original sources listed on the report's last pages
 
 CERTIFIED = Page(
     path="/certified-weather-records",
-    title=f"Certified weather records: what they are and when you need one — {BRAND}",
-    h1="Do you need a certified weather record?",
+    title=f"Certified NOAA weather records: how to order one, or a {PRICE} report — {BRAND}",
+    h1="Certified weather records: how to get one, and when you don't need it",
     eyebrow="Certified records",
-    description="What a certified NOAA weather record is, when a court or attorney may ask for one, when an expert "
-                "meteorologist is the right call, and what an address report is for.",
-    updated=date(2026, 11, 6),
+    description=f"Only NOAA's NCEI certifies weather records for court, from about $180 and days to arrive. How to order "
+                f"one, and when a {PRICE} address report in a minute is enough for a claim.",
+    updated=date(2026, 12, 22),
     body=f"""
 <p class="lede">Usually not for a claim, sometimes for a lawsuit. A {BRAND} report is <b>not</b> a certified record. Here
 is the difference, so you can pick what your situation needs.</p>
@@ -138,6 +138,16 @@ from NCEI and pay a fee — about $180 for the first 40 pages, and most orders s
 {PRICE} and is not certified. See {NCEI_CERT} for current prices and turnaround.</p>
 <p>A certified copy is the raw record, such as a station's observations. It does not interpret the record for your
 address or say how far the station was from it.</p>
+
+<h2>How to order a certified record from NCEI</h2>
+<ol><li>Find the station or dataset that covers the place and date, for example the nearest airport station's hourly
+observations, or the Storm Events entry for the county.</li>
+<li>Request a certified copy of those records from NCEI and pay the certification fee. {NCEI_CERT} lists the current
+fees, the ordering steps and the turnaround.</li>
+<li>NCEI sends the certified copy. Check with your attorney which stations and dates they need first: each record is
+certified as it is, with no reading for your address.</li></ol>
+<p>Not sure which station is closest, or whether anything was recorded that day? A {BRAND} report lists the named
+stations near the address, with their distance, direction and measurements, so you know what to ask NCEI for.</p>
 
 <h2>When you may need one</h2>
 <ul><li>A lawsuit, appraisal or hearing where your attorney asks for authenticated records.</li>
