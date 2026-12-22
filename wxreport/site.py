@@ -522,6 +522,18 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .ctable th,.ctable td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
 .ctable th{color:var(--ink);font-weight:600}.ctable td:first-child{color:var(--muted)}
 @media (max-width:620px){.ctable{display:block;overflow-x:auto}}
+.ctable tr.ours td{background:var(--amber-50)}
+@media (max-width:620px){   /* a comparison with long cells: one card per row, the name and price on one line */
+  .ctable-stack{display:block;overflow:visible}
+  .ctable-stack thead{display:none}
+  .ctable-stack tbody{display:block}
+  .ctable-stack tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .ctable-stack td{padding:0;border:0;background:none!important}
+  .ctable-stack td:first-child{color:var(--ink);font-weight:600}
+  .ctable-stack td:nth-child(2){color:var(--ink);font-weight:650;text-align:right;white-space:nowrap}
+  .ctable-stack td:nth-child(3){grid-column:1/-1;color:var(--muted)}
+  .ctable-stack tr.ours{margin:0 -12px;padding:12px;border:0;border-radius:var(--r-md);background:var(--amber-50)}
+}
 .cta-box{display:flex;gap:18px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:40px 0 0;
   padding:22px 24px;background:#fff;border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow)}
 .cta-box b{display:block;color:var(--ink);margin:0 0 4px}.cta-box span{color:var(--muted);font-size:.92rem;line-height:1.5}
@@ -1347,6 +1359,9 @@ email.</span></div></li></ol></div></section>"""
          "No. It compiles public records from NOAA, the National Weather Service and the US Census Bureau and shows "
          "where each one came from. It is not a certified government record or an expert opinion. "
          '<a href="/certified-weather-records">When you need a certified record</a>.'),
+        ("How much does it cost compared with other options?",
+         f"{PRICE} for one address and one date. Other address reports run from $2.99 to $150, and certified NOAA "
+         'records start at $180. <a href="/guides/historical-weather-report-cost">Prices compared</a>.'),
         ("How close is the weather data to the property?",
          "That depends on where the nearest stations are. The report names every station and gives its distance and "
          "direction, so you can judge how representative it is."),

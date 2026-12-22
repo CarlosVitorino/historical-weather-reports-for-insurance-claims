@@ -468,15 +468,94 @@ the insurer does. {PRICE}.</p>
 {CTA}""")
 
 
-GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]
+GUIDE_COST = Page(
+    path="/guides/historical-weather-report-cost",
+    title=f"How much does a historical weather report cost? Prices compared (2026) — {BRAND}",
+    h1="How much does a historical weather report cost?",
+    eyebrow="Guide",
+    description="Free to $1,000: address weather reports compared, checked December 2026. What each price covers, one "
+                "date or every storm, and when NOAA's free data is enough.",
+    updated=date(2026, 12, 22),
+    guide=True,
+    body=f"""
+<p class="lede">From free, if you read NOAA's raw data yourself, to about $10 for a report on one address, $150 for a
+date of loss reviewed by a meteorologist, and $180 or more for certified NOAA records. Two things set the price: whether
+the report covers one date or every storm at the address, and whether a person reviews or certifies it.</p>
+<p><b>Ours:</b> a {BRAND} report is {PRICE} for one US address and one date from {MIN_DATE.year} to yesterday, ready in
+about a minute. <a href="/order">Order it</a>, or <a href="/check">check the address for free</a> first.</p>
+
+<h2>Prices compared</h2>
+<p>Checked on December 22, 2026, on each provider's own page. Prices change, so check before you buy. We sell one of the
+reports below.</p>
+<table class="ctable ctable-stack"><thead><tr><th>Option</th><th>Price</th><th>What you get</th></tr></thead><tbody>
+<tr><td>NOAA public data</td><td>Free</td><td>Raw station records and storm reports. You find the stations, convert
+units and times, and read them yourself.</td></tr>
+<tr><td>StormAuditor weather report</td><td>$2.99</td><td>Estimated peak gusts and hail sizes for every storm date at the
+address since October 2021.</td></tr>
+<tr><td>HailScore hail history</td><td>$9.95</td><td>Hail events within 1 mile of the property over 10 years, as a
+PDF.</td></tr>
+<tr><td>StormRecord report</td><td>$9.99</td><td>One address and one date within the past 3 years.</td></tr>
+<tr class="ours"><td>{BRAND} report</td><td>{PRICE}</td><td>One address and one date since {MIN_DATE.year}: named stations with their
+distance and direction, storm reports, warnings, radar hail and lightning.</td></tr>
+<tr><td>HailTrace, meteorologist reviewed</td><td>$150</td><td>One date of loss, with a meteorologist confirming the storm
+details. Its $40 report lists the storm history of a location.</td></tr>
+<tr><td>NCEI certified copy</td><td>$180</td><td>Authenticated raw NOAA records for court, up to 40 pages including
+$12 shipping. Processing takes 5 to 7 business days.</td></tr>
+<tr><td>Consulting meteorologist</td><td>Quoted per case</td><td>Expert analysis and testimony. HailTrace lists a
+certified report at $1,000.</td></tr>
+</tbody></table>
+<p class="fine">Sources: {_a("https://stormauditor.com/pricing", "StormAuditor pricing")},
+{_a("https://myhailscore.com/storm-report", "HailScore storm report")},
+{_a("https://stormrecord.com/support", "StormRecord support")},
+{_a("https://hailtrace.com/hail-reports", "HailTrace hail reports")}, {NCEI_CERT}.</p>
+
+<h2>One date, or every storm at the address?</h2>
+<p>The cheapest reports list every storm at an address over several years. That helps when you don't know the date. A
+claim needs one date of loss, and the question is what was measured near the property that day. A one-date report
+answers that in more detail: the gusts at each named station, the hour they were recorded, the warnings in force.</p>
+<p>Not sure of the date? Look up your city in {_storms("Storm Reports")} for free, then
+<a href="/guides/date-of-loss-weather">check the date of loss</a>.</p>
+
+<h2>When the free data is enough</h2>
+<p>NOAA's station records and storm reports are public. If you have time and know which station to read, you can build
+the picture yourself from {CDO} and the {NCEI_STORM_EVENTS}. <a href="/guides/noaa-weather-data-for-insurance-claim">How to read NOAA
+weather data</a> walks through it. A paid report saves the search, the unit conversions and the time zones, and puts it
+all in one dated PDF with a source for every number.</p>
+
+<h2>When to pay more</h2>
+<ul><li><b>A lawsuit or appraisal</b> that asks for authenticated records: order <a href="/certified-weather-records">a
+certified copy from NCEI</a>.</li>
+<li><b>A disputed cause or date on a large claim:</b> a consulting meteorologist can study the event and testify.</li></ul>
+
+<h2>What to check in any report</h2>
+<ul><li>The stations are named, with their distance and direction from the address.</li>
+<li>Times are in the property's local time, not only UTC.</li>
+<li>Each figure says which record it comes from, so an adjuster can check it.</li>
+<li>It says whether the address was inside a warning area.</li>
+<li>It covers your date: some reports only go back two or three years.</li></ul>
+
+<h2>Questions</h2>
+<p><b>Is there a free historical weather report by address?</b> Our <a href="/check">free check</a> shows the
+temperatures, rain and peak gust measured by the nearest stations on a date, and the storm reports near the address. It
+isn't a report to send, but it tells you whether one is worth buying.</p>
+<p><b>Will an insurer accept a $10 report?</b> The insurer decides. Adjusters check claims against the same NOAA and NWS
+records (<a href="/guides/how-insurers-verify-weather-claims">how insurers verify weather claims</a>), so a report that
+cites them lets you see what they will see.</p>
+<p><b>Is a {PRICE} report certified?</b> No. Only NCEI certifies NOAA records. Ours is not certified and not an expert
+opinion.</p>
+{CTA}""")
+
+
+GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER, GUIDE_COST]
 PAGES = {p.path: p for p in [METHODOLOGY, CERTIFIED, *GUIDES]}
 # Chosen by hand so that every guide is linked: the case guides are what a reader of the others goes to next.
 RELATED = {p.path: related for p, related in [
     (METHODOLOGY, [GUIDE_NOAA, GUIDE_INSURER, CERTIFIED]),
-    (CERTIFIED, [GUIDE_INSURER, GUIDE_NOAA, GUIDE_DATE]),
-    (GUIDE_NOAA, [GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]),
+    (CERTIFIED, [GUIDE_COST, GUIDE_INSURER, GUIDE_NOAA]),
+    (GUIDE_NOAA, [GUIDE_COST, GUIDE_HAIL, GUIDE_LIGHTNING]),
     (GUIDE_DATE, [GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER]),
     (GUIDE_WIND, [GUIDE_HAIL, GUIDE_DATE, GUIDE_NOAA]),
     (GUIDE_HAIL, [GUIDE_DATE, GUIDE_INSURER, GUIDE_WIND]),
     (GUIDE_LIGHTNING, [GUIDE_INSURER, GUIDE_DATE, GUIDE_NOAA]),
-    (GUIDE_INSURER, [GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_DATE])]}
+    (GUIDE_INSURER, [GUIDE_COST, GUIDE_HAIL, GUIDE_LIGHTNING]),
+    (GUIDE_COST, [CERTIFIED, GUIDE_INSURER, GUIDE_DATE])]}
