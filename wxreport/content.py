@@ -470,11 +470,11 @@ the insurer does. {PRICE}.</p>
 
 GUIDE_COST = Page(
     path="/guides/historical-weather-report-cost",
-    title=f"How much does a historical weather report cost? Prices compared (2026) — {BRAND}",
+    title=f"How much does a historical weather report cost? Prices by type (2026) — {BRAND}",
     h1="How much does a historical weather report cost?",
     eyebrow="Guide",
-    description="Free to $1,000: address weather reports compared, checked December 2026. What each price covers, one "
-                "date or every storm, and when NOAA's free data is enough.",
+    description="From free to $1,000 and up: what each type of address weather report costs in 2026, what it covers, "
+                "and when NOAA's free data is enough.",
     updated=date(2026, 12, 22),
     guide=True,
     body=f"""
@@ -484,34 +484,27 @@ the report covers one date or every storm at the address, and whether a person r
 <p><b>Ours:</b> a {BRAND} report is {PRICE} for one US address and one date from {MIN_DATE.year} to yesterday, ready in
 about a minute. <a href="/order">Order it</a>, or <a href="/check">check the address for free</a> first.</p>
 
-<h2>Prices compared</h2>
-<p>Checked on December 22, 2026, on each provider's own page. Prices change, so check before you buy. We sell one of the
-reports below.</p>
-<table class="ctable ctable-stack"><thead><tr><th>Option</th><th>Price</th><th>What you get</th></tr></thead><tbody>
-<tr><td>NOAA public data</td><td>Free</td><td>Raw station records and storm reports. You find the stations, convert
-units and times, and read them yourself.</td></tr>
-<tr><td>StormAuditor weather report</td><td>$2.99</td><td>Estimated peak gusts and hail sizes for every storm date at the
-address since October 2021.</td></tr>
-<tr><td>HailScore hail history</td><td>$9.95</td><td>Hail events within 1 mile of the property over 10 years, as a
-PDF.</td></tr>
-<tr><td>StormRecord report</td><td>$9.99</td><td>One address and one date within the past 3 years.</td></tr>
-<tr class="ours"><td>{BRAND} report</td><td>{PRICE}</td><td>One address and one date since {MIN_DATE.year}: named stations with their
-distance and direction, storm reports, warnings, radar hail and lightning.</td></tr>
-<tr><td>HailTrace, meteorologist reviewed</td><td>$150</td><td>One date of loss, with a meteorologist confirming the storm
-details. Its $40 report lists the storm history of a location.</td></tr>
-<tr><td>NCEI certified copy</td><td>$180</td><td>Authenticated raw NOAA records for court, up to 40 pages including
-$12 shipping. Processing takes 5 to 7 business days.</td></tr>
-<tr><td>Consulting meteorologist</td><td>Quoted per case</td><td>Expert analysis and testimony. HailTrace lists a
-certified report at $1,000.</td></tr>
+<h2>Prices by type of report</h2>
+<p>Typical prices in the US in December 2026. They vary by provider and change over time.</p>
+<table class="ctable ctable-stack"><thead><tr><th>Type of report</th><th>Typical price</th><th>What you get</th></tr></thead><tbody>
+<tr><td>NOAA public data</td><td>Free</td><td>Raw station records and storm reports. You find the stations, convert units and
+times, and read them yourself.</td></tr>
+<tr><td>Storm history of an address</td><td>$3 to $10</td><td>Every storm at the address over several years, often
+estimated from radar rather than measured at a station.</td></tr>
+<tr class="ours"><td>One address, one date ({BRAND})</td><td>{PRICE}</td><td>What was measured near the property on your
+date since {MIN_DATE.year}: named stations with their distance and direction, the time of each gust, storm reports,
+warnings, radar hail and lightning.</td></tr>
+<tr><td>Reviewed by a meteorologist</td><td>About $150</td><td>One date of loss, with a meteorologist confirming the
+storm details.</td></tr>
+<tr><td>NCEI certified copy</td><td>From $180</td><td>Authenticated raw NOAA records for court, up to 40 pages including
+shipping. Processing takes 5 to 7 business days. See {NCEI_CERT}.</td></tr>
+<tr><td>Consulting meteorologist</td><td>$1,000 and up</td><td>Expert analysis and testimony, quoted per case.</td></tr>
 </tbody></table>
-<p class="fine">Sources: {_a("https://stormauditor.com/pricing", "StormAuditor pricing")},
-{_a("https://myhailscore.com/storm-report", "HailScore storm report")},
-{_a("https://stormrecord.com/support", "StormRecord support")},
-{_a("https://hailtrace.com/hail-reports", "HailTrace hail reports")}, {NCEI_CERT}.</p>
 
 <h2>One date, or every storm at the address?</h2>
-<p>The cheapest reports list every storm at an address over several years. That helps when you don't know the date. A
-claim needs one date of loss, and the question is what was measured near the property that day. A one-date report
+<p>The cheapest reports list every storm at an address over several years, mostly as radar estimates. That helps when
+you don't know the date. A claim needs one date of loss, and the question is what was measured near the property that
+day. A one-date report
 answers that in more detail: the gusts at each named station, the hour they were recorded, the warnings in force.</p>
 <p>Not sure of the date? Look up your city in {_storms("Storm Reports")} for free, then
 <a href="/guides/date-of-loss-weather">check the date of loss</a>.</p>

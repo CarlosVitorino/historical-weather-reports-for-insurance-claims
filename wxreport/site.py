@@ -1359,9 +1359,6 @@ email.</span></div></li></ol></div></section>"""
          "No. It compiles public records from NOAA, the National Weather Service and the US Census Bureau and shows "
          "where each one came from. It is not a certified government record or an expert opinion. "
          '<a href="/certified-weather-records">When you need a certified record</a>.'),
-        ("How much does it cost compared with other options?",
-         f"{PRICE} for one address and one date. Other address reports run from $2.99 to $150, and certified NOAA "
-         'records start at $180. <a href="/guides/historical-weather-report-cost">Prices compared</a>.'),
         ("How close is the weather data to the property?",
          "That depends on where the nearest stations are. The report names every station and gives its distance and "
          "direction, so you can judge how representative it is."),
