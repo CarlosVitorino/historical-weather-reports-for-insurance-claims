@@ -99,24 +99,51 @@ for our own ads or use Ad Preview: an impression with no click lowers the expect
 
 ## Current configuration (2026-12-16)
 
-- **FR evergreen** (id 24621362311): Manual CPC (enhanced CPC off), 10 €/day.
-  - Attestation (id 205632499431): 1,50 € default bid, landing on `/fr`.
-  - Fuite toiture (id 201453436286): 1,50 € default bid, landing on `/fr/guides/fuite-toiture-forte-pluie-assurance`.
+- **FR evergreen** (id 24621362311): Manual CPC (enhanced CPC off), 5 €/day since 22 Dec (was 10 €).
+  - Attestation (id 205632499431): 0,80 € default bid since 22 Dec (was 1,50 €), landing on `/fr`.
+  - Fuite toiture (id 201453436286): **paused 22 Dec** (85 % of spend, no engagement). 1,50 € default bid, landing on `/fr/guides/fuite-toiture-forte-pluie-assurance`.
   - Paused: `"fuite toiture assurance"`. Its first-page bid is 4,80 €, which the 14,99 € price can't pay for.
   - Removed: the broad match keywords `attestation meteo gratuite` and `attestation meteo tempete gratuit`.
   - Campaign negatives: chantier, travaux, bâtiment, gratuit, gratuite. There is also the account-level negative list
     (29 terms).
   - `"certificat intempérie"` sits below its first-page bid (1,77 €). It stays: `"certificat d'intempérie"` is
     eligible at 0,17 €.
-- **FR storm surge** (id 24623806762): Maximize clicks with a 3 € cap, 5 €/day. Its locations are driven by the hourly
-  script `deploy/google-ads/fr-storm-surge.js` (radius targets), and the 0,01 € ad group bid is ignored under
-  Maximize clicks. Zero impressions on calm days is expected.
+- **FR storm surge** (id 24623806762): Manual CPC since 18 Dec, Tempête ad group bid 1,50 €, 5 €/day. Its locations are driven by the hourly
+  script `deploy/google-ads/fr-storm-surge.js` (radius targets), Zero impressions on calm days is expected.
 - **Access:** we read the account through the Google Ads MCP server (googleads/google-ads-mcp), using manager account
   "Weather Evidence Manager" 300-647-9674 as the login customer and the Google Cloud project `mirror-458814`.
   Keyword changes the MCP server can't make go through the google-ads Python library with the same credentials.
 
 ## Log
 
+- **2026-12-22:** review of the first 5 days of serving (17–22 Dec): 66,17 €, 46 clicks, 0 sales. Fuite toiture took
+  55,93 € (39 clicks), but 31 of its 33 visitors left the guide without acting: the searches are coverage questions
+  ("fuite de toit assurance habitation", "assurance toiture maison"), not proof requests. Attestation: 10,24 € for
+  7 clicks, and nearly every visitor tried the free check; several pressed it repeatedly because the form refused a
+  missing, unreadable or same-day date without saying why (fixed in `static/check.js`, with a `check_blocked` event).
+  Average CPC 1,45 € against first-page estimates of 0,17–0,41 € on most Attestation terms.
+  Done through the MCP server: campaign negatives on FR evergreen `"temps réel"`, `"temps reel"`, `"en réel"`,
+  `"en reel"`, `infoclimat`, `mairie`, `décennale`, `decennale`.
+  Through the google-ads Python library: paused Fuite toiture, Attestation ad group bid 1,50 € → 0,80 € (keyword
+  bid on `"relevé météo"` stays 0,50 €; `"certificat intempérie"`, first page 1,77 €, will mostly stop showing), FR
+  evergreen budget 10 € → 5 €/day. Confirmed through the API afterwards.
+- **2026-12-18 (afternoon):** both scripts run hourly and finish successfully (`FR storm surge targets` at :36,
+  `Purchase Conversions` at :23). The live feed (`active: true`, window since 7 Nov) and the campaign's targets match
+  exactly: 48 towns and 48 radius targets, plus the 2 Corsica départements (orange wind vigilance, 23 Nov). New
+  today: Marseille, Aubagne and La Ciotat, with 116 km/h gusts on 18 Dec.
+- **2026-12-18 14:02 CET:** changes made through the API. FR storm surge: Tempête ad group bid 0,01 € → 1,50 €,
+  then the campaign switched to Manual CPC (enhanced CPC off). Conversion names: renamed the removed web action to
+  "Purchase (old web, removed)" to free the name, then renamed the upload action "Purchase (1)" → "Purchase", so it
+  now matches what the server sends. No server change needed.
+- **2026-12-18:** serving confirmed. FR evergreen: 7 impressions from 17 Dec 08h to 18 Dec, all in the Attestation ad
+  group (`certificat d'intempérie` 3, `relevé météo` 3, `attestation météo` 1), 4 desktop and 3 mobile, 0 clicks.
+  Impression share is under 10 %. Lost to budget: 67 % with 0 € spent, which is the daily spending limit support
+  mentioned. Lost to rank: 31 %. FR storm surge: 0 impressions, 90 % lost to rank (Maximize clicks bidding too low).
+  Storm script: its last changes were on 10–12 Dec (2 Corsica départements plus about 48 radius targets), which is
+  consistent with a stable feed. Its run log can't be read through the API.
+  **Problem found:** the conversion action is named "Purchase (1)", because a removed web action already holds
+  "Purchase", but the server sends "Purchase" (`ADS_CONVERSION_NAME`). The upload would fail on the first sale.
+  Old 2021 Smart-campaign conversion actions (calls, directions) are still primary.
 - **2026-12-17 (later):** Google Ads Support confirmed a **security hold for account inactivity** (not shown in the
   interface) and removed it, saying serving resumes within about 2 hours. A daily spending limit may remain for a
   while: keep activity steady and avoid big changes for a few days. At 09:43 CET, through the API: paused
