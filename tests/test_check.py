@@ -247,3 +247,15 @@ def test_form_never_holds_paid_rows():
     r = check.Result("storm", "t", "x", first_row=("2.00 in hail", "1.0 mi N of the address", "NWS"), more_rows=3)
     html = check.result_page("1 Main St", r, check.US_PAGE, "/order", "")
     assert html.count('class="k-grey vr-blur"') == 3 and "Station name" in html     # placeholders, not data
+
+
+def test_result_previews_the_report_and_keeps_a_bar_for_phones():
+    r = check.Result("storm", "t", "x", tiles=[("Gust", "61 mph", "KDCA · 3.1 mi")],
+                     first_row=("61 mph gust", "KDCA · 3.1 mi", ""), more_rows=2)
+    p = replace(check.US_PAGE, scope="Thursday, December 10, 2026 · the nearest weather stations")
+    html = check.result_page(None, r, p, "/order?x=1", "", label="1 Main St, Springfield")
+    doc = html[html.index('class="vr-doc"'):html.index("</article>")]
+    assert "1 Main St, Springfield" in doc and "Thursday, December 10, 2026" in doc and "The nearest weather stations" in doc
+    assert "+ 2 more in the full report" in doc and doc.count("vr-blur") == 3        # one real row's time + 2 placeholders
+    assert html.count("data-check-order") == 2 and 'data-where="bar"' in html and '<div class="vr-sticky" hidden>' in html
+    assert html.index('class="vr-buy') < html.index('class="vr-sticky"')        # check_result reads the first button

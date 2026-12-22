@@ -457,7 +457,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         except ValueError:
             return ask("That place isn't in the US. The check covers US addresses.", "outside_us")
         p = replace(check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · the nearest weather stations",
-                    buy_button=f"Get the full report · {site.PRICE}")
+                    buy_button=f"Get the full report · {site.PRICE}", bar_button=f"Get it · {site.PRICE}")
 
         def answer(address_or_none):
             r = check.us_result(storm_db, flat, flon, tz, day, label, kind)
@@ -466,7 +466,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                   "from": "check"}
             if kind:
                 oq["type"] = kind
-            return check.result_page(address_or_none, r, p, "/order?" + urlencode(oq), f(address=label, day=day))
+            return check.result_page(address_or_none, r, p, "/order?" + urlencode(oq), f(address=label, day=day),
+                                     label=label)
 
         if partial:
             return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})

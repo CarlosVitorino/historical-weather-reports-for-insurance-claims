@@ -303,7 +303,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                   "type": kind or r.kind, "from": "check"}
             oq = {k: v for k, v in oq.items() if v}
             return check.result_page(address_or_none, r, P, f"{order_path(lang)}?{urlencode(oq)}",
-                                     f(address=label, day=day))
+                                     f(address=label, day=day), label=label)
 
         if partial:      # the answer alone, loaded into the page by static/check.js
             return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})

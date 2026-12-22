@@ -348,7 +348,15 @@ def page(lang: str, price: str, day: date) -> Page:
                    "is not a certificate."),
         sample=t("Voir un exemple", "View a sample"), sample_href=f"{home(lang)}#exemple",
         again=t("Vérifier une autre adresse ou une autre date", "Check another address or date"),
-        days_label=t("Jours voisins", "Neighbouring days"))
+        days_label=t("Jours voisins", "Neighbouring days"),
+        doc_title=t("Relevé météo à l'adresse", "Weather report for the address"),
+        doc_tag=t("Aperçu", "Preview"),
+        doc_labels=(t("Adresse", "Address"), "Date", "Sources"),
+        doc_more=t("+ {n} autre{s} station{s} dans le relevé, avec l'heure de chaque rafale",
+                   "+ {n} more station{s} in the report, with the time of each gust"),
+        doc_aria=t("Aperçu de votre relevé", "Preview of your report"),
+        bar_title=t("Votre relevé PDF", "Your PDF report"),
+        bar_button=t(f"Obtenir · {price}", f"Get it · {price}"))
 
 
 # -- the hooks: heroes, storm pages, guides ----------------------------------------------------------------------------

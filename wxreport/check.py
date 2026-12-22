@@ -17,6 +17,7 @@ from math import cos, radians
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+from . import BRAND as BRAND_NAME, brand
 from .geo import bearing_deg, compass, distance_mi
 from .snapshot import SourceUnavailable
 from .timewin import local_day
@@ -112,6 +113,14 @@ class Page:
     sample_href: str
     again: str                      # "Check another address or date"
     days_label: str
+    # The free answer drawn as the first page of the report (a preview: the free figures, the rest blurred).
+    doc_title: str = "Weather report for the address"
+    doc_tag: str = "Preview"
+    doc_labels: tuple[str, str, str] = ("Address", "Date", "Sources")
+    doc_more: str = "+ {n} more in the full report, with the time of each"
+    doc_aria: str = "Preview of your report"
+    bar_title: str = "Your PDF report"   # the bar at the bottom of a phone screen while the report button is out of view
+    bar_button: str = "Get it"
 
 
 PLACEHOLDER_ROWS = [("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m"),
@@ -123,15 +132,19 @@ def _bits(v: str) -> str:
     return '<i aria-hidden="true"> · </i>'.join(f"<span>{escape(x)}</span>" for x in v.split(" · "))
 
 
-def result_page(address: str | None, r: Result, p: Page, order_href: str, again_form: str) -> str:
-    """The result page; with address None, only its answer (what the progress state is replaced with)."""
+def result_page(address: str | None, r: Result, p: Page, order_href: str, again_form: str, label: str = "") -> str:
+    """The result page; with address None, only its answer (what the progress state is replaced with). label: the
+    address the answer is for, printed on the preview of the report (address may be None, label is still known)."""
+    label = label or address or ""
+    href = escape(order_href, quote=True)
     tiles = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
                     for k, v, s in r.tiles)
     tiles = f'<dl class="sr-tiles">{tiles}</dl>' if tiles else ""
     cur_attr = ' aria-current="true"'
     days = "".join(f'<a href="{escape(h, quote=True)}"{cur_attr if cur else ""}><span>{escape(lbl)}'
                    f'</span><b>{_bits(v)}</b></a>' for lbl, v, h, cur in r.days)
-    days = f'<nav class="vr-days" aria-label="{escape(p.days_label, quote=True)}">{days}</nav>' if days else ""
+    days = (f'<nav class="vr-days-w" aria-labelledby="vr-days-h"><h2 id="vr-days-h">{escape(p.days_label)}</h2>'
+            f'<div class="vr-days">{days}</div></nav>' if days else "")
     rows = ""
     if r.first_row:
         head, where, meta = r.first_row
@@ -140,20 +153,31 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
     for head, where, meta in PLACEHOLDER_ROWS[:min(r.more_rows, len(PLACEHOLDER_ROWS))]:
         rows += (f'<li class="k-grey vr-blur" aria-hidden="true"><span class="sr-t">00h00</span><div><b>{head}</b>'
                  f'<span class="sr-pl">{where}</span><span class="sr-ml">{meta}</span></div></li>')
-    locked = (f'<div class="vr-locked"><h2>{escape(p.list_title)}</h2><p>{escape(p.list_sub)}</p>'
-              f'<ul class="sr-list">{rows}</ul>{"<div class=vr-fade></div>" if r.more_rows else ""}</div>'
-              if rows else "")
+    more = (f'<p class="vr-more">{escape(p.doc_more.format(n=r.more_rows, s="s" if r.more_rows > 1 else ""))}</p>' if r.more_rows else "")
+    locked = (f'<div class="vr-locked"><h3>{escape(p.list_title)}</h3><p>{escape(p.list_sub)}</p>'
+              f'<div class="vr-rows"><ul class="sr-list">{rows}</ul>{"<div class=vr-fade></div>" if r.more_rows else ""}'
+              f'</div>{more}</div>' if rows else "")
+    when, _, src = p.scope.partition(" · ")
+    meta = [(p.doc_labels[0], label), (p.doc_labels[1], when), (p.doc_labels[2], src[:1].upper() + src[1:])]
+    meta = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in meta if v)
+    card = (f'<article class="vr-doc" aria-label="{escape(p.doc_aria, quote=True)}"><header class="vr-doc-top">'
+            f'<span class="vr-doc-brand">{brand.mark_svg(18)}{escape(BRAND_NAME)}</span>'
+            f'<span class="vr-doc-tag">{escape(p.doc_tag)}</span></header><div class="vr-doc-in">'
+            f'<h2>{escape(p.doc_title)}</h2><dl class="vr-doc-meta">{meta}</dl>{tiles}</div>{locked}</article>'
+            if (tiles or locked) else "")
     points = "".join(f"<li>{escape(x)}</li>" for x in p.buy_points)
-    card = f'<div class="vr-card">{tiles}{locked}</div>' if (tiles or locked) else ""
     cls = "vr-buy" + (" vr-buy-soft" if r.level == "calm" else "") + ("" if card else " vr-buy-wide")
     buy = (f'<aside class="{cls}"><div class="vr-bt"><p class="k">{escape(p.buy_kicker)}</p><h2>{escape(p.buy_title)}'
-           f'</h2><ul>{points}</ul></div><div class="vr-ba"><a class="btn btn-amber" href="{escape(order_href, quote=True)}" '
+           f'</h2><ul>{points}</ul></div><div class="vr-ba"><a class="btn btn-amber" href="{href}" '
            f'data-check-order data-level="{r.level}">{escape(p.buy_button)}</a>'
            f'<p class="fine">{escape(p.buy_fine)} <a href="{p.sample_href}">{escape(p.sample)}</a></p></div></aside>')
+    bar = (f'<div class="vr-sticky" hidden><div><b>{escape(p.bar_title)}</b><span>{escape(label)}</span></div>'
+           f'<a class="btn btn-amber" href="{href}" data-check-order data-level="{r.level}" data-where="bar">'
+           f'{escape(p.bar_button)}</a></div>')
     grid = f'<div class="vr-grid">{card}{buy}</div>' if card else buy
     body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(r.text)}</span></div></div>
-{days}{grid}
-<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>"""
+{grid}{days}
+<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>{bar}"""
     return body if address is None else _head(address, p) + f'<div class="vr-body">{body}</div></div>'
 
 

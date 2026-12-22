@@ -8,7 +8,7 @@
      check_submit   the free check form is sent (passed check.js's checks)   where: hero | storm_card | storm_page | guide | page | result
      check_blocked  the free check form was refused, with the reason shown   why: address | date | format | future | past
      check_result   a free check answer is shown     level: storm | wind | calm | none | error   (here or check.js)
-     check_order    the report button on a free check result   level: storm | wind | calm | none
+     check_order    the report button on a free check result   level: storm | wind | calm | none, where: card | bar
      order_cta      a link to the order page        where: header | menu | hero | storm_card | storm_page | guide | page
      order_submit   the order form is sent           (pressed, not succeeded)
      order_confirm  the confirm-and-pay page is shown, once per order   (site.checkout_beacon, sent as /order/confirm)
@@ -72,7 +72,10 @@
     var a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
     var path = a.pathname || "";
-    if (a.hasAttribute("data-check-order")) { weTrack("check_order", { level: a.getAttribute("data-level") || "" }); return; }
+    if (a.hasAttribute("data-check-order")) {
+      weTrack("check_order", { level: a.getAttribute("data-level") || "", where: a.getAttribute("data-where") || "card" });
+      return;
+    }
     if (ORDER_PAGES.test(path)) weTrack("order_cta", { where: where(a) });
     else if (/sample-report\.pdf$/.test(path)) weTrack("sample_report", { where: where(a) === "header" ? "nav" : where(a) === "menu" ? "menu" : "page" });
   }, true);

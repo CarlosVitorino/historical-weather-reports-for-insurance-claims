@@ -142,8 +142,24 @@ window.weReadDay = function (text, locale) {
       var f = box.querySelector('input[name="address"]'); if (f) setTimeout(function () { f.focus(); }, 350);
     });
   }
+  // The result page's bar: the report button, at the bottom of a phone screen while the one under the preview is out
+  // of view (above or below). Hidden while a field has focus: the keyboard is up and the bar would sit on it.
+  function resultBar() {
+    var bar = document.querySelector(".vr-sticky"), buy = document.querySelector(".vr-buy [data-check-order]");
+    if (!bar || !buy || bar.dataset.ready || !("IntersectionObserver" in window)) return;
+    bar.dataset.ready = "1";
+    var away = false, typing = false;
+    function show() {
+      var on = away && !typing;
+      bar.hidden = !on;
+      document.body.classList.toggle("vr-bar-on", on);
+    }
+    new IntersectionObserver(function (es) { away = !es[0].isIntersecting; show(); }).observe(buy);
+    document.addEventListener("focusin", function (e) { if (e.target.matches("input,select,textarea")) { typing = true; show(); } });
+    document.addEventListener("focusout", function () { typing = false; setTimeout(show, 50); });
+  }
   function init() {
-    Array.prototype.forEach.call(document.querySelectorAll("form.qc"), setup); sticky();
+    Array.prototype.forEach.call(document.querySelectorAll("form.qc"), setup); sticky(); resultBar();
     // Storm pages swap their storm card when another day is picked (storm-city.js): set up the new card's form.
     if (window.weCheckWatching || !("MutationObserver" in window)) return;
     window.weCheckWatching = true;
@@ -151,7 +167,7 @@ window.weReadDay = function (text, locale) {
       Array.prototype.forEach.call(document.querySelectorAll("form.qc:not([data-ready])"), setup);
       var bars = document.querySelectorAll(".qc-sticky");
       for (var i = 0; i < bars.length - 1; i++) bars[i].remove();   // the old card's bar
-      sticky();
+      sticky(); resultBar();
     }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
