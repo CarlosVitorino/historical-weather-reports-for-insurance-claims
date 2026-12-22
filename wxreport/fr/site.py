@@ -61,12 +61,12 @@ def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
                f'<details class="ndrop"><summary>{t("Ressources", "Resources")}{CHEVRON}</summary>'
                f'<div class="ndrop-panel">{links}</div></details>')
     mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
-              f'<div class="mnav-panel"><p class="mnav-h">{t("Relevés", "Reports")}</p>'
+              f'<div class="mnav-panel">{region_menu("fr", lang, alt)}<p class="mnav-h">{t("Relevés", "Reports")}</p>'
               + "".join(f'<a href="{p}">{escape(n)}</a>' for n, p, _ in menu) +
               f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a>'
               f'<a href="{PREFIX}/alertes-meteo">{t("Alertes météo", "Weather warnings")}</a>'
               f'<a href="{link(PREFIX + "/guides", lang)}">Guides</a><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a>'
-              f'{region_menu("fr", lang, alt)}</div></details>{NAV_SCRIPT}')
+              f'</div></details>{NAV_SCRIPT}')
     return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
             f'{region_switch("fr", lang, alt)}{mobile}')
 

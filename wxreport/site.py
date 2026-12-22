@@ -123,8 +123,8 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .top nav .ndrop-panel .rg-lang a,.top nav .rg-lang a{padding:3px 10px;border-radius:var(--r-xs);font-size:.76rem;line-height:1.4;color:var(--muted);text-decoration:none}
 .top nav .ndrop-panel .rg-lang a:hover,.top nav .rg-lang a:hover{color:var(--ink);background:var(--navy-100)}
 .top nav .ndrop-panel .rg-lang a.on,.top nav .rg-lang a.on{background:var(--navy-800);color:#fff}
-/* phone menu: region and language in the menu's own dark style, one line per region */
-.rg-menu{margin-top:14px;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.1)}
+/* phone menu: region and language first, in the menu's own dark style, one line per region */
+.rg-menu{margin:4px 0 8px;padding:0 0 10px;border-bottom:1px solid rgba(255,255,255,.1)}
 .rg-menu .rg-h{margin:0 0 8px;color:#8a9bb0}
 .rg-menu .rg-row{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:6px;
   border-radius:var(--r-md);border:1px solid rgba(255,255,255,.1);background:transparent;box-shadow:none}
@@ -242,7 +242,8 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
   .mnav[open] summary span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
   .mnav-panel{position:fixed;top:62px;left:0;right:0;display:flex;flex-direction:column;padding:8px 16px 18px;
     background:var(--navy-900);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 18px 40px rgba(7,17,31,.35);
-    max-height:calc(100vh - 62px);overflow:auto}
+    max-height:calc(100vh - 62px);max-height:calc(100dvh - 62px);overflow:auto;overscroll-behavior:contain;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom))}   /* dvh: iPhone Safari's toolbar hid the end of the menu */
   .top nav .mnav-panel a{color:#e4ebf3;font-size:1rem;padding:13px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
   .top nav .mnav-panel a:hover{color:#fff}
   .top nav .mnav-panel a:last-child{border-bottom:0}
@@ -1200,8 +1201,8 @@ document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m
 ".mnav[open],.ndrop[open]");if(m){m.removeAttribute("open");m.querySelector("summary").focus()}});</script>"""
 # Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
 MOBILE_MENU = ("""<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
-<div class="mnav-panel"><p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
-<a href="/storm-reports">Storm Reports</a><a href="/warnings">Weather warnings</a>""" + RESOURCE_LINKS + region_menu("us") + """</div></details>
+<div class="mnav-panel">""" + region_menu("us") + """<p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
+<a href="/storm-reports">Storm Reports</a><a href="/warnings">Weather warnings</a>""" + RESOURCE_LINKS + """</div></details>
 """ + NAV_SCRIPT)
 
 FOOTER = f"""<footer><div class="wrap"><div><a class="brand" href="/" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>
