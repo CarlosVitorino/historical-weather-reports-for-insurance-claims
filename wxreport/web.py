@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import adclicks, check, warnings_page, wxwarnings, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
+from . import adclicks, archive, check, warnings_page, wxwarnings, checkdata, config, content, housekeeping, indexnow, legal, payments, seo, site, storm_pages, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi
 from .geocode import AddressNotFound, find, locate, where
@@ -88,6 +88,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         if cfg.warnings_sync:
             warnings.start()   # /warnings: NWS and MeteoAlarm every 15 minutes
         fr_storms.CACHE.get(wind_db, wait=0)   # French storm pages: start working them out in the background
+        archive.start(cfg.data_dir)   # ARCHIVE_COUNTRIES: save ES/CH/UK/PT observations before they expire
         indexnow.start(cfg, sitemap_xml)   # Bing: daily, the sitemap's new and changed URLs (needs INDEXNOW_KEY)
         yield
 

@@ -50,7 +50,15 @@ def main(argv: list[str] | None = None) -> int:
     n = sub.add_parser("indexnow", help="Submit the live sitemap's new and changed URLs to IndexNow (Bing) now "
                                         "(also runs daily inside the server).")
     n.add_argument("--all", action="store_true", help="Submit every URL, not only new and changed ones.")
+    v = sub.add_parser("archive", help="Spain, Switzerland, UK, Portugal: save the official observations their weather "
+                                       "services delete after hours or days (also runs inside the server when "
+                                       "ARCHIVE_COUNTRIES is set).")
+    v.add_argument("action", choices=["run", "status"])
+    v.add_argument("--country", action="append", help="Only this country (repeatable): es, ch, uk, pt. "
+                                                      "Default for run: ARCHIVE_COUNTRIES.")
     a = ap.parse_args(argv)
+    if a.cmd == "archive":
+        return archive_cmd(a.action, a.country)
     if a.cmd == "indexnow":
         return indexnow_cmd(a.all)
     if a.cmd == "fr-ads-targets":
@@ -85,6 +93,33 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"{rid}\n{path}")
     return 0
+
+
+def archive_cmd(action: str, countries: list[str] | None) -> int:
+    from . import archive
+    cfg = config.load()
+    if action == "status":
+        for row in archive.status(cfg.data_dir):
+            print(f"{row['country']}  {row['bytes'] / 1e6:9.1f} MB  {row['files']:7d} files  "
+                  f"last ok: {row['last_ok'] or '-'}  {row['source']}")
+            if row["missing_key"]:
+                print(f"    needs {row['missing_key']}")
+            if row["last_error"]:
+                print(f"    last error: {row['last_error']}")
+        print(f"switched on in the server: {', '.join(archive.enabled_countries()) or 'none'} (ARCHIVE_COUNTRIES)")
+        return 0
+    todo = archive.enabled_countries(",".join(countries)) if countries else archive.enabled_countries()
+    if not todo:
+        print("error: no country: pass --country or set ARCHIVE_COUNTRIES", file=sys.stderr)
+        return 2
+    failed = 0
+    for c in todo:
+        try:
+            print(f"{c}: {archive.run_once(cfg.data_dir, c)} new files")
+        except Exception as e:  # noqa: BLE001 — report every country, then fail
+            print(f"{c}: error: {e}", file=sys.stderr)
+            failed += 1
+    return 1 if failed else 0
 
 
 def indexnow_cmd(everything: bool) -> int:
