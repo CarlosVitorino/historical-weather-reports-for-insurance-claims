@@ -88,7 +88,7 @@ def test_every_public_page_in_three_languages(env):
             if role not in ("check",):
                 assert 'hreflang="nl-BE"' in r.text and 'hreflang="fr-BE"' in r.text, path
     home = client.get("/be/nl").text
-    assert "Waaide het 100 km/u bij u?" in home and 'content="nl_BE"' in home and "€ 9,99" in home
+    assert "Waaide het 100 km/u bij u?" in home and 'content="nl_BE"' in home and "€ 14,99" in home
     assert "1/10/2026" in home and "€ 62 excl. btw" in home
 
 
@@ -118,7 +118,7 @@ def test_order_needs_consent_then_delivers_in_the_chosen_language(env):
     o = app.state.store.get(oid)
     assert o["market"] == "be" and o["report_type"] == "be-en" and o["lang"] == "nl"
     page = client.get(f"/be/commande/{oid}/{token}").text
-    assert "Bestellen en betalen" in page and "VI.53, 13°" in page and price_text(999, "nl") in page
+    assert "Bestellen en betalen" in page and "VI.53, 13°" in page and price_text(1499, "nl") in page
     r = client.post(f"/be/commande/{oid}/{token}/paiement", follow_redirects=False)
     assert r.status_code == 200 and "Vink het vakje aan" in r.text
     r = client.post(f"/be/commande/{oid}/{token}/paiement", data={"consent": "1"}, follow_redirects=False)

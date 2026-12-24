@@ -237,7 +237,7 @@ behind the shared Caddy in `huntingApps/deploy/edge/` (which already has the `we
    each of these. Then submit the sitemap in Google Search Console; it lists every France page with its hreflang
    pair (fr-FR / en-FR).
 9. Belgium (`/be`): create a one-time euro product with tax included and set `CREEM_PRODUCT_ID_BE` and
-   `PRICE_CENTS_BE`. It shares `LEGAL_HOST`; set `LEGAL_MEDIATOR` if a sector mediator applies (otherwise the terms
+   `PRICE_CENTS_BE` (14,99 € by default). It shares `LEGAL_HOST`; set `LEGAL_MEDIATOR` if a sector mediator applies (otherwise the terms
    point to the federal Consumer Mediation Service). Have the Belgian terms reviewed before selling.
 
 Everything is stored in the `weatherevidence_data` volume (`/data` in the container): `app.db` (orders and events),
