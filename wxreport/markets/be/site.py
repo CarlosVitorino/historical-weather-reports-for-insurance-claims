@@ -207,13 +207,18 @@ def _faq(lang: str, price: str) -> list[tuple[str, str]]:
         (t("Mon assureur l'acceptera-t-il ?", "Zal mijn verzekeraar het aanvaarden?", "Will my insurer accept it?"),
          t("C'est l'assureur qui décide, selon votre contrat. Le relevé donne les mesures de l'IRM aux stations les plus "
            "proches, avec leur source et l'heure de chaque rafale : de quoi appuyer votre déclaration ou contester un "
-           "refus. Il ne garantit pas l'indemnisation.",
+           "refus. Il ne garantit ni que l'assureur l'accepte comme preuve, ni l'indemnisation. Si votre assureur exige "
+           "l'attestation de l'IRM, il faut la demander à l'IRM ; en cas de doute, posez-lui la question avant "
+           "d'acheter.",
            "De verzekeraar beslist, volgens uw polis. Het rapport geeft de KMI-metingen van de dichtstbijzijnde "
            "stations, met hun bron en het uur van elke windstoot: om uw aangifte te staven of een weigering te "
-           "betwisten. Het garandeert geen vergoeding.",
+           "betwisten. Het garandeert niet dat de verzekeraar het als bewijs aanvaardt, en ook geen vergoeding. Eist uw "
+           "verzekeraar het attest van het KMI, dan moet u dat bij het KMI aanvragen; vraag het bij twijfel na voor u "
+           "koopt.",
            "The insurer decides, under your policy. The report gives the RMI's readings at the nearest stations, with "
            "their source and the time of each gust, to support your claim or challenge a refusal. It does not "
-           "guarantee a payout.")),
+           "guarantee that the insurer accepts it as evidence, or a payout. If your insurer requires the RMI's "
+           "attestation, you need to ask the RMI for it; if unsure, ask your insurer before you buy.")),
         (t("En quelle langue est le relevé ?", "In welke taal is het rapport?", "Which language is the report in?"),
          t("Vous choisissez : français, néerlandais ou anglais, à la commande. Les chiffres, la carte et les courbes "
            "sont les mêmes.",
@@ -286,7 +291,7 @@ def landing(price: str, lang: str = "fr") -> str:
 <h3>{t("L'IRM ne donne plus ces chiffres par téléphone.", "Het KMI geeft deze cijfers niet meer telefonisch.", "The RMI no longer gives these figures by phone.")}</h3>
 <ul><li><b>{t("1/10/2026", "1/10/2026", "1 Oct 2026")}</b><span>{t("Fin de l'information gratuite sur le vent maximal par téléphone.", "Einde van de gratis telefonische info over de maximale wind.", "End of the free phone information on maximum wind.")}</span></li>
 <li><b>{rmi_price}</b><span>{t("L'attestation vent de l'IRM, par e-mail ou par courrier.", "Het windattest van het KMI, per e-mail of post.", "The RMI's wind attestation, by email or post.")}</span></li>
-<li><b>{price}</b><span>{t("Ce relevé, à partir des mêmes données ouvertes de l'IRM, en une minute.", "Dit rapport, op basis van dezelfde open data van het KMI, in een minuut.", "This report, from the same RMI open data, in a minute.")}</span></li></ul>
+<li><b>{price}</b><span>{t("Ce relevé, à partir des données ouvertes de l'IRM, en une minute. Ce n'est pas l'attestation de l'IRM.", "Dit rapport, op basis van de open data van het KMI, in een minuut. Het is niet het attest van het KMI.", "This report, from the RMI's open data, in a minute. It is not the RMI's attestation.")}</span></li></ul>
 <p class="fine">{t(f"Tarifs de l'IRM selon sa page « Produits et services », valables jusqu'au {RMI_PRICE_UNTIL:%d/%m/%Y}. Le relevé n'est pas l'attestation de l'IRM : si votre assureur exige celle-ci, demandez-la à l'IRM.",
                    f"Tarieven van het KMI volgens zijn pagina 'Producten en diensten', geldig tot {RMI_PRICE_UNTIL:%d/%m/%Y}. Het rapport is niet het attest van het KMI: eist uw verzekeraar dat attest, vraag het dan aan het KMI.",
                    f"RMI prices as listed on its 'Products and services' page, valid until {RMI_PRICE_UNTIL:%d/%m/%Y}. The report is not the RMI's attestation: if your insurer requires that one, ask the RMI.")}</p></aside>
@@ -295,7 +300,7 @@ def landing(price: str, lang: str = "fr") -> str:
     pic = lambda name, alt_text: (f'<div class="vis be-pic{" be-fit" if name == "chart" else ""}"><img loading="lazy" src="{asset(f"be/part-{name}-{lang}.webp")}" '  # noqa: E731
                                   f'alt="{escape(alt_text, quote=True)}"></div>')
     what = f"""<section id="contenu" class="alt"><div class="wrap">
-<div class="section-head"><p class="eyebrow">{t("Ce que vous obtenez", "Wat u krijgt", "What you get")}</p><h2>{t("Ce qu'un expert demande, sur la première page.", "Wat een expert vraagt, op de eerste pagina.", "What an adjuster asks for, on page 1.")}</h2></div>
+<div class="section-head"><p class="eyebrow">{t("Ce que vous obtenez", "Wat u krijgt", "What you get")}</p><h2>{t("Ce qu'un expert regarde, sur la première page.", "Waar een expert naar kijkt, op de eerste pagina.", "What an adjuster looks at, on page 1.")}</h2></div>
 <div class="grid3">
 <article class="q">{_verdict_vis(lang)}
 <h3>{t("La réponse, en une phrase", "Het antwoord, in één zin", "The answer, in one sentence")}</h3><p>{t(
