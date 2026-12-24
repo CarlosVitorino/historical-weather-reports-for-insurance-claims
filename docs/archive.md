@@ -75,3 +75,5 @@ them to ~3 MB a month, but would lose the time of the hail. That is worth keepin
 2. Portugal's hourly file has no gusts, and insurers' thresholds are gusts. A Portuguese report would show mean wind
    only, unless IPMA supplies gusts.
 3. The report and the order page must say that dates before saving began can't be covered.
+4. Price: 14,99 € incl. VAT, as in France and Belgium, unless another provider in that country sells a comparable
+   report for about 9,99 € (founder's decision, 2026-12-24).
