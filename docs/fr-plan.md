@@ -15,8 +15,8 @@ One A4 PDF in French for an address in metropolitan France and a date from 2000 
 type on the order form (tempête, grêle/orage, pluie/dégât des eaux/inondation, gel/neige, accident de la route,
 autre); it only decides what page 1 shows first. Every report holds all the data:
 
-Layout reworked on 2026-12-10 after a review against French competitors (`wxreport/fr/sections_v2.py`, now the
-default; the previous layout stays in `sections.py`): a competitor's certificate is one page, so page 1 is the whole
+Layout reworked on 2026-12-10 after a review against French competitors (`wxreport/markets/fr/sections.py`, with
+its building blocks in `blocks.py`; the previous layout was retired): a competitor's certificate is one page, so page 1 is the whole
 answer (a one-sentence verdict for the claim type, the map, four tiles and the day's curve); page 2 keeps the claim
 type's own findings plus any other phenomenon only when something happened ("Rien de signalé" for the rest), the
 gusts of the stations that measure wind and the days around; everything else moves to labelled "Annexes

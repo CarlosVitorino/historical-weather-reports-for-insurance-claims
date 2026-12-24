@@ -134,9 +134,9 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
 - `wxreport/markets/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
   (`quotidien.py`), the vigilance archive (`vigilance.py`), COMEPHORE rain at the address (`comephore.py`), BAN
   address search (`geocode.py`), Géorisques CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`,
-  `perils.py` for page 1, `chart.py`, `sections.py`), pages and order flow (`site.py`,
+  `perils.py` for page 1, `chart.py`, `sections.py` with its pieces in `blocks.py`), pages and order flow (`site.py`,
   `web.py`), guides (`content.py`), CGV / confidentialité / mentions légales (`legal.py`) and the storm pages
-  (`wind.py`). Orders with `report_type` starting `fr-` are built by the French code; the rest is shared.
+  (`wind.py`). Each order's `market` column picks the market that builds it; the rest is shared.
 - Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
   withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
 - Claim types (`KINDS` in `wxreport/markets/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order

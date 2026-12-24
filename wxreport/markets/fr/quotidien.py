@@ -10,7 +10,7 @@ Same licence and store as the hourly files (meteofrance.py). Two files per dépa
   Only the main stations (a handful per département) report these.
 
 Météo-France's climatological day: RR is the rain from 06h UTC on day D to 06h UTC on D+1, filed under D; TN is the
-lowest temperature from 18h UTC on D-1 to 06h UTC on D... (see LIMITS in sections.py, which states it in French).
+lowest temperature from 18h UTC on D-1 to 06h UTC on D... (see LIMITS in blocks.py, which states it in French).
 As for the hourly files, only the rows the report needs go into the snapshot, with the full file's hash.
 """
 import gzip
