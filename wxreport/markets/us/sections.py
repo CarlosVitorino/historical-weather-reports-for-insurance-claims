@@ -6,7 +6,8 @@ from reportlab.lib import colors
 from reportlab.platypus import CondPageBreak, KeepTogether, PageBreak
 
 from ... import DOMAIN, pdf
-from . import focus, units
+from . import focus
+from ... import units
 from ...pdf import P, STYLES, Spacer, esc, inch, table
 from .report import ReportContext
 from .sources import ghcnh, nws, stormevents, swdi

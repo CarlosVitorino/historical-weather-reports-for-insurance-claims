@@ -4,7 +4,7 @@ Météo-France publishes station data in one file per département. To find the 
 address's own département plus every département whose préfecture lies within NEIGHBOUR_KM: préfecture positions are
 a proxy for "this département is close", so they only need to be roughly right (a few km).
 """
-from ...geo import distance_mi
+from ...geo import distance_km as km
 
 NEIGHBOUR_KM = 120
 
@@ -45,10 +45,6 @@ DEPARTEMENTS: dict[str, tuple[str, float, float]] = {
     "92": ("Hauts-de-Seine", 48.892, 2.207), "93": ("Seine-Saint-Denis", 48.909, 2.440),
     "94": ("Val-de-Marne", 48.790, 2.455), "95": ("Val-d'Oise", 49.036, 2.063),
 }
-
-
-def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    return distance_mi(lat1, lon1, lat2, lon2) * 1.609344
 
 
 def from_citycode(citycode: str | None) -> str | None:

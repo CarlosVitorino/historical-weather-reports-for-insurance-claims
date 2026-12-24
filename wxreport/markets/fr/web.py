@@ -24,6 +24,7 @@ from ...timewin import local_day
 from ...assets import STATIC
 from ...markets import home_alternates
 from ... import orders
+from ...geo import distance_km
 from ...orders import EMAIL
 from .market import MARKET
 
@@ -635,7 +636,7 @@ def register(app: FastAPI, ctx) -> None:
             return RedirectResponse(path, status_code=303)
         log_view(request)
         others = [c for c, _ in towns if c.insee != town.insee]
-        nearby = sorted(others, key=lambda c: storms.km(town.lat, town.lon, c.lat, c.lon))[:6]
+        nearby = sorted(others, key=lambda c: distance_km(town.lat, town.lon, c.lat, c.lon))[:6]
         national = {d["day"] for d in data["national"]}
         body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang)
         # ?jour= shows another storm day; same page, so it is canonical to the town and not indexed.

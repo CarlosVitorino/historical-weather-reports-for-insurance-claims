@@ -5,7 +5,7 @@ Figures are for the air at the station. They are never estimates for the locatio
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from . import units
+from ... import units
 from .sources.ghcnh import Obs
 
 FREEZING_F = 32.0

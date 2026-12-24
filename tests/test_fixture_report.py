@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from wxreport.markets.us import units
+from wxreport import units
 from wxreport.markets.us.report import build_pdf, gather
 
 FIXTURES = Path(__file__).parent / "fixtures" / "snapshots"

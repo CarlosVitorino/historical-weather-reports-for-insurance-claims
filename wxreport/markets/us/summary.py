@@ -18,7 +18,8 @@ WIND, GREY = colors.HexColor("#6b4fa0"), colors.HexColor("#5d6b7c")
 # -- key facts ----------------------------------------------------------------------------------------
 def key_facts(ctx: ReportContext) -> list[tuple[str, str, str]]:
     """Four (label, value, detail) facts for page 1, in plain words."""
-    from . import focus, units
+    from . import focus
+    from ... import units
     own = focus.key_facts(ctx)
     if own:
         return own

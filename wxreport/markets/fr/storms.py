@@ -27,7 +27,6 @@ pages show the same storm days; only the largest town of such a group is indexed
 import json
 import csv
 import logging
-import math
 import threading
 import time
 from contextlib import closing
@@ -40,6 +39,7 @@ from .vigilance import FIRST_DAY as VIGILANCE_FROM
 from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, NAMED_SEARCHES, STORM_KMH, WindDB, day_path, lowland,
                    named_for, slug)
 from ...assets import DATA
+from ...geo import bearing_deg, distance_km as km
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
@@ -92,26 +92,6 @@ def load_communes(path: Path = COMMUNES_CSV) -> dict[str, Commune]:
 COMMUNES = load_communes()
 
 
-def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2, dl = math.radians(lat1), math.radians(lat2), math.radians(lon2 - lon1)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * 6371.0 * math.asin(min(1.0, math.sqrt(a)))
-
-
-def bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2, dl = math.radians(lat1), math.radians(lat2), math.radians(lon2 - lon1)
-    y = math.sin(dl) * math.cos(p2)
-    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
-    return (math.degrees(math.atan2(y, x)) + 360) % 360
-
-
-POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"]
-
-
-def compass(deg: float) -> str:
-    return POINTS[round(deg / 22.5) % 16]
-
-
 def stations_near(db: WindDB) -> dict[str, list[dict]]:
     """Commune → the stations within its radius: num, name, lat, lon, alt, distance (km), bearing from the town."""
     with closing(db._conn()) as c:
@@ -125,7 +105,7 @@ def stations_near(db: WindDB) -> dict[str, list[dict]]:
                 continue
             d = km(t.lat, t.lon, s["lat"], s["lon"])
             if d <= t.radius_km:
-                near.append(s | {"km": d, "bearing": bearing(t.lat, t.lon, s["lat"], s["lon"])})
+                near.append(s | {"km": d, "bearing": bearing_deg(t.lat, t.lon, s["lat"], s["lon"])})
         if near:
             out[t.insee] = sorted(near, key=lambda s: s["km"])
     return out

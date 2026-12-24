@@ -75,7 +75,8 @@ def us_weather(sds: list, d: date, tz: str) -> dict:
     """One local day at the stations nearest the address (checkdata.stations): temperatures and precipitation at
     the nearest station measuring them through the day, the strongest gust, and what the stations reported
     (thunderstorm, hail, snow, freezing rain). Metric in, US units out."""
-    from . import checkdata, units
+    from . import checkdata
+    from ... import units
     ld = local_day(d, tz)
     out = {"tmin": None, "tmax": None, "t_st": None, "precip": None, "trace": False, "p_st": None, "gust": None,
            "gust_st": None, "thunder": None, "hail": None, "snow": None, "ice": None, "stations": []}

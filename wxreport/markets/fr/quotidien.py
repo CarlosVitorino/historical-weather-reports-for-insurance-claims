@@ -25,7 +25,7 @@ import requests
 
 from ...snapshot import Snapshot, SourceUnavailable
 from . import meteofrance as mf
-from .departements import km
+from ...geo import distance_km as km
 
 QUOT_PREFIX = "data/synchro_ftp/BASE/QUOT/"
 FILE_RE = re.compile(r"^Q_(?P<dep>\d[\dAB])_(?:(?P<kind>previous|latest)-(?P<y0>\d{4})-(?P<y1>\d{4})|avant-1949)"

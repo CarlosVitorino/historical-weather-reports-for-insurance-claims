@@ -50,7 +50,7 @@ def map_data(ctx):
 
 def wind_chart(ctx):
     """Small light-theme chart of the day's measured wind at the report's station, peak annotated."""
-    from wxreport.markets.us import units
+    from wxreport import units
     from wxreport.timewin import fmt_local
     sd = ctx.primary
     W, H, L, B, T = 360, 132, 26, 22, 18

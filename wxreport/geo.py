@@ -14,6 +14,10 @@ def distance_mi(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_MI * asin(sqrt(a))
 
 
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    return distance_mi(lat1, lon1, lat2, lon2) * 1.609344
+
+
 def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Initial bearing from point 1 to point 2, degrees clockwise from true north, in [0, 360)."""
     p1, p2 = radians(lat1), radians(lat2)

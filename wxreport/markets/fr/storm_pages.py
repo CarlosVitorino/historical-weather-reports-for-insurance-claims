@@ -18,7 +18,8 @@ from ...site import asset
 from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
 from . import STORMS, home, link, tr
 from .departements import DEPARTEMENTS
-from .storms import STRONG_KMH, Commune, compass
+from .meteofrance import compass_fr as compass
+from .storms import STRONG_KMH, Commune
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
 from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, lowland, named_for
 

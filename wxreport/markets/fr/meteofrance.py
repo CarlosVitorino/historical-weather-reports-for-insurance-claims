@@ -33,7 +33,7 @@ import requests
 
 from ...geo import bearing_deg, compass
 from ...snapshot import USER_AGENT, Snapshot, SourceUnavailable
-from .departements import km
+from ...geo import distance_km as km
 
 log = logging.getLogger("wxreport.markets.fr.meteofrance")
 
