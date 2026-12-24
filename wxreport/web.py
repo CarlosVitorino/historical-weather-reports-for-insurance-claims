@@ -20,7 +20,8 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import adclicks, check, warnings_page, wxwarnings, config, housekeeping, indexnow, legal, payments, seo, site
+from . import adclicks, check, warnings_page, wxwarnings, config, housekeeping, indexnow, payments, seo, site
+from .markets.us import legal as us_legal
 from .markets.us import content as us_content
 from .markets.us import check as us_check
 from .markets.us import storm_pages
@@ -226,11 +227,11 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         app.add_api_route(path, content_page, methods=["GET"], response_class=HTMLResponse)
 
     def legal_page(request: Request):
-        lp = legal.PAGES[request.url.path](cfg)
+        lp = us_legal.PAGES[request.url.path](cfg)
         log_view(request)
         return page(lp.title, site.article(lp, []), url=f"{base}{lp.path}", index=True, description=lp.description)
 
-    for path in legal.PAGES:
+    for path in us_legal.PAGES:
         app.add_api_route(path, legal_page, methods=["GET"], response_class=HTMLResponse)
 
     # -- Storm Reports (docs/storm-reports-plan.md): index → state → city -----------------------
