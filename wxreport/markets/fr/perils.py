@@ -8,7 +8,7 @@ Built-in PDF fonts only cover WinAnsi: no "≥" or "→" in the text.
 """
 from datetime import date, timedelta
 
-from ..pdf import esc
+from ...pdf import esc
 from . import KINDS, NEAR_KM_DEFAULT, THRESHOLDS_KMH, meteofrance as mf, vigilance as vg
 from .fmt import PARIS, hm, kmh, num, plural, station_label
 

@@ -16,8 +16,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from ..snapshot import Snapshot, SourceUnavailable
-from ..timewin import LocalDay
+from ...snapshot import Snapshot, SourceUnavailable
+from ...timewin import LocalDay
 from . import meteofrance as mf
 
 ROOT = "data/vigilance/metropole/"

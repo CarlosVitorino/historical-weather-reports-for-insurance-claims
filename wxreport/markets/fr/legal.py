@@ -10,10 +10,10 @@ Until LEGAL_OWNER and LEGAL_ADDRESS are set the pages say they are drafts. To be
 from datetime import date
 from html import escape
 
-from .. import BRAND, DOMAIN, SUPPORT_EMAIL
-from ..config import Settings
-from ..content import Page
-from ..legal import _address, _block, _owner, _run_by
+from ... import BRAND, DOMAIN, SUPPORT_EMAIL
+from ...config import Settings
+from ...content import Page
+from ...legal import _address, _block, _owner, _run_by
 from . import PREFIX, link, price_label, price_text
 
 UPDATED = date(2026, 12, 11)

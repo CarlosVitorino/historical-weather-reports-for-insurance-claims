@@ -20,9 +20,9 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import CondPageBreak, Flowable, KeepTogether, PageBreak, Paragraph, Spacer, Table, TableStyle
 
-from .. import DOMAIN
-from ..pdf import ACCENT, INK, MUTED, RULE, SHADE, Lockup, P, esc, render, table
-from ..timewin import local_day
+from ... import DOMAIN
+from ...pdf import ACCENT, INK, MUTED, RULE, SHADE, Lockup, P, esc, render, table
+from ...timewin import local_day
 from . import areamap as fr_areamap
 from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, catnat as catnat_src, comephore, meteofrance as mf
 from . import perils, quotidien, vigilance as vg

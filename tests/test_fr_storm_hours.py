@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from wxreport.fr import meteofrance as mf, perils
+from wxreport.markets.fr import meteofrance as mf, perils
 
 
 def _ctx(hours):

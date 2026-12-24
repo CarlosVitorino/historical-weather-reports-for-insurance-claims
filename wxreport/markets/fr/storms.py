@@ -39,7 +39,7 @@ from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
 from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, NAMED_SEARCHES, STORM_KMH, WindDB, day_path, lowland,
                    named_for, slug)
-from ..assets import DATA
+from ...assets import DATA
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
@@ -322,7 +322,7 @@ def _first_rules(state: dict[str, str]) -> dict[str, str]:
     return {p: v for p, v in state.items() if kept(p)}
 
 
-log = logging.getLogger("wxreport.fr.storms")
+log = logging.getLogger("wxreport.markets.fr.storms")
 
 
 class Cache:

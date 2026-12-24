@@ -131,7 +131,7 @@ zone outline it meets in `DATA_DIR/warning_zones/`. Base maps are committed unde
 
 A French edition for metropolitan France, in parallel to the US one (plan and status in `docs/fr-plan.md`):
 
-- `wxreport/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
+- `wxreport/markets/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
   (`quotidien.py`), the vigilance archive (`vigilance.py`), COMEPHORE rain at the address (`comephore.py`), BAN
   address search (`geocode.py`), Géorisques CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`,
   `perils.py` for page 1, `chart.py`, `sections.py`), pages and order flow (`site.py`,
@@ -139,12 +139,12 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
   (`wind.py`). Orders with `report_type` starting `fr-` are built by the French code; the rest is shared.
 - Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
   withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
-- Claim types (`KINDS` in `wxreport/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
+- Claim types (`KINDS` in `wxreport/markets/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
   form and stored as `report_type` `fr-<type>`; they decide page 1's tiles and the order of the findings (gel and route get short reports led by their chart).
   Every report holds all the data. The report layout follows the US one; `scripts/fr_sample.py` rebuilds the
-  samples and the /fr landing visuals (`wxreport/fr/art.py`).
+  samples and the /fr landing visuals (`wxreport/markets/fr/art.py`).
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
-- `/fr/tempetes` (index → département → town, like the US Storm Reports; `wxreport/fr/storms.py`,
+- `/fr/tempetes` (index → département → town, like the US Storm Reports; `wxreport/markets/fr/storms.py`,
   `storm_pages.py`) is built only from stored measurements: `wxreport fr-wind sync` (or `FR_WIND_SYNC=1`) loads each
   station's daily maximum gust, the daily hail/thunderstorm flags and the vigilance colours of storm days into
   `DATA_DIR/fr_wind.db`. A town of 20,000+ gets a page on its first storm (gust of 100 km/h or hail within its

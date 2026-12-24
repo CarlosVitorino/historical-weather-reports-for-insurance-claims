@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot, no_map_tiles  # noqa: F401 (autouse)
 from wxreport import config, web
-from wxreport.fr import geocode, report as fr_report, storms, wind
+from wxreport.markets.fr import geocode, report as fr_report, storms, wind
 
 LOC = geocode.Location(ADDRESS, "10 Rue de Siam 29200 Brest", 48.3904, -4.4861, "29019", "Brest", "29200", "29",
                        "ban", "Europe/Paris")
@@ -262,7 +262,7 @@ def test_legal_pages_best_effort_checks(env):
 
 
 def test_legal_settings_fill_host_and_mediator(tmp_path):
-    from wxreport.fr import legal
+    from wxreport.markets.fr import legal
     cfg = replace(config.load(), legal_owner="Example GmbH", legal_address="Str. 1 | 10115 Berlin",
                   legal_host="Host SAS | 1 rue X, 75001 Paris | 01 00 00 00 00",
                   legal_mediator="Médiateur Exemple | https://mediateur.example")
@@ -348,7 +348,7 @@ def test_lookalike_towns_are_not_indexed():
 
 def test_every_french_page_has_an_english_twin(env):
     """Method, guides and legal pages: an English page each, paired both ways (hreflang and the language switch)."""
-    from wxreport.fr import EN_PATHS
+    from wxreport.markets.fr import EN_PATHS
     _, client, _ = env
     sitemap = client.get("/sitemap.xml").text
     for fr, en in EN_PATHS.items():

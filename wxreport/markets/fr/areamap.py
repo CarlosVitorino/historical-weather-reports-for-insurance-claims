@@ -6,8 +6,8 @@ vectors on top. The tiles are IGN's open data (Licence Ouverte / Etalab 2.0) fro
 """
 from math import ceil, cos, log2, radians
 
-from .. import areamap
-from ..snapshot import Snapshot
+from ... import areamap
+from ...snapshot import Snapshot
 
 TILE_URL = ("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
             "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM"

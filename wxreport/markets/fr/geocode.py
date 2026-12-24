@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import requests
 
-from ..snapshot import USER_AGENT, Snapshot, SourceUnavailable
+from ...snapshot import USER_AGENT, Snapshot, SourceUnavailable
 from . import TZ
 from .departements import DEPARTEMENTS, from_citycode, in_metropole
 

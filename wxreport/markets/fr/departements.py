@@ -4,7 +4,7 @@ Météo-France publishes station data in one file per département. To find the 
 address's own département plus every département whose préfecture lies within NEIGHBOUR_KM: préfecture positions are
 a proxy for "this département is close", so they only need to be roughly right (a few km).
 """
-from ..geo import distance_mi
+from ...geo import distance_mi
 
 NEIGHBOUR_KM = 120
 

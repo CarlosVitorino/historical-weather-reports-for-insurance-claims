@@ -30,7 +30,7 @@ from .report import MIN_DATE
 from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
 from .timewin import local_day, timezone_for
-from .fr import storms as fr_storms, web as fr_web, wind as fr_wind
+from .markets.fr import storms as fr_storms, web as fr_web, wind as fr_wind
 from .markets import MARKETS, US, of as market_of
 import os
 

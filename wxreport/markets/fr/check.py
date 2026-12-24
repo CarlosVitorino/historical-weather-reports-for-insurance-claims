@@ -9,9 +9,9 @@ from contextlib import closing
 from datetime import date, timedelta
 from math import cos, radians
 
-from ..check import Page, Result, Words, box as check_box, check_href, form as check_form
-from ..geo import bearing_deg
-from ..snapshot import SourceUnavailable
+from ...check import Page, Result, Words, box as check_box, check_href, form as check_form
+from ...geo import bearing_deg
+from ...snapshot import SourceUnavailable
 from . import checkdata
 from . import EN_PREFIX, KINDS, MIN_DATE, PREFIX, home, tr
 from .fmt import station_label

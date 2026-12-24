@@ -1,10 +1,10 @@
 """The France method page and guides in English (/fr/en/method, /fr/en/guides/…), for English speakers with a French
-address. Same facts and sources as wxreport/fr/content.py, which stays the reference: change both together.
+address. Same facts and sources as wxreport/markets/fr/content.py, which stays the reference: change both together.
 
 French legal terms (garantie tempête, catastrophe naturelle, Code des assurances) are kept in French beside the
 English, since that is what the claimant will read in their policy and their insurer's letters.
 """
-from ..content import Page
+from ...content import Page
 from . import EN_PREFIX, MIN_DATE, PREFIX, THRESHOLDS_KMH, link
 from . import check as fr_check
 from .content import GEORISQUES, MEDIATION, METEO_DATA, UPDATED

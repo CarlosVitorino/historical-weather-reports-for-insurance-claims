@@ -201,7 +201,7 @@ def _path(pts) -> str:
 def week_svg(ctx, lang: str = "fr") -> tuple[str, str]:
     """Temperature over the 8 days to the date at the nearest thermometer, hours at or below 0 °C shaded."""
     from datetime import timedelta
-    from ..timewin import local_day
+    from ...timewin import local_day
     from . import TZ
     sd = ctx.nearest_with("temp", perils.NEAR_KM_DEFAULT)
     hours = [h for o in perils.OFFSETS_WEEK for h in ctx.day_hours(sd, o)]

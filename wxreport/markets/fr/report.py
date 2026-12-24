@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from ..snapshot import DEFAULT_ROOT, Snapshot, report_id
-from ..timewin import LocalDay, local_day
+from ...snapshot import DEFAULT_ROOT, Snapshot, report_id
+from ...timewin import LocalDay, local_day
 from . import ID_PREFIX_FR, KINDS, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, kind_of, meteofrance, quotidien
 from . import areamap as fr_areamap
 from . import catnat as catnat_src, comephore, vigilance as vigilance_src

@@ -12,14 +12,14 @@ import json
 from datetime import date, timedelta
 from html import escape
 
-from .. import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
-from ..brand import mark_svg
-from ..site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
+from ... import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
+from ...brand import mark_svg
+from ...site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, link, order_path, tr
 from . import check as fr_check
 from . import releves
 from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
-from ..assets import STATIC
+from ...assets import STATIC
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
 SAMPLE_MAP = STATIC / "fr" / "site-map.json"
@@ -233,7 +233,7 @@ def other_cards(kind: str, lang: str = "fr") -> str:
 
 
 def credits(lang: str = "fr") -> str:
-    from ..report_pages import PHOTOS
+    from ...report_pages import PHOTOS
     t = tr(lang)
     used = ("car-hail-damage", "frozen-pipes", "car-accident")
 

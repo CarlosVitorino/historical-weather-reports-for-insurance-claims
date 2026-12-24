@@ -5,7 +5,7 @@ Read by a Google Ads Script (deploy/google-ads/fr-storm-surge.js) every hour fro
 
 * **towns**: a town of 20,000+ people (the storm pages' list) had a storm day within the window: a lowland
   Météo-France station within its radius measured a gust of 100 km/h or more, or a station observed hail
-  (wxreport/fr/storms.py). Target: a circle of the town's radius around it.
+  (wxreport/markets/fr/storms.py). Target: a circle of the town's radius around it.
 * **départements**: Météo-France put the département under orange or red vigilance for violent wind or thunderstorms
   on a day within the window. Target: the département (the script looks up Google's location id by name, and falls
   back to a circle around the préfecture when the name doesn't match). Vigilance bulletins are published through the
@@ -26,7 +26,7 @@ from .departements import DEPARTEMENTS
 from .storms import COMMUNES, Commune
 from .wind import PARIS, WindDB, named_for, sync_vigilance
 
-log = logging.getLogger("wxreport.fr.adtargets")
+log = logging.getLogger("wxreport.markets.fr.adtargets")
 
 WINDOW_DAYS = 42            # a storm keeps its places targeted this long
 VIGILANCE_REFRESH_DAYS = 3  # today and the two days before are read again from Météo-France

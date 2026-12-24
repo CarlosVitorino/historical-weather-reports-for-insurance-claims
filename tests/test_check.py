@@ -1,4 +1,4 @@
-"""The free check (wxreport/check.py, wxreport/fr/check.py): the answer, what it keeps for the report, the hooks."""
+"""The free check (wxreport/check.py, wxreport/markets/fr/check.py): the answer, what it keeps for the report, the hooks."""
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
@@ -10,7 +10,7 @@ from test_storms import PLANO, make_client
 from wxreport import check, checkdata as checkdata_us, config, geo, web
 from wxreport.sources import ghcnh
 from wxreport.snapshot import SourceUnavailable
-from wxreport.fr import check as fr_check, checkdata, geocode, meteofrance as mf, wind
+from wxreport.markets.fr import check as fr_check, checkdata, geocode, meteofrance as mf, wind
 
 BREST = (48.3904, -4.4861)
 STATIONS = {"29075001": ("BREST-GUIPAVAS", 48.4442, -4.4119, 94.0), "29190001": ("LANVEOC", 48.2817, -4.4450, 85.0),

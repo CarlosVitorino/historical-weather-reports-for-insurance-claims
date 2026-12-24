@@ -31,11 +31,11 @@ from pathlib import Path
 
 import requests
 
-from ..geo import bearing_deg, compass
-from ..snapshot import USER_AGENT, Snapshot, SourceUnavailable
+from ...geo import bearing_deg, compass
+from ...snapshot import USER_AGENT, Snapshot, SourceUnavailable
 from .departements import km
 
-log = logging.getLogger("wxreport.fr.meteofrance")
+log = logging.getLogger("wxreport.markets.fr.meteofrance")
 
 DATASET = "https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/"
 FILE_BASE = "https://meteofrance.s3.sbg.io.cloud.ovh.net/data/synchro_ftp/BASE/HOR/"

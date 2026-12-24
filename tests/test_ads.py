@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from test_fr_report import hourly_csv
 from test_web import env, place_order  # noqa: F401  (fixture and helper)
 from wxreport import config, site, web
-from wxreport.fr import adtargets, storms, wind
+from wxreport.markets.fr import adtargets, storms, wind
 from wxreport.store import Store, now
 
 SITE_ID = "949170a6-74b3-48ae-bcf5-22c087abe3f5"
@@ -222,7 +222,7 @@ def test_old_click_ids_are_forgotten(tmp_path):
 
 
 def test_fr_confirm_asks_only_when_there_is_a_click():
-    from wxreport.fr import site as fr_site
+    from wxreport.markets.fr import site as fr_site
     o = {"id": "ord_1", "loss_date": "2026-12-01", "lat": None, "lon": None, "site_lat": None, "site_lon": None,
          "matched_address": "1 rue X, Brest", "address": "1 rue X", "county": "Brest", "email": "a@b.c",
          "report_type": "fr-vent", "gclid": None, "gbraid": None, "wbraid": None}

@@ -10,7 +10,7 @@ floods, mudslides and similar are. The report lists recognitions whose event per
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from ..snapshot import Snapshot, SourceUnavailable
+from ...snapshot import Snapshot, SourceUnavailable
 
 URL = "https://georisques.gouv.fr/api/v1/gaspar/catnat"
 ATTRIBUTION = "Géorisques, base GASPAR (arrêtés de catastrophe naturelle) — Licence Ouverte / Etalab 2.0"

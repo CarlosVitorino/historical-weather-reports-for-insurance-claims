@@ -10,7 +10,7 @@ import pytest
 
 from test_fixture_report import ADDR as US_ADDR, DAY as US_DAY, FIXTURES as US_FIXTURES
 from test_fr_report import ADDRESS as FR_ADDR, DAY as FR_DAY, make_snapshot, no_map_tiles  # noqa: F401 (fixture)
-from wxreport.fr import report as fr_report
+from wxreport.markets.fr import report as fr_report
 from wxreport import report as us_report
 
 US_GOLDEN = {

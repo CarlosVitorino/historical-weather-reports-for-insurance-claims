@@ -3,7 +3,7 @@ import gzip
 import io
 from datetime import date, datetime, timezone
 
-from wxreport.fr import comephore, quotidien, vigilance
+from wxreport.markets.fr import comephore, quotidien, vigilance
 from wxreport.timewin import local_day
 
 SITE = (48.3852, -4.49345)

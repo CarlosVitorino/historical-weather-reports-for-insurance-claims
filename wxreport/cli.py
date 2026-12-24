@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import config, mailer, payments, reporttypes
 from .markets import MARKETS
-from .fr import KINDS as FR_KINDS
+from .markets.fr import KINDS as FR_KINDS
 from .geocode import AddressNotFound
 from .report import InvalidRequest, generate
 from .snapshot import SourceUnavailable
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "fr-wind":
         return fr_wind_cmd(a.action, a.dep)
     if a.cmd == "fr-report":
-        from .fr import geocode as fr_geocode, report as fr_report
+        from .markets.fr import geocode as fr_geocode, report as fr_report
         try:
             path, rid = fr_report.generate(a.address, a.date, out_dir=a.out, lat=a.lat, lon=a.lon,
                                            offline=a.offline, refresh=a.refresh, report_type=f"fr-{a.type}")
@@ -123,7 +123,7 @@ def storms_cmd(action: str) -> int:
 
 def fr_ads_targets_cmd(days: int, as_csv: bool, refresh: bool) -> int:
     import json
-    from .fr import adtargets, storms, wind
+    from .markets.fr import adtargets, storms, wind
     db = wind.WindDB(config.load().data_dir / "fr_wind.db")
     if refresh:
         print(adtargets.refresh_vigilance(db), "vigilance days read", file=sys.stderr)
@@ -135,16 +135,16 @@ def fr_ads_targets_cmd(days: int, as_csv: bool, refresh: bool) -> int:
 
 
 def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
-    from .fr import wind
+    from .markets.fr import wind
     db = wind.WindDB(config.load().data_dir / "fr_wind.db")
     if action in ("sync", "latest"):
         print(wind.sync(db, deps, latest_only=action == "latest"), "station-days stored")
     if action in ("sync", "latest"):
-        from .fr import storms
+        from .markets.fr import storms
         print(wind.sync_vigilance(db, storms.vigilance_days_needed(db)), "vigilance days read")
         from datetime import datetime, timezone
         db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
-    from .fr import storms
+    from .markets.fr import storms
     by_town = storms.all_storm_days(db)
     live = storms.live(by_town)
     print(f"last sync {db.get_meta('synced')}; {len(db.storm_days(500))} national storm days since {wind.HISTORY_FROM}; "

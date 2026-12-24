@@ -19,13 +19,13 @@ from pathlib import Path
 
 import requests
 
-from ..snapshot import SourceUnavailable
-from ..timewin import local_day
+from ...snapshot import SourceUnavailable
+from ...timewin import local_day
 from . import TZ
 from . import meteofrance as mf
 from .departements import near
 
-log = logging.getLogger("wxreport.fr.checkdata")
+log = logging.getLogger("wxreport.markets.fr.checkdata")
 FREE_FROM = date(2020, 1, 1)
 RADIUS_KM = 25
 DEPS_KM = 70         # neighbouring départements whose préfecture is this close can hold a station within RADIUS_KM

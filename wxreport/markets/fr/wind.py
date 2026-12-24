@@ -1,4 +1,4 @@
-"""Data for the French storm pages (/fr/tempetes, wxreport/fr/storms.py and storm_pages.py), from measurements only:
+"""Data for the French storm pages (/fr/tempetes, wxreport/markets/fr/storms.py and storm_pages.py), from measurements only:
 * the highest gust of each Météo-France station for each day (heure de Paris), from the hourly files the reports use;
 * the stations that observed hail or a thunderstorm each day, from the daily "autres paramètres" files;
 * the highest vigilance colour (vent violent, orages) issued for each département on the days the pages show.
@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 from . import PREFIX, TZ, meteofrance as mf
 from .departements import DEPARTEMENTS
 
-log = logging.getLogger("wxreport.fr.wind")
+log = logging.getLogger("wxreport.markets.fr.wind")
 HISTORY_FROM = date(2020, 1, 1)
 STORM_KMH = 100
 STORM_MIN_STATIONS = 5          # a "storm day" page needs at least this many stations at STORM_KMH or more

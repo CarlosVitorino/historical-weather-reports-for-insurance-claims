@@ -8,7 +8,7 @@ keeps for the report what makes it a document: times, every station or report wi
 the hour-by-hour log, warnings, radar hail, lightning and the PDF itself.
 
 This module holds the look shared by both markets (the form, the result page) and the US numbers.
-wxreport/fr/check.py holds the French numbers and words.
+wxreport/markets/fr/check.py holds the French numbers and words.
 """
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta

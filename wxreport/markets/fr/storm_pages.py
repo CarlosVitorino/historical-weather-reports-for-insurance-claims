@@ -1,6 +1,6 @@
 """French storm pages (/fr/tempetes), on the layout of the US Storm Reports (wxreport/storm_pages.py): a strict tree
 index → département → town, one filterable table, and a town page with its record and a workspace (storm days, the
-picked day as a card with a map). Built from wxreport.fr.storms; wording never says official or certified.
+picked day as a card with a map). Built from wxreport.markets.fr.storms; wording never says official or certified.
 
 Also the national day pages (/fr/tempetes/<date>, named storms such as /fr/tempetes/ciaran), linked from the index's
 "great storms" list and from each town's storm card.
@@ -14,8 +14,8 @@ from datetime import date, datetime, timedelta
 from html import escape
 from urllib.parse import urlencode
 
-from ..site import asset
-from ..storm_pages import FILTER_ICON, PAGE_SIZE, tiles
+from ...site import asset
+from ...storm_pages import FILTER_ICON, PAGE_SIZE, tiles
 from . import STORMS, home, link, tr
 from .departements import DEPARTEMENTS
 from .storms import STRONG_KMH, Commune, compass

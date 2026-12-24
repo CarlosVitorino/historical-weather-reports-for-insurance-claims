@@ -13,15 +13,15 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from .. import adclicks, check, seo, site, store as store_mod, warnings_page
-from ..fulfil import order_dir
-from ..snapshot import Snapshot, SourceUnavailable
+from ... import adclicks, check, seo, site, store as store_mod, warnings_page
+from ...fulfil import order_dir
+from ...snapshot import Snapshot, SourceUnavailable
 from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, content_en, geocode, home, kind_of, lang_of,
                legal, link, order_path, pair, price_label, price_text, releves, storm_pages, storms, tr, wind)
 from . import check as fr_check, checkdata, site as fr_site
 from .departements import DEPARTEMENTS
-from ..timewin import local_day
-from ..assets import STATIC
+from ...timewin import local_day
+from ...assets import STATIC
 
 EMPTY = {"towns": [], "national": []}
 
@@ -667,7 +667,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                         fr_site.order_page(fr_site.order_form(v, msg, ask_coords, lang), prices[lang], lang),
                         map_assets=True, lang=lang)
 
-        from ..web import EMAIL
+        from ...web import EMAIL
         if not EMAIL.match(v["email"]):
             return fail("bad_email", t("Indiquez une adresse e-mail valide : le relevé y est envoyé.",
                                        "Enter a valid email address: the report is sent there."))
@@ -758,7 +758,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
 
     @app.post(PREFIX + "/commande/{oid}/{token}/paiement")
     def fr_checkout(request: Request, oid: str, token: str, consent: str = Form(""), ads_ok: str = Form("")):
-        from .. import payments
+        from ... import payments
         o = order_or_404(oid, token)
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)

@@ -17,12 +17,12 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import CondPageBreak, KeepTogether, PageBreak, Paragraph, Spacer, Table, TableStyle
 
-from ..pdf import ACCENT, INK, MUTED, RULE, SHADE, P, esc, render, table
+from ...pdf import ACCENT, INK, MUTED, RULE, SHADE, P, esc, render, table
 from . import NEAR_KM_DEFAULT, PRODUCT_FR, THRESHOLDS_KMH, meteofrance as mf, perils
 from .chart import HourChart, Panel, Series, LIGHT, STRONG as CSTRONG, _rain_panel, _src, _temp_panel
 from .fmt import day_fr, direction, hm, kmh, kmh_s, num, plural, station_label
-from .sections import (ACCENT as DOT, GREYDOT, LIMITS, SHORT, STRONG, W, Legend, StationMap, _head, _observed, _rain_hours, _sources,
-                       _vigilance, _daily_table, annex, footer_fr, tiles_table)
+from .sections import (ACCENT as DOT, GREYDOT, LIMITS, SHORT, STRONG, W, Legend, StationMap, _head, _observed,
+                       _rain_hours, _sources, _vigilance, _daily_table, annex, footer_fr, tiles_table)
 
 GREEN = colors.HexColor("#1f6b3a")
 RED = colors.HexColor("#a33a2b")

@@ -12,7 +12,7 @@ from math import ceil
 from reportlab.lib import colors
 from reportlab.platypus import Flowable
 
-from ..pdf import ACCENT, INK, MUTED, RULE
+from ...pdf import ACCENT, INK, MUTED, RULE
 from . import THRESHOLDS_KMH
 from .fmt import PARIS, kmh, station_label
 
@@ -225,7 +225,7 @@ def day_chart(ctx, width: float) -> HourChart:
 
 def week_chart(ctx, width: float) -> HourChart:
     from .perils import OFFSETS_WEEK
-    from ..timewin import local_day
+    from ...timewin import local_day
     from . import TZ
     start = local_day(ctx.day.day + timedelta(days=OFFSETS_WEEK[0]), TZ).start_utc
     n = int((ctx.day.end_utc - start).total_seconds() // 3600)

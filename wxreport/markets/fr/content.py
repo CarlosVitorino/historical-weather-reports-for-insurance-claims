@@ -7,7 +7,7 @@ Wording: never call our report a certificate or official; say what it shows and 
 """
 from datetime import date
 
-from ..content import Page
+from ...content import Page
 from . import MIN_DATE, PREFIX, THRESHOLDS_KMH
 from . import check as fr_check
 

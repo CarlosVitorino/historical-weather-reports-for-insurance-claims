@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from datetime import date
 from html import escape
 
-from ..brand import mark_svg
-from ..site import asset
+from ...brand import mark_svg
+from ...site import asset
 from . import EN_PREFIX, PREFIX, THRESHOLDS_KMH, home, link, order_path, tr
 from . import check as fr_check
-from ..assets import STATIC
+from ...assets import STATIC
 
 UPDATED = date(2026, 12, 8)
 ART = STATIC / "fr" / "art.json"

@@ -20,8 +20,8 @@ from math import cos, pi, radians, sin, sqrt, tan
 
 import requests
 
-from ..snapshot import Snapshot
-from ..timewin import LocalDay
+from ...snapshot import Snapshot
+from ...timewin import LocalDay
 from . import meteofrance as mf
 
 BASE = f"{mf.BUCKET}/data/synchro_ftp/REANALYSES/COMEPHORE/"

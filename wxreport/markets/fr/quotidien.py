@@ -23,7 +23,7 @@ from pathlib import Path
 
 import requests
 
-from ..snapshot import Snapshot, SourceUnavailable
+from ...snapshot import Snapshot, SourceUnavailable
 from . import meteofrance as mf
 from .departements import km
 
