@@ -15,7 +15,7 @@ from html import escape
 from ... import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
 from ...brand import mark_svg
 from ...site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
-from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, link, order_path, tr
+from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, link, order_path, tr, words
 from . import check as fr_check
 from . import releves
 from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
@@ -510,31 +510,9 @@ def confirm(o: dict, price: str, oid: str, token: str, back: str, payments_ready
                    f'Payment is processed by Creem (creem.io), our reseller and merchant of record, which issues your receipt. By paying you accept our <a href="{link(PREFIX + "/cgv", "en")}">terms of sale</a>. The report is produced and delivered immediately.')}</p></div>"""
 
 
-STATUS_TEXT = {
-    "wait_pay": ("En attente du paiement…", "<p class=\"fine\">Cette page se met à jour toute seule. Si vous avez fermé "
-                 "la page de paiement sans payer, rien n'a été débité.</p>"),
-    "building": ("Paiement reçu — production du relevé", "<p>Lecture des fichiers de stations Météo-France autour de "
-                 "votre adresse. Une minute environ, parfois plus si les fichiers du département doivent être "
-                 "téléchargés.</p><p class=\"fine\">Cette page se met à jour toute seule, et nous vous envoyons le "
-                 "relevé à {email}.</p>"),
-    "refunded": ("Cette commande a été remboursée", ""),
-    "failed": ("Votre paiement est en sécurité, mais le relevé a rencontré un problème",
-               "<p>Nous sommes prévenus et vous enverrons le relevé ou un remboursement à {email}.</p>"),
-}
-STATUS_TEXT_EN = {
-    "wait_pay": ("Waiting for payment…", "<p class=\"fine\">This page updates by itself. If you closed the payment "
-                 "page without paying, nothing was charged.</p>"),
-    "building": ("Payment received — building your report", "<p>Reading the Météo-France station files around your "
-                 "address. About a minute, sometimes more if the département's files must be downloaded first.</p>"
-                 "<p class=\"fine\">This page updates by itself, and we email the report to {email}.</p>"),
-    "refunded": ("This order was refunded", ""),
-    "failed": ("Your payment is safe, but the report ran into a problem",
-               "<p>We have been alerted and will send the report or a refund to {email}.</p>"),
-}
-
-
 def status_text(key: str, lang: str = "fr") -> tuple[str, str]:
-    return (STATUS_TEXT_EN if lang == "en" else STATUS_TEXT)[key]
+    t = words(lang)
+    return t(f"status.{key}.title"), t(f"status.{key}.body")
 
 
 def releves_index(price: str, lang: str = "fr") -> str:

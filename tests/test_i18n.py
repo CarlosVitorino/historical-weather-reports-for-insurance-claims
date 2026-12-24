@@ -4,9 +4,10 @@ from string import Formatter
 import pytest
 
 from wxreport.i18n import Messages
+from wxreport.markets.fr import WORDS as FR_WORDS
 from wxreport.report.sections import WORDS
 
-CATALOGS = {"wxreport.report": WORDS}
+CATALOGS = {"wxreport.report": WORDS, "wxreport.markets.fr": FR_WORDS}
 
 
 def _fields(text: str) -> set[str]:

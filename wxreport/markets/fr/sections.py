@@ -69,7 +69,7 @@ def _notable(ctx, key: str) -> bool:
 
 def findings_rows(ctx) -> list[tuple[str, str]]:
     from . import KINDS
-    order = KINDS[ctx.kind][1]
+    order = KINDS[ctx.kind]
     core = CORE[ctx.kind]
     rows, quiet, also = [], [], []
     for k in order:

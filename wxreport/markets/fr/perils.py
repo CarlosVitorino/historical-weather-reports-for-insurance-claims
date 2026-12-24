@@ -371,7 +371,7 @@ ROWS = {"vent": _rows_vent, "pluie": _rows_pluie, "orage": _rows_orage, "froid":
 
 def rows(ctx) -> list[tuple[str, str]]:
     """Every phenomenon, in the order the claim type puts them."""
-    return [r for k in KINDS[ctx.kind][1] for r in ROWS[k](ctx)]
+    return [r for k in KINDS[ctx.kind] for r in ROWS[k](ctx)]
 
 
 # -- the four tiles of page 1 ---------------------------------------------------------------------------------------

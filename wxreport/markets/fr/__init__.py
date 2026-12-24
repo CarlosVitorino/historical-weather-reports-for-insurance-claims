@@ -8,6 +8,8 @@ service (Base Adresse Nationale via the Géoplateforme) and Géorisques (arrêt�
 """
 from datetime import date
 
+from ...i18n import Messages
+
 MARKET = "fr"
 PREFIX = "/fr"
 TZ = "Europe/Paris"
@@ -26,17 +28,14 @@ NEAR_KM_DEFAULT = 30     # "stations near the address" in the short answer
 
 
 # Claim types. Every report holds all the data; the claim type only decides what page 1 puts first.
-# (slug, label on the order form, the phenomena in the order page 1 shows them)
+# slug → the phenomena in the order page 1 shows them. Their labels are the catalog's "kind.<slug>" (kind_label).
 KINDS = {
-    "tempete": ("Tempête, coup de vent", ("vent", "orage", "pluie", "vigilance", "froid", "visibilite", "catnat")),
-    "grele": ("Grêle, orage", ("orage", "vent", "pluie", "vigilance", "froid", "visibilite", "catnat")),
-    "eau": ("Pluie, dégât des eaux, inondation", ("pluie", "vigilance", "catnat", "orage", "vent", "froid",
-                                                  "visibilite")),
-    "gel": ("Gel, neige, canalisations gelées", ("froid", "vigilance", "pluie", "vent", "orage", "visibilite",
-                                                 "catnat")),
-    "route": ("Accident de la route (verglas, brouillard, pluie)", ("visibilite", "froid", "pluie", "vent", "orage",
-                                                                    "vigilance", "catnat")),
-    "autre": ("Autre, ou je ne sais pas", ("vent", "pluie", "orage", "froid", "visibilite", "vigilance", "catnat")),
+    "tempete": ("vent", "orage", "pluie", "vigilance", "froid", "visibilite", "catnat"),
+    "grele": ("orage", "vent", "pluie", "vigilance", "froid", "visibilite", "catnat"),
+    "eau": ("pluie", "vigilance", "catnat", "orage", "vent", "froid", "visibilite"),
+    "gel": ("froid", "vigilance", "pluie", "vent", "orage", "visibilite", "catnat"),
+    "route": ("visibilite", "froid", "pluie", "vent", "orage", "vigilance", "catnat"),
+    "autre": ("vent", "pluie", "orage", "froid", "visibilite", "vigilance", "catnat"),
 }
 DEFAULT_KIND = "autre"
 
@@ -57,9 +56,14 @@ def price_label(cents: int) -> str:
 LANGS = ("fr", "en")
 EN_PREFIX = "/fr/en"
 # English names of the claim types, for the order form and the confirm page.
-KINDS_EN = {"tempete": "Storm, high wind", "grele": "Hail, thunderstorm", "eau": "Rain, water damage, flooding",
-            "gel": "Frost, snow, frozen pipes", "route": "Road accident (ice, fog, rain)",
-            "autre": "Other, or not sure"}
+
+
+WORDS = Messages.load(__name__, default="fr")   # France's word tables: i18n/fr.py, i18n/en.py
+
+
+def words(lang: str):
+    """t = words(lang); t("kind.eau") → the claim type in the page's language."""
+    return WORDS(lang)
 
 
 def lang_of(value: str | None) -> str:
@@ -85,7 +89,7 @@ def price_text(cents: int, lang: str) -> str:
 
 
 def kind_label(kind: str, lang: str) -> str:
-    return KINDS_EN[kind] if lang == "en" else KINDS[kind][0]
+    return words(lang)(f"kind.{kind}")
 
 
 # The English address of each French page (hreflang pairs, the header's language switch, links on English pages).

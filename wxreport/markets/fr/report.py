@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ...snapshot import DEFAULT_ROOT, Snapshot, report_id
 from ...timewin import LocalDay, local_day
-from . import ID_PREFIX_FR, KINDS, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, kind_of, meteofrance, quotidien
+from . import ID_PREFIX_FR, MIN_DATE, RENDER_VERSION, REPORT_TYPE, TZ, kind_label, kind_of, meteofrance, quotidien
 from . import areamap as fr_areamap
 from . import catnat as catnat_src, comephore, vigilance as vigilance_src
 from .departements import near
@@ -42,7 +42,7 @@ class ReportContext:
 
     @property
     def kind_label(self) -> str:
-        return KINDS[self.kind][0]
+        return kind_label(self.kind, "fr")
 
     def nearest_with(self, attr: str, max_km: float = 50) -> meteofrance.StationDay | None:
         """Nearest station with a value of attr (an Hour field) during the day."""

@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 from ...site import asset
 from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
-from . import STORMS, home, link, tr
+from . import STORMS, home, link, tr, words
 from .departements import DEPARTEMENTS
 from .meteofrance import compass_fr as compass
 from .storms import STRONG_KMH, Commune
@@ -25,8 +25,6 @@ from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day
 
 MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-COLOUR = {3: "orange", 4: "rouge"}
-COLOUR_EN = {3: "orange", 4: "red"}
 GUIDES = [("Tempête : la règle des 100 km/h", "The 100 km/h storm rule", "/fr/guides/tempete-100-km-h-assurance"),
           ("Assurance : contester un refus", "Contesting a refused claim", "/fr/guides/refus-assurance-tempete"),
           ("Grêle : prouver le sinistre", "Proving hail damage", "/fr/guides/grele-assurance-preuve"),
@@ -72,7 +70,7 @@ def direction(deg: float, lang: str = "fr") -> str:
 
 
 def colour(c: int, lang: str = "fr") -> str:
-    return (COLOUR_EN if lang == "en" else COLOUR)[c]
+    return words(lang)(f"colour.{c}")
 
 
 def section(lang: str = "fr") -> str:
@@ -107,8 +105,8 @@ def vig_tag(d: dict, lang: str = "fr") -> str:
     t = tr(lang)
     what = join([x for x, v in ((t("vent", "wind"), d["vig_wind"]), (t("orages", "thunderstorms"), d["vig_orage"]))
                  if v == c], lang)
-    label = t(f"Vigilance {COLOUR[c]}", f"{COLOUR_EN[c].capitalize()} warning")
-    title = t(f"Vigilance {COLOUR[c]} {what}", f"{COLOUR_EN[c].capitalize()} warning: {what}")
+    label = t(f"Vigilance {colour(c)}", f"{colour(c, 'en').capitalize()} warning")
+    title = t(f"Vigilance {colour(c)} {what}", f"{colour(c, 'en').capitalize()} warning: {what}")
     return f'<span class="sr-tag vig-{c}" title="{title}">{label}</span>'
 
 
@@ -210,12 +208,17 @@ def station_list(stations: list[dict], town: Commune | None, day: date, lang: st
 
 
 # -- storm table: the index and the département pages --------------------------------------------------------------
-PERIODS = {"30d": "30 derniers jours", "12m": "12 derniers mois", "year": "Cette année", "all": f"Depuis {HISTORY_FROM.year}"}
-KINDS = {"all": "Toutes", "vent": f"Rafales {STORM_KMH} km/h+", "grele": "Grêle", "vigilance": "Vigilance orange ou rouge"}
-SORTS = {"date": "Date", "gust": "Plus forte rafale"}
-PERIODS_EN = {"30d": "Last 30 days", "12m": "Last 12 months", "year": "This year", "all": f"Since {HISTORY_FROM.year}"}
-KINDS_EN = {"all": "All", "vent": f"Gusts {STORM_KMH} km/h+", "grele": "Hail", "vigilance": "Orange or red warning"}
-SORTS_EN = {"date": "Date", "gust": "Highest gust"}
+# The table's filters; their labels are the catalog's "storms.<filter>.<key>" (filter_labels).
+PERIODS = ("30d", "12m", "year", "all")
+KINDS = ("all", "vent", "grele", "vigilance")
+SORTS = ("date", "gust")
+
+
+def filter_labels(name: str, keys: tuple[str, ...], lang: str) -> dict[str, str]:
+    t = words(lang)
+    return {k: t(f"storms.{name}.{k}", year=HISTORY_FROM.year, kmh=STORM_KMH) for k in keys}
+
+
 DEFAULTS = {"q": "", "state": "", "period": "12m", "kind": "all", "sort": "date"}
 
 
@@ -300,7 +303,8 @@ def day_row(town: Commune, d: dict, href: str, lang: str = "fr") -> str:
 def storm_table(path: str, tq: TableQuery, rows: list[tuple[Commune, dict]], towns: list[Commune],
                 latest: dict[str, date], deps: list[tuple[str, str, int]], dep_slug: str = "", lang: str = "fr") -> str:
     t = tr(lang)
-    periods, kinds, sorts = (PERIODS_EN, KINDS_EN, SORTS_EN) if lang == "en" else (PERIODS, KINDS, SORTS)
+    periods, kinds, sorts = (filter_labels(n, keys, lang) for n, keys in
+                             (("period", PERIODS), ("kind", KINDS), ("sort", SORTS)))
     sec = section(lang)
     dep_opts = {"": t("Tous les départements", "All départements")} | {s: f"{name} ({n})" for s, name, n in deps}
     names = "".join(f'<option value="{escape(c.label, quote=True)}">' for c in sorted(towns, key=lambda c: c.name))

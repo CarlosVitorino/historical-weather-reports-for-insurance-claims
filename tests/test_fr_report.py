@@ -225,4 +225,4 @@ def test_claim_types():
     from wxreport.markets.fr import KINDS, kind_of
     assert kind_of("fr-grele") == "grele" and kind_of("fr-tempete") == "tempete"
     assert kind_of("fr-nope") == kind_of(None) == "autre"
-    assert all(set(order) == set(KINDS["autre"][1]) for _, order in KINDS.values())
+    assert all(set(order) == set(KINDS["autre"]) for order in KINDS.values())
