@@ -1254,6 +1254,7 @@ before paying {PRICE}.</p>
 
 def landing() -> str:
     from . import check   # check imports this module (asset)
+    from .markets.us import check as us_check
     s = SAMPLE
     facts = "".join(f'<div><dt>{escape(f["label"])}</dt><dd><b>{escape(f["value"])}</b>{escape(f["detail"])}</dd></div>'
                     for f in SAMPLE_PAGE1["facts"])
@@ -1262,7 +1263,7 @@ def landing() -> str:
 <h1>What the weather did at the loss site.</h1>
 <p class="lede">Check for free what the nearest weather stations measured on the date of loss, and whether hail,
 damaging wind or a tornado was reported near your address. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
-<div class="hero-check">{check.us_hero()}</div>
+<div class="hero-check">{us_check.us_hero()}</div>
 <ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">
 <div class="rp-head">{mark_svg(24)}<div><div class="k">Sample report · page 1</div>
@@ -1385,7 +1386,7 @@ email.</span></div></li></ol></div></section>"""
 
     cta = f"""<section class="cta cta-check"><div class="wrap"><h2>Was there a storm at your address?</h2>
 <p>Check for free. The full report is {PRICE}, for any US address.</p>
-{check.form(check.US_PATH, check.US_WORDS, "/api", variant="plain")}</div></section>"""
+{check.form(us_check.US_PATH, us_check.US_WORDS, "/api", variant="plain")}</div></section>"""
     reports = f"""<section class="alt" id="reports"><div class="wrap">
 <div class="section-head"><p class="eyebrow">Not a property?</p><h2>A report for your situation.</h2>
 <p class="lede">Short reports that answer one question, from the same public records.</p></div>
@@ -1438,6 +1439,7 @@ def article(page, related: list, extra: str = "") -> str:
 
 def reports_index() -> str:
     from . import check
+    from .markets.us import check as us_check
     rows = [("Property damage", "/", "Address and date", "The day, in local time", "Every record: stations, warnings, storm reports, hail, lightning, map, raw text")]
     rows += [(TYPES[s.slug].name, TYPES[s.slug].path, "Location, date and time" if TYPES[s.slug].time_label else
               "Location and date", s.covers, s.leads) for s in REPORT_SPECS]
@@ -1450,7 +1452,7 @@ address and date. The others are short and answer one question. {PRICE} for one 
 <section class="rs"><div class="wrap"><div class="rx-main"><div><p class="eyebrow">Our standard report</p><h2>Property damage</h2>
 <p class="lede">Hail, wind, warnings and lightning for one address and date of loss, each with its distance from the
 property. {SAMPLE["pages"]} pages in the sample.</p>
-<div class="cta-row"><a class="btn btn-amber" href="{check.US_PATH}">Check an address for free</a>
+<div class="cta-row"><a class="btn btn-amber" href="{us_check.US_PATH}">Check an address for free</a>
 <a class="btn btn-ghost" href="/order">Order the report — {PRICE}</a></div></div>
 <a href="{SAMPLE["pdf"]}" target="_blank" rel="noopener"><img src="/static/sample-p1.webp" width="935" height="1210"
 alt="Page 1 of the sample property report"></a></div>
@@ -1462,7 +1464,7 @@ alt="Page 1 of the sample property report"></a></div>
 <th scope="col">What's in it</th></tr></thead><tbody>{table}</tbody></table></div></section>
 <section class="cta cta-check"><div class="wrap"><h2>Not sure which one you need?</h2><p>Check your address for free first.
 The standard report covers the whole day at any US address.</p>
-{check.form(check.US_PATH, check.US_WORDS, "/api", variant="plain")}</div></section>"""
+{check.form(us_check.US_PATH, us_check.US_WORDS, "/api", variant="plain")}</div></section>"""
 
 
 def guides_index(pages: list) -> str:

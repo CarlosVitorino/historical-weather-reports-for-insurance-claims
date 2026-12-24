@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from test_storms import PLANO, make_client
 from wxreport import check, config, geo, web
+from wxreport.markets.us import check as us_check
 from wxreport.markets.us import checkdata as checkdata_us
 from wxreport.markets.us.sources import ghcnh
 from wxreport.snapshot import SourceUnavailable
@@ -174,7 +175,7 @@ def us_sds(start: date, days: int = 3, gust_ms: float | None = 9.0, rain_mm: flo
 
 def test_us_weather_any_day():
     tz = "America/Chicago"
-    calm = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", today=date(2026, 12, 11),
+    calm = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", today=date(2026, 12, 11),
                            sds=us_sds(date(2026, 11, 30)))
     assert calm.level == "calm" and calm.title == "Nothing remarkable near this address that day."
     assert "That day near the address: 50 to 64 °F, no precipitation, strongest gust 20 mph." in calm.text
@@ -184,17 +185,17 @@ def test_us_weather_any_day():
     assert tiles["Storm reports"] == ("—", "not checked for this date")          # no storms.db: say so, not "none"
     assert [v for _, v, _, _ in calm.days] == ["20 mph · 0 in"] * 3
     assert calm.first_row[0] == "20 mph gust" and calm.more_rows == 1
-    wind = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), gust_ms=27))
+    wind = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), gust_ms=27))
     assert wind.level == "storm" and "60 mph at Mckinney Muni Ap, 12.8 mi NE" in wind.text
-    rain = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), rain_mm=2.0))
+    rain = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), rain_mm=2.0))
     assert rain.title == "Heavy rain fell near this address that day." and "1.89 in" in rain.text
-    ts = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x",
+    ts = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x",
                          sds=us_sds(date(2026, 11, 30), wx={("KADS", 24 + 20): ["+TSRA"]}))
     assert ts.title.startswith("A thunderstorm") and dict((k, v) for k, v, _ in ts.tiles)["Observed"] == "Thunderstorm"
-    cold = check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), temp=-6))
+    cold = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), temp=-6))
     assert cold.title == "It froze near this address that day."
-    assert check.us_result(None, *PLANO, tz, date(2019, 5, 1), "x").title == "The free check starts in 2020."
-    assert "No weather station" in check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=[]).title
+    assert us_check.us_result(None, *PLANO, tz, date(2019, 5, 1), "x").title == "The free check starts in 2020."
+    assert "No weather station" in us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=[]).title
 
 
 @pytest.fixture
@@ -246,14 +247,14 @@ def test_us_hooks(tmp_path):
 
 def test_form_never_holds_paid_rows():
     r = check.Result("storm", "t", "x", first_row=("2.00 in hail", "1.0 mi N of the address", "NWS"), more_rows=3)
-    html = check.result_page("1 Main St", r, check.US_PAGE, "/order", "")
+    html = check.result_page("1 Main St", r, us_check.US_PAGE, "/order", "")
     assert html.count('class="k-grey vr-blur"') == 3 and "Station name" in html     # placeholders, not data
 
 
 def test_result_previews_the_report_and_keeps_a_bar_for_phones():
     r = check.Result("storm", "t", "x", tiles=[("Gust", "61 mph", "KDCA · 3.1 mi")],
                      first_row=("61 mph gust", "KDCA · 3.1 mi", ""), more_rows=2)
-    p = replace(check.US_PAGE, scope="Thursday, December 10, 2026 · the nearest weather stations")
+    p = replace(us_check.US_PAGE, scope="Thursday, December 10, 2026 · the nearest weather stations")
     html = check.result_page(None, r, p, "/order?x=1", "", label="1 Main St, Springfield")
     doc = html[html.index('class="vr-doc"'):html.index("</article>")]
     assert "1 Main St, Springfield" in doc and "Thursday, December 10, 2026" in doc and "The nearest weather stations" in doc

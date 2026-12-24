@@ -215,8 +215,8 @@ def narratives(reports: list[dict]) -> str:
 
 def cta(day: date | None = None, where: str = "") -> str:
     """The free check, where the storm pages used to link to the order form."""
-    from ... import check   # check imports site, which imports this module's neighbours
-    return check.us_box(PRICE, day, where)
+    from . import check as us_check   # check imports site, which imports this module's neighbours
+    return us_check.us_box(PRICE, day, where)
 
 
 def major_tag(day: dict) -> str:
@@ -425,7 +425,7 @@ def day_strip(city: City, days: list[dict], selected: dict) -> str:
 
 def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], synced: str | None) -> str:
     """One storm day near the city, in full, as its own card. The page swaps this card when another day is picked."""
-    from ... import check
+    from . import check as us_check
     tz = ZoneInfo(city.tz)
     i = next(n for n, d in enumerate(days) if d is selected)
     d, latest = selected, days[0]
@@ -446,7 +446,7 @@ def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], 
     return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
 <header class="sr-ph"><p class="sr-pk">Storm near {escape(city.name)}</p>
 <h2 id="storm-title">{d["day"]:%A}, {long_date(d["day"])}</h2><div class="sr-pills">{pills}</div></header>
-{day_strip(city, days, d)}<div class="sr-pb">{figures}{status}{check.us_box(PRICE, d["day"], sticky=True)}
+{day_strip(city, days, d)}<div class="sr-pb">{figures}{status}{us_check.us_box(PRICE, d["day"], sticky=True)}
 {storm_map(d["reports"], tz, f"Map of the storm reports near {city.name} on {long_date(d['day'])}", city)}
 <h3 class="sr-pt">{plural(d["n"], "report")}</h3>{report_list(d["reports"], tz, city, top=6)}{also_hit(also)}
 {narratives(d["reports"]) if d["reviewed"] else ""}</div>

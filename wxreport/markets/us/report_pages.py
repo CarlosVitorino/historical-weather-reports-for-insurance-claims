@@ -7,6 +7,7 @@ from datetime import date
 from html import escape
 
 from ... import BRAND, check
+from . import check as us_check
 from ...content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
 from ...brand import mark_svg
 from .reporttypes import TYPES
@@ -239,7 +240,7 @@ def _body(s: Spec) -> str:
     return f"""<section class="hero rh"><div class="wrap rh-main"><div>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/reports">Reports</a> / {escape(kind.name)}</nav>
 <p class="eyebrow">{escape(kind.name)} report</p><h1>{escape(s.h1)}</h1><p class="lede">{s.lede}</p>
-<div class="hero-check">{check.us_hero(s.slug, sample_href=_pdf(s), order_href=f"/order?type={s.slug}")}</div>
+<div class="hero-check">{us_check.us_hero(s.slug, sample_href=_pdf(s), order_href=f"/order?type={s.slug}")}</div>
 <ul class="assure"><li>Any US address</li><li>Delivered in about a minute</li><li>No subscription</li></ul>
 <p class="rh-up">Updated {UPDATED:%B} {UPDATED.day}, {UPDATED.year}</p></div>
 {_sample_card(s)}</div></section>
@@ -264,7 +265,7 @@ including raw station reports and all warning text? See the <a href="/">Property
 <div class="rs-guides"><h3>Related guides</h3><ul class="glist">{guides}</ul></div></div></section>
 <section class="cta cta-check"><div class="wrap"><h2>{escape(kind.name)}: the weather at the location that day.</h2>
 <p>Check for free first. The report is {PRICE} for one PDF, from public NOAA and NWS records.</p>
-{check.form(check.US_PATH, check.US_WORDS, "/api", kind=s.slug, variant="plain")}</div></section>"""
+{check.form(us_check.US_PATH, us_check.US_WORDS, "/api", kind=s.slug, variant="plain")}</div></section>"""
 
 
 PAGES = {TYPES[s.slug].path: Page(path=TYPES[s.slug].path, title=s.title, h1=s.h1, eyebrow="Report",

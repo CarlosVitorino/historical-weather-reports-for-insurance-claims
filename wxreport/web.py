@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import (adclicks, check, warnings_page, wxwarnings, config, content, housekeeping, indexnow, legal, payments,
                seo, site)
+from .markets.us import check as us_check
 from .markets.us import storm_pages
 from .markets.us import checkdata, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
@@ -415,13 +416,13 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         the page shows a progress state and static/check.js loads the answer from /check/result."""
         if not partial:
             log_view(request, "check_view")
-        here = f"{base}{check.US_PATH}"   # gives the page its tracker (funnel: check_result, check_order)
+        here = f"{base}{us_check.US_PATH}"   # gives the page its tracker (funnel: check_result, check_order)
         q = request.query_params
         address = " ".join((q.get("address") or "").split())[:200]
         date_, lat, lon = q.get("date") or "", q.get("lat"), q.get("lon")
         kind = reporttypes.get(q.get("type")).slug if q.get("type") else ""
         yesterday = date.today() - timedelta(days=1)
-        f = lambda **k: check.form(check.US_PATH, check.US_WORDS, "/api", kind=kind, variant="plain",  # noqa: E731
+        f = lambda **k: check.form(us_check.US_PATH, us_check.US_WORDS, "/api", kind=kind, variant="plain",  # noqa: E731
                                    max_day=yesterday, **k)
         title = f"Free weather check for an address — {site.BRAND}"
 
@@ -460,11 +461,11 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             tz = timezone_for(flat, flon)
         except ValueError:
             return ask("That place isn't in the US. The check covers US addresses.", "outside_us")
-        p = replace(check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · the nearest weather stations",
+        p = replace(us_check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · the nearest weather stations",
                     buy_button=f"Get the full report · {site.PRICE}", bar_button=f"Get it · {site.PRICE}")
 
         def answer(address_or_none):
-            r = check.us_result(storm_db, flat, flon, tz, day, label, kind)
+            r = us_check.us_result(storm_db, flat, flon, tz, day, label, kind)
             store.log("check", request.state.vid, market="us", level=r.level)
             oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
                   "from": "check"}
@@ -478,18 +479,18 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         if day < checkdata.FREE_FROM or checkdata.ready(flat, flon, tz, day):
             return page(title, answer(label), url=here)
         pq = {"address": label, "date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}", "type": kind}
-        part = check.US_PART_PATH + "?" + urlencode({k: v for k, v in pq.items() if v})
+        part = us_check.US_PART_PATH + "?" + urlencode({k: v for k, v in pq.items() if v})
         return page(title, url=here, body=check.loading_page(
             label, p, part, "Reading the station measurements…",
             ["Finding the weather stations around the address", "Downloading NOAA's hourly station records",
              "Reading the day before, the day and the day after"],
             "Reading the measurements failed. Please try again in a few minutes."))
 
-    @app.get(check.US_PATH, response_class=HTMLResponse)
+    @app.get(us_check.US_PATH, response_class=HTMLResponse)
     def check_page(request: Request):
         return check_view(request)
 
-    @app.get(check.US_PART_PATH, response_class=HTMLResponse)
+    @app.get(us_check.US_PART_PATH, response_class=HTMLResponse)
     def check_part(request: Request):
         return check_view(request, partial=True)
 

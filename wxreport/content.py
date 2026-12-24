@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from . import BRAND
-from .check import us_box
+from .markets.us.check import us_box
 from .markets.us.report import MIN_DATE
 from .markets.us.storms import HISTORY_FROM
 
