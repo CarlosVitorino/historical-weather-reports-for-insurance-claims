@@ -205,17 +205,20 @@ def _faq(lang: str, price: str) -> list[tuple[str, str]]:
            f"distance and direction, and also maps every other station within {NEAR_KM} km: a more exposed station "
            "nearby may have measured more.")),
         (t("Mon assureur l'acceptera-t-il ?", "Zal mijn verzekeraar het aanvaarden?", "Will my insurer accept it?"),
-         t("C'est l'assureur qui décide, selon votre contrat. Le relevé donne les mesures de l'IRM aux stations les plus "
+         t("Vous pouvez le joindre à votre déclaration comme preuve de ce que les stations de l'IRM ont mesuré ; "
+           "votre assureur décide de ce qu'il accepte, selon votre contrat. Le relevé donne les mesures de l'IRM aux stations les plus "
            "proches, avec leur source et l'heure de chaque rafale : de quoi appuyer votre déclaration ou contester un "
            "refus. Il ne garantit ni que l'assureur l'accepte comme preuve, ni l'indemnisation. Si votre assureur exige "
            "l'attestation de l'IRM, il faut la demander à l'IRM ; en cas de doute, posez-lui la question avant "
            "d'acheter.",
-           "De verzekeraar beslist, volgens uw polis. Het rapport geeft de KMI-metingen van de dichtstbijzijnde "
+           "U kunt het bij uw schadeaangifte voegen als bewijs van wat de KMI-stations gemeten hebben; uw "
+           "verzekeraar beslist wat hij aanvaardt, volgens uw polis. Het rapport geeft de KMI-metingen van de dichtstbijzijnde "
            "stations, met hun bron en het uur van elke windstoot: om uw aangifte te staven of een weigering te "
            "betwisten. Het garandeert niet dat de verzekeraar het als bewijs aanvaardt, en ook geen vergoeding. Eist uw "
            "verzekeraar het attest van het KMI, dan moet u dat bij het KMI aanvragen; vraag het bij twijfel na voor u "
            "koopt.",
-           "The insurer decides, under your policy. The report gives the RMI's readings at the nearest stations, with "
+           "You can attach it to your claim as evidence of what the RMI's stations measured; your insurer decides "
+           "what it accepts, under your policy. The report gives the RMI's readings at the nearest stations, with "
            "their source and the time of each gust, to support your claim or challenge a refusal. It does not "
            "guarantee that the insurer accepts it as evidence, or a payout. If your insurer requires the RMI's "
            "attestation, you need to ask the RMI for it; if unsure, ask your insurer before you buy.")),
