@@ -4,6 +4,8 @@ from pathlib import Path
 
 from . import EN_PREFIX, PREFIX, report
 from ..base import Market
+from ...report.sections import METRIC
+from . import standard
 from .emails import report_email
 
 
@@ -31,5 +33,6 @@ MARKET = Market(code="fr", name="France", prefix=PREFIX, currency="EUR", languag
                 confirm_base=f"{PREFIX}/commande", status_base=f"{PREFIX}/commandes", gather=gather,
                 render=report.build_pdf, report_email=report_email,
                 prices_include_tax=True, setup_check=setup_check,
+                standard=standard.build, units=METRIC,
                 package=__package__, homes=(("fr-FR", PREFIX), ("en-FR", EN_PREFIX)),
                 private_paths=(f"{PREFIX}/commande/", f"{PREFIX}/commandes/", f"{PREFIX}/verifier", f"{EN_PREFIX}/check"))

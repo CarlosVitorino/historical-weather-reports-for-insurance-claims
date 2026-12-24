@@ -30,6 +30,10 @@ class Market:
     prices_include_tax: bool = False  # the price shown is the price paid (EU consumer rules): creem must not add tax
     # Settings the market needs once it is on sale, beyond its creem product: cfg → (problems, warnings)
     setup_check: Callable[[Any], tuple[list[str], list[str]]] | None = None
+    # The report in the common model (wxreport/report): report context → Report, and the units its readers expect
+    # (report.sections.IMPERIAL or METRIC). The standard sections print it in any of the market's languages.
+    standard: Callable[[Any], Any] | None = None
+    units: Any = None
 
     @property
     def env_suffix(self) -> str:

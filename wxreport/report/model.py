@@ -34,6 +34,7 @@ class Station:
     status: str = "ok"           # ok | no_data | unavailable
     hours: list[Hour] = field(default_factory=list)   # the local day's observations, oldest first
     precip_total_mm: float | None = None   # the day's total, when the network reports totals rather than hourly amounts
+    precip_gaps: int | None = None         # periods missing from that total; None: count the hours without an amount
 
     def _peak(self, attr: str, pick) -> tuple[datetime, float] | None:
         vals = [(h.t, getattr(h, attr)) for h in self.hours if getattr(h, attr) is not None]
@@ -59,6 +60,14 @@ class Station:
             return self.precip_total_mm
         vals = [h.precip_mm for h in self.hours if h.precip_mm is not None]
         return sum(vals) if vals else None
+
+    @property
+    def precip_partial(self) -> bool:
+        """The total leaves out periods the station did not report: it is a minimum."""
+        if self.precip_gaps is not None:
+            return self.precip_gaps > 0
+        return self.precip_total_mm is None and self.precip_mm is not None and \
+            any(h.precip_mm is None for h in self.hours)
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,13 @@
 """The common report model: both markets fill it in SI units, and a source that fails is "unavailable", never zero."""
 from datetime import date, datetime, timezone
 
+import pytest
+
 from wxreport import units
+from wxreport.markets import MARKETS
 from wxreport.markets.fr import standard as fr_standard
 from wxreport.markets.us import standard as us_standard
+from wxreport.report import sections
 from wxreport.report.model import Hour, Place, Station
 from wxreport.report.sources import read_all
 from wxreport.snapshot import SourceUnavailable
@@ -67,3 +71,44 @@ def test_fr_report_in_the_common_model(fr_ctx):  # noqa: F811
     s, t, ms = rep.peak_gust                                      # the highest of all stations, with its station
     assert ms == max(st.peak_gust[1] for st in rep.reporting if st.peak_gust) and s.peak_gust == (t, ms)
     assert all(n.licence.startswith("Licence Ouverte") for n in rep.sources)
+
+
+# -- the standard sections ---------------------------------------------------------------------------------------
+
+def _text(pdf: bytes) -> str:
+    from io import BytesIO
+    pypdf = pytest.importorskip("pypdf")
+    return "\n".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(pdf)).pages)
+
+
+def test_standard_report_us_in_english_and_imperial(us_ctx):  # noqa: F811
+    m = MARKETS["us"]
+    rep = m.standard(us_ctx)
+    pdf = sections.render(rep, "en", m.units)
+    assert pdf == sections.render(m.standard(us_ctx), "en", m.units)          # deterministic
+    text = _text(pdf)
+    assert "Historical weather report" in text and rep.report_id in text
+    assert "Highest gust measured: 70 mph" in text and "4.7 mi WSW" in text
+    assert "Tornado Warning" in text and "public domain" in text
+
+
+def test_standard_report_fr_in_both_languages(fr_ctx):  # noqa: F811
+    m = MARKETS["fr"]
+    rep = m.standard(fr_ctx)
+    fr, en = _text(sections.render(rep, "fr", m.units)), _text(sections.render(rep, "en", m.units))
+    assert "Relevé météo historique" in fr and "2 novembre 2023" in fr and "km/h" in fr and "Réf. :" in fr
+    assert "PLOUZANE" in fr and "Licence Ouverte" in fr
+    assert "Historical weather report" in en and "November 2, 2023" in en and "km/h" in en
+
+
+def test_format_marks_missing_values():
+    f = sections.Format("fr", sections.METRIC, "Europe/Paris")
+    assert f.speed(None) == "—" and f.speed(10) == "36 km/h" and f.precip(1.25) == "1,2 mm"
+    assert f.direction(225) == "SO" and sections.Format("en", sections.IMPERIAL, "UTC").temp(0) == "32 °F"
+
+
+def test_precipitation_with_gaps_is_a_minimum(us_ctx):  # noqa: F811
+    kbmg = next(s for s in us_standard.build(us_ctx).stations if s.id == us_ctx.primary.station.id)
+    assert kbmg.precip_partial                                    # 2 of 24 periods missing
+    f = sections.Format("en", sections.IMPERIAL, "UTC")
+    assert f.precip_of(kbmg).startswith("at least ")

@@ -29,7 +29,8 @@ def build(ctx: ReportContext) -> Report:
         pr = sd.precipitation(ctx.day)   # METAR totals run since the last routine report: use the station's total
         stations.append(Station(st.id, st.name, st.lat, st.lon, st.distance_mi * KM_PER_MI, st.bearing,
                                 network=sd.network, status=sd.status, hours=hours,
-                                precip_total_mm=pr[0] if pr and pr[1] else None))
+                                precip_total_mm=pr[0] if pr and pr[1] else None,
+                                precip_gaps=pr[2] if pr and pr[1] else None))
     warnings = [Warning(w.name, f"NWS {w.wfo}", w.issue, w.expire) for w in ctx.warnings]
     sources = [SourceNote(name, PUBLIC_DOMAIN, url, status_in(ctx.snap, prefix)) for name, prefix, url in SOURCES]
     return Report("us", ctx.report_id, ctx.day.day, Place(loc.input_address, loc.matched_address, loc.lat, loc.lon,

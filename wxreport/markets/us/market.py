@@ -4,6 +4,8 @@ from pathlib import Path
 from . import report
 from .reporttypes import DEFAULT
 from ..base import Market
+from ...report.sections import IMPERIAL
+from . import standard
 from .emails import report_email
 
 
@@ -15,4 +17,5 @@ def gather(order: dict, root: Path):
 MARKET = Market(code="us", name="United States", prefix="", currency="USD", languages=("en",),
                 confirm_base="/order", status_base="/orders", gather=gather, render=report.build_pdf,
                 report_email=report_email, primary=True,
+                standard=standard.build, units=IMPERIAL,
                 package=__package__, homes=(("en-US", "/"),), private_paths=("/order/", "/orders/", "/check"))
