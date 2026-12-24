@@ -9,11 +9,15 @@
   "use strict";
   /* The France pages (/fr, and in English /fr/en) use the same script: /api/fr endpoints, IGN imagery, and French
      or English text by the page's language. */
-  var FR = /^\/fr(\/|$)/.test(location.pathname);
+  /* A market can instead describe itself on the form or the confirm map (data-cfg, JSON: api, start, zoom and its
+     words; pinIn holds "{a}" for the area): Belgium does. */
+  var cfgEl = document.querySelector("[data-cfg]");
+  var CFG = cfgEl ? JSON.parse(cfgEl.getAttribute("data-cfg")) : null;
+  var FR = !CFG && /^\/fr(\/|$)/.test(location.pathname);
   var FR_EN = FR && document.documentElement.lang === "en";
-  var API = FR ? "/api/fr" : "/api";
-  var START = FR ? [46.6, 2.4] : [39.8, -98.6], START_ZOOM = FR ? 5 : 4;
-  var T = FR_EN ? {
+  var API = CFG ? CFG.api : FR ? "/api/fr" : "/api";
+  var START = CFG ? CFG.start : FR ? [46.6, 2.4] : [39.8, -98.6], START_ZOOM = CFG ? CFG.zoom : FR ? 5 : 4;
+  var T = CFG ? CFG.t : FR_EN ? {
     map: "Map", sat: "Satellite", view: "Map view",
     finding: "Finding the address at the pin…",
     outside: "That point isn't in mainland France. Reports cover mainland France and Corsica.",
@@ -63,6 +67,10 @@
     noSuggest: "Suggestions are unavailable right now. Type the full address with city and state, or click the map.",
     enter: "Enter the property address, or click the map to place a pin."
   };
+  if (CFG) {
+    var pinTpl = CFG.t.pinIn, pinNone = CFG.t.pinNone;
+    T.pinIn = function (a) { return a ? pinTpl.replace("{a}", a) : pinNone; };
+  }
 
   function layers() {
     var street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -75,12 +83,14 @@
       "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
       { maxZoom: 19, maxNativeZoom: 16, attribution: "Imagery: USGS The National Map" });
     var out = {};
-    out[T.map] = street; out[T.sat] = sat;
+    out[T.map] = street;
+    if (!CFG) out[T.sat] = sat;              // a configured market shows the street map only
     return out;
   }
 
   /* Map | Satellite toggle (a plain two-button control, styled by the page). */
   function viewToggle(map, ls) {
+    if (Object.keys(ls).length < 2) return;
     var Ctl = L.Control.extend({
       options: { position: "topright" },
       onAdd: function () {
@@ -164,8 +174,8 @@
       if (mine !== geoSeq) return;
       input.value = d.label;
       synced = true; say(hint, "");
-      var inside = FR ? d.in_fr : d.in_us;
-      var area = FR ? d.area : (d.county ? d.county + ", " + d.state : "");
+      var inside = CFG ? d.inside : FR ? d.in_fr : d.in_us;
+      var area = CFG || FR ? d.area : (d.county ? d.county + ", " + d.state : "");
       if (d.ok && !inside) say(note, T.outside, "warn");
       else say(note, T.pinIn(area));
     }).catch(function () {
