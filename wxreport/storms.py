@@ -30,6 +30,7 @@ from .geo import bearing_deg, distance_mi
 from .snapshot import _get
 from .sources.nws import IEM
 from .sources.stormevents import LISTING, _FILE, _dt
+from .assets import DATA
 
 log = logging.getLogger("wxreport.storms")
 
@@ -42,7 +43,7 @@ MAJOR_HAIL_IN = 2.0                # a "major storm" tag: hail of 2 inches or mo
 # cities, see scripts/make_cities.py). Centres are where people put them (Wikidata), not the Census internal point.
 CITY_MIN_DAYS = 3                  # a city page is indexed once the city has this many storm days
 KT_TO_MPH = 1.15078
-CITIES_CSV = Path(__file__).parent / "data" / "us_cities.csv"
+CITIES_CSV = DATA / "us_cities.csv"
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,6 @@ import os
 import shutil
 from datetime import date, datetime, timedelta, timezone
 from html import escape
-from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -22,8 +21,8 @@ from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, conten
 from . import check as fr_check, checkdata, site as fr_site
 from .departements import DEPARTEMENTS
 from ..timewin import local_day
+from ..assets import STATIC
 
-STATIC = Path(__file__).resolve().parent.parent / "static"
 EMPTY = {"towns": [], "national": []}
 
 

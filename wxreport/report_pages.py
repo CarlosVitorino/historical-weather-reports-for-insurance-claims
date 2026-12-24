@@ -5,14 +5,14 @@ import json
 from dataclasses import dataclass
 from datetime import date
 from html import escape
-from pathlib import Path
 
 from . import BRAND, check
 from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
 from .brand import mark_svg
 from .reporttypes import TYPES
+from .assets import STATIC
 
-ART = json.loads((Path(__file__).parent / "static/report-art.json").read_text())   # scripts/make_report_art.py
+ART = json.loads((STATIC / "report-art.json").read_text())   # scripts/make_report_art.py
 UPDATED = date(2026, 11, 6)
 CERTIFIED_LINK = '<a href="/certified-weather-records">certified record</a>'
 SECTION = ("Reports", "/reports")
@@ -186,7 +186,7 @@ PHOTOS = {
 
 def _pdf(s: "Spec") -> str:
     """The sample's address, changing with its content so a browser never shows an old copy."""
-    data = (Path(__file__).parent / s.sample.removeprefix("/")).read_bytes()
+    data = (STATIC / s.sample.removeprefix("/static/")).read_bytes()
     return f"{s.sample}?v={hashlib.sha256(data).hexdigest()[:8]}"
 
 

@@ -39,6 +39,7 @@ from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
 from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, NAMED_SEARCHES, STORM_KMH, WindDB, day_path, lowland,
                    named_for, slug)
+from ..assets import DATA
 
 PAGES_SINCE = date(2026, 10, 1)    # town pages are created for storms from this day on
 CITY_MIN_DAYS = 3                  # a town page is indexed once the town has this many storm days ...
@@ -50,7 +51,7 @@ RELEASE_RULES = "2"                # bump when the rules change; see release()
 LOOKALIKE_KM = 25                  # a town page is not indexed when a larger town this close ...
 LOOKALIKE_SHARE = 0.75             # ... has this share of the same storm days (both ways: Jaccard index)
 STRONG_KMH = 130                   # "violent" gusts, for the record tiles
-COMMUNES_CSV = Path(__file__).resolve().parent.parent / "data" / "fr_communes.csv"
+COMMUNES_CSV = DATA / "fr_communes.csv"
 SECTION = "/fr/tempetes"
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from wxreport import report_pages, reporttypes, timeline
+from wxreport.assets import STATIC
 from wxreport.report import InvalidRequest, build_pdf, gather
 from wxreport.sources import ghcnh
 from wxreport.sources.ghcnh import Obs
@@ -106,7 +107,7 @@ def test_report_pages_are_public_and_say_their_limits(env):  # noqa: F811
 
 
 def test_samples_exist():
-    static = Path(report_pages.__file__).parent / "static"
+    static = STATIC
     for s in report_pages.SPECS:
         assert (static / Path(s.sample).name).stat().st_size > 10_000, s.slug
 
@@ -152,7 +153,7 @@ def test_a_paid_order_builds_the_kind_it_was_ordered_as(env, monkeypatch):  # no
 
 def test_report_pages_show_their_sample_and_credit_the_photos(env):  # noqa: F811
     _, client, _ = env
-    static = Path(report_pages.__file__).parent / "static"
+    static = STATIC
     for s in report_pages.SPECS:
         html = client.get(reporttypes.TYPES[s.slug].path).text
         assert 'class="rp-chart"><svg' in html and report_pages.ART[s.slug]["facts"][0]["value"] in html

@@ -11,7 +11,6 @@ explain what that document is and how ours differs.
 import json
 from datetime import date, timedelta
 from html import escape
-from pathlib import Path
 
 from .. import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
 from ..brand import mark_svg
@@ -20,9 +19,10 @@ from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of
 from . import check as fr_check
 from . import releves
 from .releves import INDEX as REPORTS_INDEX, RELEVES, menu as report_menu
+from ..assets import STATIC
 
 SAMPLE_PDF = "/static/fr/exemple-releve.pdf"     # shown once a real sample has been generated (scripts/fr_sample.py)
-SAMPLE_MAP = Path(__file__).resolve().parent.parent / "static" / "fr" / "site-map.json"
+SAMPLE_MAP = STATIC / "fr" / "site-map.json"
 
 
 def _sample_card(lang: str = "fr") -> str | None:
@@ -198,7 +198,7 @@ PERILS_EN = {
               "Every measurement for the day before, the day and the day after, station by station, to check what "
               "the insurer relied on.", ["Challenge a refused claim", "Date an event", "Not sure which type to pick"]),
 }
-ART = Path(__file__).resolve().parent.parent / "static" / "fr" / "art.json"
+ART = STATIC / "fr" / "art.json"
 
 
 def _art() -> dict | None:
@@ -540,7 +540,7 @@ def status_text(key: str, lang: str = "fr") -> tuple[str, str]:
 def releves_index(price: str, lang: str = "fr") -> str:
     """/fr/releves (/fr/en/reports): every report, like the US /reports page."""
     t = tr(lang)
-    art = json.loads((Path(__file__).resolve().parent.parent / "static" / "fr" / "art.json").read_text())
+    art = json.loads(ART.read_text())
     rows = [(t("Relevé complet", "Full report"), home(lang),
              t("Toutes les mesures de la veille, du jour et du lendemain, pour tout sinistre",
                "Every measurement of the day before, the day and the day after, for any claim"))]
