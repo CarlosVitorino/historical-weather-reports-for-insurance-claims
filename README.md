@@ -84,7 +84,7 @@ keeps reading `sitemap.xml`.
 ### How the code is organised (markets)
 
 Shared code never names a country; it asks the order's market (`wxreport/markets/`, see
-[docs/architecture guide](https://claude.ai/artifact/4EjZ6G7XopNjKkNHxr1527) for the reasoning):
+[the architecture guide](https://claude.ai/artifact/4EjZ6G7XopNjKkNHxr1527) for the reasoning):
 
 - `wxreport/` is the shared core: config, order store, fulfilment, payments, email, snapshots, PDF primitives,
   geometry (`geo.py`), units, the page shell (`site.py`), the shared order flow (`orders.py`) and the app (`web.py`).
