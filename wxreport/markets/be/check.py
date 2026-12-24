@@ -1,0 +1,263 @@
+"""The free check for Belgium: an address and a date in, a short answer out, then the paid report.
+
+It reads the RMI stations around the address, live, from the same open-data service the report reads (rmi.collect),
+and keeps the answer on disk (data/be_check) so a second look at the same place and day is instant. It shows the
+headline: did the nearest RMI station reach the 100 km/h of the Royal Decree, the strongest gust within NEAR_KM,
+rain and temperatures. The report keeps what makes it a document: the time of each gust, every station with its
+distance and direction, the map, the hour-by-hour curve, the RMI rows as published, the PDF.
+"""
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from ...check import Page, Result, Words, check_href, form as check_form
+from ...snapshot import Snapshot
+from ...timewin import local_day
+from . import LOWER_KMH, MIN_DATE, NEAR_KM, PATHS, THRESHOLD_KMH, TZ, path as page_path, rmi, tx
+from .fmt import Fmt
+
+API = "/api/be"
+LOCALES = {"fr": "fr-BE", "nl": "nl-BE", "en": "en-GB"}
+WEEKDAYS_SHORT = {"fr": "lun.,mar.,mer.,jeu.,ven.,sam.,dim.", "nl": "ma,di,wo,do,vr,za,zo",
+                  "en": "Mon,Tue,Wed,Thu,Fri,Sat,Sun"}
+
+
+def path(lang: str) -> str:
+    return PATHS["check"][lang]
+
+
+def part_path(lang: str) -> str:
+    return path(lang) + tx(lang)("/resultat", "/resultaat", "/result")
+
+
+def yesterday() -> date:
+    return date.today() - timedelta(days=1)
+
+
+def words(lang: str) -> Words:
+    t = tx(lang)
+    return Words(t("Adresse du sinistre", "Adres van de schade", "Address of the loss"),
+                 t("Rue de la Loi 16, Bruxelles", "Veldstraat 1, Gent", "Rue de la Loi 16, Brussels"),
+                 t("Date", "Datum", "Date"), t("Vérifier gratuitement", "Gratis controleren", "Check for free"),
+                 t("Gratuit, sans inscription.", "Gratis, zonder registratie.", "Free, no sign-up."),
+                 t("Voir un exemple de relevé", "Bekijk een voorbeeldrapport", "View a sample report"),
+                 f"{page_path('home', lang)}#exemple",
+                 t("ou commander directement", "of meteen bestellen", "or order directly"), LOCALES[lang])
+
+
+def hero(lang: str, order_href: str = "") -> str:
+    return check_form(path(lang), words(lang), API, variant="hero", max_day=yesterday(), min_day=MIN_DATE,
+                      order_href=order_href)
+
+
+def plain(lang: str, address: str = "", day: date | None = None) -> str:
+    return check_form(path(lang), words(lang), API, variant="plain", max_day=yesterday(), min_day=MIN_DATE,
+                      address=address, day=day)
+
+
+# -- numbers -------------------------------------------------------------------------------------------------------
+def read(root: Path, lat: float, lon: float, day: date, now: datetime | None = None) -> list[rmi.StationDay]:
+    """The stations around the point, day before to day after, cached under root. A window that runs into the
+    present is keyed by the hour, so it is read again as data arrives; a failed read is retried next time."""
+    now = now or datetime.now(timezone.utc)
+    start = local_day(day - timedelta(days=1), TZ).start_utc
+    end = min(local_day(day + timedelta(days=1), TZ).end_utc, now)
+    live = end >= now - timedelta(minutes=1)
+    req = {"address": f"check {lat:.3f},{lon:.3f}", "date": day.isoformat(), "lat": round(lat, 3),
+           "lon": round(lon, 3), "report_type": "be-check", "event_time": now.strftime("%Y%m%d%H") if live else None}
+    snap = Snapshot.open(req, root=root)
+    stations, _ = rmi.collect(snap, lat, lon, start, end.replace(second=0, microsecond=0))
+    return stations
+
+
+def kmh(ms: float) -> int:
+    return int(round(ms * 3.6))
+
+
+def summary(sds: list[rmi.StationDay], day: date) -> dict:
+    w = local_day(day, TZ)
+    s, e = w.start_utc, w.end_utc
+    peaks = [(sd, sd.peak_gust(s, e)) for sd in sds]
+    peaks = [(sd, p) for sd, p in peaks if p is not None]
+    out = {"nearest": None, "nearest_kmh": None, "top": None, "top_kmh": None, "n": 0, "n_storm": 0,
+           "rain": None, "rain_st": None, "tmin": None, "tmax": None, "t_st": None, "any": bool(peaks)}
+    if peaks:
+        sd, p = peaks[0]
+        out["nearest"], out["nearest_kmh"] = sd.station, kmh(p.gust_ms)
+        near = [(sd, p) for sd, p in peaks if sd.station.distance_km <= NEAR_KM] or peaks[:1]
+        top_sd, top_p = max(near, key=lambda x: x[1].gust_ms)
+        out["top"], out["top_kmh"] = top_sd.station, kmh(top_p.gust_ms)
+        out["n"] = len(near)
+        out["n_storm"] = sum(1 for _, p in near if kmh(p.gust_ms) >= THRESHOLD_KMH)
+    for sd in sds:
+        total, _ = sd.precip(s, e)
+        if total is not None:
+            out["rain"], out["rain_st"] = total, sd.station
+            break
+    for sd in sds:
+        tt = sd.temps(s, e)
+        if tt and len(sd.within(s, e)) >= 18:
+            out["tmin"], out["tmax"], out["t_st"] = tt[0].temp_c, tt[1].temp_c, sd.station
+            out["any"] = True
+            break
+    out["any"] = out["any"] or out["rain_st"] is not None
+    return out
+
+
+def _at(st, f: Fmt) -> str:
+    return f"{st.name} · {f.km(st.distance_km)}"
+
+
+def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address: str, lang: str,
+           today: date | None = None) -> Result:
+    t, f = tx(lang), Fmt(lang)
+    today = today or date.today()
+    if not sds:
+        return _none(lang, "down")
+    days = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
+    by_day = {d: summary(sds, d) for d in days}
+    s = by_day[day]
+    if not s["any"]:
+        return _none(lang, "empty")
+    u = f.speed_unit
+
+    def strip_value(x: dict) -> str:
+        bits = [f"{x['nearest_kmh']} {u}"] if x["nearest_kmh"] is not None else []
+        if x["rain"] is not None:
+            bits.append(f.mm(x["rain"]).replace(f"{t(',', ',', '.')}0 mm", " mm"))
+        return " · ".join(bits) or "—"
+    strip = [(f"{WEEKDAYS_SHORT[f.lang].split(',')[d.weekday()]} {d.day} {f.t('months_short').split(',')[d.month - 1]}",
+              strip_value(x), check_href(path(lang), address, d, lat, lon), d == day)
+             for d, x in by_day.items()]
+    nst, nk, top, tk = s["nearest"], s["nearest_kmh"], s["top"], s["top_kmh"]
+    none = t("pas de mesure", "geen meting", "no reading")
+    tiles = [
+        (t("Station la plus proche", "Dichtstbijzijnde station", "Nearest station"),
+         f"{nk} {u}" if nst else "—", _at(nst, f) if nst else none),
+        (t(f"Plus forte rafale à {NEAR_KM} km", f"Hoogste windstoot binnen {NEAR_KM} km",
+           f"Strongest gust within {NEAR_KM} km"), f"{tk} {u}" if top else "—", _at(top, f) if top else none),
+        (t("Pluie sur la journée", "Neerslag over de dag", "Rain over the day"),
+         f.mm(s["rain"]) if s["rain_st"] else "—", _at(s["rain_st"], f) if s["rain_st"] else none),
+        (t("Températures", "Temperaturen", "Temperatures"),
+         f"{f.num(s['tmin'])} / {f.num(s['tmax'])} °C" if s["t_st"] else "—", _at(s["t_st"], f) if s["t_st"] else none),
+    ]
+    if nst is None:
+        level = "calm"
+        title = t("Aucune rafale publiée par les stations proches ce jour-là.",
+                  "Geen windstoten gepubliceerd door de stations in de buurt die dag.",
+                  "No gusts published by the nearby stations that day.")
+        lead = ""
+    elif nk >= THRESHOLD_KMH:
+        level = "storm"
+        title = t(f"La station de l'IRM la plus proche a mesuré {nk} {u} : au-delà des 100 km/h.",
+                  f"Het dichtstbijzijnde KMI-station mat {nk} {u}: boven de 100 km/u.",
+                  f"The nearest RMI station measured {nk} {u}: above 100 km/h.")
+        lead = t(f"{nst.name}, à {f.km(nst.distance_km)} de votre adresse. C'est le critère de la tempête dans les "
+                 f"contrats incendie belges (arrêté royal du 24 décembre 1992) ; votre contrat peut être plus "
+                 f"favorable.",
+                 f"{nst.name}, op {f.km(nst.distance_km)} van uw adres. Dat is het stormcriterium van de Belgische "
+                 f"brandpolissen (koninklijk besluit van 24 december 1992); uw polis kan gunstiger zijn.",
+                 f"{nst.name}, {f.km(nst.distance_km)} from your address. That is the storm test of Belgian fire "
+                 f"policies (Royal Decree of 24 December 1992); your policy may be more generous.")
+    elif tk >= THRESHOLD_KMH:
+        level = "wind"
+        title = t(f"{tk} {u} près de chez vous, mais {nk} {u} à la station la plus proche.",
+                  f"{tk} {u} in uw buurt, maar {nk} {u} aan het dichtstbijzijnde station.",
+                  f"{tk} {u} near you, but {nk} {u} at the nearest station.")
+        lead = t(f"{top.name} ({f.km(top.distance_km)}) a dépassé 100 km/h ; {nst.name} ({f.km(nst.distance_km)}) "
+                 f"non. Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h ou sur d'autres preuves : le relevé "
+                 f"donne chaque station, avec l'heure de chaque rafale.",
+                 f"{top.name} ({f.km(top.distance_km)}) kwam boven 100 km/u; {nst.name} ({f.km(nst.distance_km)}) "
+                 f"niet. Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u of op ander bewijs: het rapport geeft "
+                 f"elk station, met het uur van elke windstoot.",
+                 f"{top.name} ({f.km(top.distance_km)}) passed 100 km/h; {nst.name} ({f.km(nst.distance_km)}) did "
+                 f"not. Many insurers pay from {LOWER_KMH} km/h or on other evidence: the report gives every "
+                 f"station, with the time of each gust.")
+    elif nk >= LOWER_KMH or tk >= LOWER_KMH:
+        level = "wind"
+        title = t("Un coup de vent a été mesuré près de chez vous, sous les 100 km/h.",
+                  "Er werd een stevige wind gemeten in uw buurt, onder de 100 km/u.",
+                  "Strong wind was measured near you, below 100 km/h.")
+        lead = t(f"Jusqu'à {max(nk, tk)} {u}. Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h : le relevé "
+                 f"compare chaque station aux deux seuils.",
+                 f"Tot {max(nk, tk)} {u}. Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u: het rapport legt "
+                 f"elk station naast beide drempels.",
+                 f"Up to {max(nk, tk)} {u}. Many insurers pay from {LOWER_KMH} km/h: the report compares every "
+                 f"station with both thresholds.")
+    else:
+        level = "calm"
+        title = t("Pas de vent de tempête près de chez vous ce jour-là.",
+                  "Geen stormwind in uw buurt die dag.", "No storm-force wind near your address that day.")
+        lead = t(f"Rafale la plus forte : {tk} {u} à {top.name}.", f"Hoogste windstoot: {tk} {u} in {top.name}.",
+                 f"Strongest gust: {tk} {u} at {top.name}.")
+    first = None
+    if top:
+        first = (f"{tk} {u}", t(f"{top.name} · à {f.km(top.distance_km)}", f"{top.name} · op {f.km(top.distance_km)}",
+                                f"{top.name} · {f.km(top.distance_km)} away"),
+                 t(f"{top.altitude:.0f} m d'altitude", f"{top.altitude:.0f} m hoogte",
+                   f"{top.altitude:.0f} m above sea level") if top.altitude is not None else "")
+    more = max(len([sd for sd in sds if sd.station.distance_km <= NEAR_KM * 2]) - 1, 0) if first else 0
+    return Result(level, title, lead, tiles, strip, first, more)
+
+
+def _none(lang: str, why: str) -> Result:
+    t = tx(lang)
+    full = t(f"Le relevé complet lit les données de l'IRM pour toute date depuis {MIN_DATE.year}.",
+             f"Het volledige rapport leest de KMI-gegevens voor elke datum sinds {MIN_DATE.year}.",
+             f"The full report reads the RMI's data for any date since {MIN_DATE.year}.")
+    if why == "down":
+        return Result("none", t("L'IRM ne répond pas pour le moment.", "Het KMI antwoordt momenteel niet.",
+                                "The RMI isn't answering right now."),
+                      t("Réessayez dans quelques minutes. ", "Probeer het over enkele minuten opnieuw. ",
+                        "Please try again in a few minutes. ") + full)
+    return Result("none", t("Aucune station de l'IRM proche n'a de mesure ce jour-là.",
+                            "Geen KMI-station in de buurt heeft een meting voor die dag.",
+                            "No nearby RMI station has a reading for that day."), full)
+
+
+def page(lang: str, price: str, day: date) -> Page:
+    t, f = tx(lang), Fmt(lang)
+    when = f.date_long(day)
+    return Page(
+        eyebrow=t("Vérification gratuite", "Gratis controle", "Free check"),
+        scope=t(f"{when[:1].upper() + when[1:]} · stations de l'IRM autour de l'adresse",
+                f"{when[:1].upper() + when[1:]} · KMI-stations rond het adres",
+                f"{when} · RMI stations around the address"),
+        list_title=t("Station par station, dans le relevé", "Station per station, in het rapport",
+                     "Station by station, in the report"),
+        list_sub=t("L'heure de chaque rafale, la distance et la direction depuis votre adresse.",
+                   "Het uur van elke windstoot, de afstand en richting vanaf uw adres.",
+                   "The time of each gust, distance and direction from your address."),
+        buy_kicker=t("Relevé complet · PDF", "Volledig rapport · pdf", "Full report · PDF"),
+        buy_title=t("Le document à joindre à votre déclaration", "Het document bij uw schadeaangifte",
+                    "The document for your insurance claim"),
+        buy_points=[t("La station la plus proche face aux 100 km/h, avec l'heure de la rafale",
+                      "Het dichtstbijzijnde station tegenover de 100 km/u, met het uur van de windstoot",
+                      "The nearest station against 100 km/h, with the time of the gust"),
+                    t("Chaque station, sa distance et sa direction, sur une carte",
+                      "Elk station, zijn afstand en richting, op een kaart",
+                      "Every station, its distance and direction, on a map"),
+                    t("Les mesures de 10 minutes de l'IRM, telles que publiées",
+                      "De 10-minutenmetingen van het KMI, zoals gepubliceerd",
+                      "The RMI's 10-minute readings, as published"),
+                    t("En français, néerlandais ou anglais, prêt à envoyer",
+                      "In het Nederlands, Frans of Engels, klaar om te versturen",
+                      "In French, Dutch or English, ready to send")],
+        buy_button=t(f"Obtenir le relevé · {price}", f"Rapport bestellen · {price}", f"Get the report · {price}"),
+        buy_fine=t("Adresse et date déjà remplies, il ne reste que votre e-mail. Ce résumé gratuit n'est pas une "
+                   "attestation.", "Adres en datum zijn al ingevuld, alleen uw e-mail ontbreekt nog. Deze gratis "
+                   "samenvatting is geen attest.", "Address and date already filled in: only your email is left. "
+                   "This free summary is not an attestation."),
+        sample=t("Voir un exemple", "Bekijk een voorbeeld", "View a sample"),
+        sample_href=f"{page_path('home', lang)}#exemple",
+        again=t("Vérifier une autre adresse ou une autre date", "Een ander adres of een andere datum controleren",
+                "Check another address or date"),
+        days_label=t("Jours voisins", "Dagen ervoor en erna", "Neighbouring days"),
+        doc_title=t("Relevé météo à l'adresse", "Weerrapport voor het adres", "Weather report for the address"),
+        doc_tag=t("Aperçu", "Voorbeeld", "Preview"),
+        doc_labels=(t("Adresse", "Adres", "Address"), t("Date", "Datum", "Date"), t("Sources", "Bronnen", "Sources")),
+        doc_more=t("+ {n} autre{s} station{s} dans le relevé, avec l'heure de chaque rafale",
+                   "+ {n} andere station(s) in het rapport, met het uur van elke windstoot",
+                   "+ {n} more station{s} in the report, with the time of each gust"),
+        doc_aria=t("Aperçu de votre relevé", "Voorbeeld van uw rapport", "Preview of your report"),
+        bar_title=t("Votre relevé PDF", "Uw pdf-rapport", "Your PDF report"),
+        bar_button=t("L'obtenir", "Bestellen", "Get it"))
