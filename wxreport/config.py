@@ -1,7 +1,7 @@
 """Settings from the environment (or a local .env file). Nothing secret is ever committed."""
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -22,6 +22,7 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
             os.environ.setdefault(k.strip(), v)
 
 
+DEFAULT_PRICE_CENTS = 999
 DEFAULT_FROM = "Weather Evidence <report@weatherevidence.com>"   # a sender on the domain verified in Resend
 
 
@@ -29,9 +30,7 @@ DEFAULT_FROM = "Weather Evidence <report@weatherevidence.com>"   # a sender on t
 class Settings:
     base_url: str
     data_dir: Path
-    price_cents: int
     creem_api_key: str
-    creem_product_id: str
     creem_webhook_secret: str
     creem_api_base: str
     resend_api_key: str
@@ -51,26 +50,38 @@ class Settings:
     storm_sync: bool = True      # keep Storm Reports current from inside the server (STORM_SYNC=0 to turn off)
     warnings_sync: bool = True   # refresh /warnings every 15 min from NWS and MeteoAlarm (WARNINGS_SYNC=0 to turn off)
     umami_website_id: str = ""  # Umami (stats.huntingapps.io) website id; empty: no tracker, e.g. in development
-    creem_product_id_fr: str = ""   # the French report: a creem product priced in EUR
-    price_cents_fr: int = 999       # shown on the French pages, in euro cents incl. VAT (creem charges the product)
+    # Per market (wxreport/markets), by market code: the creem product that charges its report, and the price its pages
+    # show, in cents of the market's currency (EU markets: VAT included). Env: CREEM_PRODUCT_ID and PRICE_CENTS for the
+    # US, CREEM_PRODUCT_ID_<CODE> and PRICE_CENTS_<CODE> for the others (CREEM_PRODUCT_ID_FR, PRICE_CENTS_FR).
+    products: dict = field(default_factory=dict)
+    prices: dict = field(default_factory=dict)
     indexnow_key: str = ""          # IndexNow (Bing): served at /<key>.txt; empty: no IndexNow submissions
     ads_targets_key: str = ""       # secret for /api/fr/ads-targets.json (Google Ads Script); empty: endpoint off
     ads_conversion_name: str = "Purchase"   # the Google Ads conversion action that paid orders are imported into
 
-    @property
-    def payments_ready(self) -> bool:
-        return bool(self.creem_api_key and self.creem_product_id and self.creem_webhook_secret)
+    def product_id(self, market: str) -> str:
+        return self.products.get(market, "")
 
-    @property
-    def payments_ready_fr(self) -> bool:
-        return bool(self.creem_api_key and self.creem_product_id_fr and self.creem_webhook_secret)
+    def price_cents(self, market: str) -> int:
+        return self.prices.get(market, DEFAULT_PRICE_CENTS)
 
-    def product_for(self, market: str) -> str:
-        return self.creem_product_id_fr if market == "fr" else self.creem_product_id
+    def checkout_ready(self, market: str) -> bool:
+        """creem can charge this market's report: the key, its product and the webhook secret are all set."""
+        return bool(self.creem_api_key and self.product_id(market) and self.creem_webhook_secret)
 
     @property
     def email_ready(self) -> bool:
         return bool(self.resend_api_key and self.resend_from)
+
+
+def per_market(name: str) -> dict[str, str]:
+    """NAME (the US) and NAME_<CODE> (another market) from the environment → {market code: value}, empty ones left out."""
+    out = {}
+    for k, v in os.environ.items():
+        code = "us" if k == name else k[len(name) + 1:].lower() if k.startswith(name + "_") else ""
+        if len(code) == 2 and code.isalpha() and v.strip():
+            out[code] = v.strip()
+    return out
 
 
 def load() -> Settings:
@@ -83,9 +94,7 @@ def load() -> Settings:
     return Settings(
         base_url=os.environ.get("BASE_URL", "http://localhost:8000").rstrip("/"),
         data_dir=Path(os.environ.get("DATA_DIR", "data")),
-        price_cents=int(os.environ.get("PRICE_CENTS", "999")),
         creem_api_key=key,
-        creem_product_id=os.environ.get("CREEM_PRODUCT_ID", ""),
         creem_webhook_secret=os.environ.get("CREEM_WEBHOOK_SECRET", ""),
         creem_api_base=os.environ.get("CREEM_API_BASE", default_base).rstrip("/"),
         resend_api_key=os.environ.get("RESEND_API_KEY", ""),
@@ -105,8 +114,8 @@ def load() -> Settings:
         storm_sync=os.environ.get("STORM_SYNC", "1").strip() not in ("0", "false", "no", ""),
         warnings_sync=os.environ.get("WARNINGS_SYNC", "1").strip() not in ("0", "false", "no", ""),
         umami_website_id=os.environ.get("UMAMI_WEBSITE_ID", "").strip(),
-        creem_product_id_fr=os.environ.get("CREEM_PRODUCT_ID_FR", "").strip(),
-        price_cents_fr=int(os.environ.get("PRICE_CENTS_FR", "999")),
+        products=per_market("CREEM_PRODUCT_ID"),
+        prices={k: int(v) for k, v in per_market("PRICE_CENTS").items()},
         indexnow_key=os.environ.get("INDEXNOW_KEY", "").strip(),
         ads_targets_key=os.environ.get("ADS_TARGETS_KEY", "").strip(),
         ads_conversion_name=os.environ.get("ADS_CONVERSION_NAME", "Purchase").strip() or "Purchase",

@@ -7,7 +7,7 @@ import base64
 
 import requests
 
-from . import BRAND, PRODUCT, SUPPORT_EMAIL
+from . import BRAND, SUPPORT_EMAIL
 from .config import Settings
 
 RESEND = "https://api.resend.com/emails"

@@ -33,7 +33,7 @@ class FakeResp:
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, creem_api_key="creem_test_k",
-                  creem_product_id="prod_1", creem_webhook_secret=SECRET, creem_api_base="https://test-api.creem.io",
+                  products={"us": "prod_1"}, creem_webhook_secret=SECRET, creem_api_base="https://test-api.creem.io",
                   resend_api_key="re_k", resend_from="Reports <r@test>", admin_password="pw", fake_payments=False)
     posts = []
 
@@ -213,7 +213,7 @@ def test_geocode_and_reverse_endpoints(env, monkeypatch):
 def test_development_skips_creem_even_when_configured(env, monkeypatch):
     app, _, _ = env
     cfg = replace(app.state.cfg, fake_payments=True)
-    assert cfg.payments_ready
+    assert cfg.checkout_ready("us")
     monkeypatch.setattr(web.payments, "create_checkout", lambda *a: pytest.fail("creem was called"))
     app2 = web.create_app(cfg, app.state.store)
     client = TestClient(app2)

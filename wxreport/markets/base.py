@@ -23,6 +23,15 @@ class Market:
     render: Callable[[Any], bytes]
     # (order row, matched address, PDF, download link) → a Resend message body without "from"
     report_email: Callable[[dict, str, bytes, str], dict]
+    primary: bool = False             # the site's main market: `wxreport check` fails while it cannot be paid
+    prices_include_tax: bool = False  # the price shown is the price paid (EU consumer rules): creem must not add tax
+    # Settings the market needs once it is on sale, beyond its creem product: cfg → (problems, warnings)
+    setup_check: Callable[[Any], tuple[list[str], list[str]]] | None = None
+
+    @property
+    def env_suffix(self) -> str:
+        """How the market's settings are named: CREEM_PRODUCT_ID (primary market), CREEM_PRODUCT_ID_FR."""
+        return "" if self.primary else f"_{self.code.upper()}"
 
     def confirm_path(self, oid: str, token: str) -> str:
         return f"{self.confirm_base}/{oid}/{token}"

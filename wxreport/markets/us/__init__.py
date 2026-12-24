@@ -14,4 +14,4 @@ def gather(order: dict, root: Path):
 
 MARKET = Market(code="us", name="United States", prefix="", currency="USD", languages=("en",),
                 confirm_base="/order", status_base="/orders", gather=gather, render=report.build_pdf,
-                report_email=report_email)
+                report_email=report_email, primary=True)

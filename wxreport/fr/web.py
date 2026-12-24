@@ -106,7 +106,7 @@ def has_sample() -> bool:
 
 
 def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
-    guides, pages = content.pages(price_label(cfg.price_cents_fr))
+    guides, pages = content.pages(price_label(cfg.price_cents("fr")))
     out = [(PREFIX, content.UPDATED), (f"{PREFIX}/commande", content.UPDATED), (f"{PREFIX}/guides", content.UPDATED),
            *((p.path, p.updated) for p in pages.values()), *((p, legal.UPDATED) for p in legal.PAGES),
            *((r.path, releves.UPDATED) for r in releves.RELEVES),
@@ -137,8 +137,8 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
 def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "wind.WindDB | None",
              warnings=None) -> None:
     base = cfg.base_url
-    price = price_label(cfg.price_cents_fr)
-    prices = {lang: price_text(cfg.price_cents_fr, lang) for lang in ("fr", "en")}
+    price = price_label(cfg.price_cents("fr"))
+    prices = {lang: price_text(cfg.price_cents("fr"), lang) for lang in ("fr", "en")}
     guides, pages = content.pages(price)
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
@@ -163,7 +163,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                     fr_site.landing(price, has_sample()), url=f"{base}{PREFIX}", index=True, map_assets=True,
                     alternates=home_alternates(base),
                     jsonld=[{"@context": "https://schema.org", "@type": "Organization", "@id": f"{base}/#org",
-                             "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents_fr)],
+                             "name": "Weather Evidence", "url": f"{base}/"}, seo_product(base, cfg.price_cents("fr"))],
                     description=f"Vent, pluie, grêle, gel, neige, brouillard et vigilances Météo-France à votre "
                                 f"adresse le jour du sinistre, station par station. Alternative au certificat "
                                 f"d'intempérie : {price}, PDF en une minute.")
@@ -740,7 +740,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         return {"fr": f"{path}?lang=fr", "en": f"{path}?lang=en"}
 
     def confirm_page(o, oid, token, error=""):
-        ready = cfg.payments_ready_fr or cfg.fake_payments
+        ready = cfg.checkout_ready("fr") or cfg.fake_payments
         lang = lang_of(o.get("lang"))
         t = tr(lang)
         return inner(t("Vérifiez votre commande", "Check your order"), t("Vérifiez votre commande", "Check your order"),
@@ -773,11 +773,11 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         store.log("checkout_click", request.state.vid, oid, market="fr")
         if cfg.fake_payments:
             if store.transition(oid, ("draft", "checkout"), "paid", paid_at=store_mod.now(),
-                                amount_cents=cfg.price_cents_fr, currency="EUR", creem_order_id="fake"):
-                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents_fr, fake=True)
+                                amount_cents=cfg.price_cents("fr"), currency="EUR", creem_order_id="fake"):
+                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents("fr"), fake=True)
                 fulfiller.submit(oid)
             return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
-        if not cfg.payments_ready_fr:
+        if not cfg.checkout_ready("fr"):
             raise HTTPException(503, "Paiement non configuré.")
         try:
             co = payments.create_checkout(cfg, o)
@@ -805,7 +805,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
         where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
                  f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
 
-        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents_fr, o["currency"] or "EUR", "fr") \
+        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents("fr"), o["currency"] or "EUR", "fr") \
             if s in ("paid", "generating", "ready", "failed") else ""
 
         def show(title, kind, head, text, refresh=None):

@@ -44,7 +44,7 @@ def _mediation(cfg: Settings) -> str:
 
 
 def cgv(cfg: Settings) -> Page:
-    price = price_label(cfg.price_cents_fr)
+    price = price_label(cfg.price_cents("fr"))
     return Page(
         path=f"{PREFIX}/cgv", title=f"Conditions générales de vente — {BRAND}", h1="Conditions générales de vente",
         eyebrow="Informations légales", updated=UPDATED,
@@ -214,7 +214,7 @@ def _draft_en(cfg: Settings) -> str:
 
 
 def cgv_en(cfg: Settings) -> Page:
-    price = price_text(cfg.price_cents_fr, "en")
+    price = price_text(cfg.price_cents("fr"), "en")
     return Page(
         path=link(f"{PREFIX}/cgv", "en"), title=f"Terms of sale (France) — {BRAND}", h1="Terms of sale",
         eyebrow="Legal", updated=UPDATED,

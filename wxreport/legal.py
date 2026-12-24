@@ -19,7 +19,7 @@ MAIL = f'<a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a>'
 
 
 def _price(cfg: Settings) -> str:
-    return f"${cfg.price_cents / 100:.2f}"
+    return f"${cfg.price_cents('us') / 100:.2f}"
 
 
 def _owner(cfg: Settings) -> str:

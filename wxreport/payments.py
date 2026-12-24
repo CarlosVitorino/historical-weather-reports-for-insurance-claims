@@ -20,7 +20,7 @@ class PaymentError(Exception):
 def create_checkout(cfg: Settings, order: dict) -> dict:
     from .markets import of
     body = {
-        "product_id": cfg.product_for(order["market"]),
+        "product_id": cfg.product_id(order["market"]),
         "request_id": order["id"],
         "success_url": cfg.base_url + of(order).status_path(order["id"], order["token"]),
         "customer": {"email": order["email"]},
@@ -40,10 +40,10 @@ def create_checkout(cfg: Settings, order: dict) -> dict:
     return data
 
 
-def get_product(cfg: Settings, product_id: str | None = None) -> dict:
+def get_product(cfg: Settings, product_id: str) -> dict:
     """GET /v1/products/{id}: proves the key works against this base URL and shows what buyers will be charged."""
     try:
-        r = requests.get(f"{cfg.creem_api_base}/v1/products/{product_id or cfg.creem_product_id}", timeout=30,
+        r = requests.get(f"{cfg.creem_api_base}/v1/products/{product_id}", timeout=30,
                          headers={"x-api-key": cfg.creem_api_key, "Accept": "application/json"})
     except requests.RequestException as e:
         raise PaymentError(f"creem unreachable: {e}") from e

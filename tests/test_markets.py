@@ -25,3 +25,15 @@ def test_every_market_is_registered_under_its_code():
     assert all(code == m.code for code, m in MARKETS.items())
     assert of({"market": "fr"}).status_path("ord_1", "t") == "/fr/commandes/ord_1/t"
     assert of({"market": "us"}).confirm_path("ord_1", "t") == "/order/ord_1/t"
+
+
+def test_settings_are_read_per_market(monkeypatch):
+    from wxreport import config
+    monkeypatch.setenv("CREEM_PRODUCT_ID", "prod_us")
+    monkeypatch.setenv("CREEM_PRODUCT_ID_FR", "prod_fr")
+    monkeypatch.setenv("PRICE_CENTS_FR", "1499")
+    monkeypatch.delenv("PRICE_CENTS", raising=False)
+    cfg = config.load()
+    assert cfg.product_id("us") == "prod_us" and cfg.product_id("fr") == "prod_fr"
+    assert cfg.price_cents("fr") == 1499 and cfg.price_cents("us") == config.DEFAULT_PRICE_CENTS
+    assert cfg.product_id("be") == "" and MARKETS["fr"].env_suffix == "_FR" and MARKETS["us"].env_suffix == ""

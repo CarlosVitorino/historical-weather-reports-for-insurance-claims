@@ -31,7 +31,7 @@ from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
 from .timewin import local_day, timezone_for
 from .fr import storms as fr_storms, web as fr_web, wind as fr_wind
-from .markets import US, of as market_of
+from .markets import MARKETS, US, of as market_of
 import os
 
 PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/", "/fr/commande/",
@@ -168,7 +168,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         return HTMLResponse(site.layout(
                     f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
                     url=f"{base}/", index=True, alternates=fr_web.home_alternates(base),
-                    jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents)],
+                    jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents("us"))],
                     description="Hail, wind and storm records for one US address and date of loss: measured gusts "
                                 "at named stations, NWS warnings, storm reports, radar hail and lightning, each with "
                                 f"its distance from the property. {site.PRICE} PDF in about a minute."))
@@ -571,9 +571,9 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         at = f", {o['event_time']}" if o["event_time"] else ""
         how = (f"map pin at {o['lat']:.5f}, {o['lon']:.5f}" if o["lat"] is not None
                else "US Census Geocoder address match")
-        unavailable = "" if (cfg.payments_ready or cfg.fake_payments) else \
+        unavailable = "" if (cfg.checkout_ready("us") or cfg.fake_payments) else \
             '<p class="err">Payments are not configured on this server yet.</p>'
-        price = f"${cfg.price_cents / 100:.2f}"
+        price = f"${cfg.price_cents('us') / 100:.2f}"
         ads_box = adclicks.consent_box("en") if any(o.get(k) for k in adclicks.KEYS) else ""
         lat, lon = o.get("site_lat"), o.get("site_lon")
         cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}" role="img" '
@@ -601,12 +601,12 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
         adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
         store.log("checkout_click", request.state.vid, oid)
         if cfg.fake_payments:
-            if store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=cfg.price_cents,
+            if store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=cfg.price_cents("us"),
                                 currency="USD", creem_order_id="fake"):
-                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents, fake=True)
+                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents("us"), fake=True)
                 fulfiller.submit(oid)
             return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
-        if not cfg.payments_ready:
+        if not cfg.checkout_ready("us"):
             raise HTTPException(503, "Payments are not configured.")
         try:
             co = payments.create_checkout(cfg, o)
@@ -639,7 +639,7 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
         s = o["status"]
         where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
 
-        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents, o["currency"], "us") \
+        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents("us"), o["currency"], "us") \
             if s in ("paid", "generating", "ready", "failed") else ""
 
         def show(title, kind, head, text, refresh=None):
@@ -695,7 +695,7 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
         if etype == "checkout.completed" and oid and store.get(oid):
             order = obj.get("order") or {}
             product = order.get("product") or (obj.get("product") or {}).get("id")
-            if product and product not in (cfg.creem_product_id, cfg.creem_product_id_fr):   # another creem product
+            if product and product not in cfg.products.values():   # another creem product
                 store.log("webhook_ignored", order_id=oid, event=etype, product=product)
                 return {"ok": True, "ignored": "other product"}
             amount = order.get("amount_paid", order.get("amount"))
@@ -747,7 +747,7 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
 
     @app.get("/healthz")
     def healthz():
-        return {"ok": True, "payments": cfg.payments_ready, "email": cfg.email_ready}
+        return {"ok": True, "payments": {code: cfg.checkout_ready(code) for code in MARKETS}, "email": cfg.email_ready}
 
     # -- admin ------------------------------------------------------------------------------
     def admin_auth(request: Request, creds: HTTPBasicCredentials = Depends(security)):
