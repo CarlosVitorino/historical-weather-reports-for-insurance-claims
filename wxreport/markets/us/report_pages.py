@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from datetime import date
 from html import escape
 
-from . import BRAND, check
-from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
-from .brand import mark_svg
+from ... import BRAND, check
+from ...content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
+from ...brand import mark_svg
 from .reporttypes import TYPES
-from .assets import STATIC
+from ...assets import STATIC
 
 ART = json.loads((STATIC / "report-art.json").read_text())   # scripts/make_report_art.py
 UPDATED = date(2026, 11, 6)

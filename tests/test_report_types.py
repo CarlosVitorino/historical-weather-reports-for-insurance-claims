@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from wxreport import report_pages, reporttypes, timeline
+from wxreport.markets.us import report_pages, reporttypes, timeline
 from wxreport.assets import STATIC
-from wxreport.report import InvalidRequest, build_pdf, gather
-from wxreport.sources import ghcnh
-from wxreport.sources.ghcnh import Obs
+from wxreport.markets.us.report import InvalidRequest, build_pdf, gather
+from wxreport.markets.us.sources import ghcnh
+from wxreport.markets.us.sources.ghcnh import Obs
 
 from test_seo import BANNED
 from test_web import env  # noqa: F401  (fixture)
@@ -131,7 +131,7 @@ def test_a_kind_with_a_time_needs_one(env):  # noqa: F811
 
 def test_a_paid_order_builds_the_kind_it_was_ordered_as(env, monkeypatch):  # noqa: F811
     from test_web import ADDR as ORDER_ADDR
-    from wxreport import report as us_report
+    from wxreport.markets.us import report as us_report
     app, client, _ = env
     asked = {}
 
@@ -167,7 +167,7 @@ def test_report_pages_show_their_sample_and_credit_the_photos(env):  # noqa: F81
 
 def test_charts_survive_empty_data():
     from datetime import timezone as tz
-    from wxreport import charts
+    from wxreport.markets.us import charts
     t = datetime(2024, 1, 15, 14, tzinfo=tz.utc)
     assert charts.hail([], "America/Chicago", str) is None
     assert charts.hour_columns([timeline.Hour(t)], t, "America/Chicago", "accident") is None
@@ -181,7 +181,7 @@ def test_charts_survive_empty_data():
 
 def test_warnings_look_back_past_the_date():
     """A warning issued days before the date is still in force on it."""
-    from wxreport.sources import nws
+    from wxreport.markets.us.sources import nws
     from wxreport.timewin import local_day
     from datetime import date
 
@@ -202,7 +202,7 @@ def test_warnings_look_back_past_the_date():
 
 @pytest.mark.parametrize("slug", [s for s in reporttypes.TYPES if s != reporttypes.DEFAULT])
 def test_a_short_report_leaves_out_the_rest(slug, monkeypatch):
-    from wxreport import sections
+    from wxreport.markets.us import sections
     ctx = replace(gather(ADDR, DAY, root=FIXTURES, offline=True), kind=reporttypes.TYPES[slug],
                   event_utc=datetime(2026, 2, 19, 13, 0, tzinfo=timezone.utc))
     for part in ("stations", "warnings", "lsrs", "storm_events", "hail_lightning", "appendices", "findings", "sources"):
@@ -212,7 +212,7 @@ def test_a_short_report_leaves_out_the_rest(slug, monkeypatch):
 
 
 def test_marked_hail_rows_are_always_listed():
-    from wxreport import focus
+    from wxreport.markets.us import focus
     records = [{"t": T0, "what": "Radar estimate", "size": 2.0 + i / 10, "dist": 9.0, "where": "", "detail": ""} for i in range(20)]
     records.append({"t": T0, "what": "Radar estimate", "size": 0.75, "dist": 0.8, "where": "", "detail": ""})
     big, close = focus._key_hail(records)

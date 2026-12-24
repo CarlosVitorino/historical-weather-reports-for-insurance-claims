@@ -4,11 +4,13 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import RENDER_VERSION, areamap, reporttypes, timeline
+from ... import areamap
+from . import ID_PREFIX, RENDER_VERSION
+from . import reporttypes, timeline
 from .geocode import Location, locate
-from .snapshot import DEFAULT_ROOT, Snapshot, report_id
+from ...snapshot import DEFAULT_ROOT, Snapshot, report_id
 from .sources import ghcnh, nws, stormevents, swdi
-from .timewin import LocalDay, local_day
+from ...timewin import LocalDay, local_day
 
 
 class InvalidRequest(Exception):
@@ -112,7 +114,7 @@ def gather(address: str, day_str: str, lat: float | None = None, lon: float | No
         near = ctx.primary.station.distance_mi if ctx.primary else None
         ctx.area = areamap.collect(snap, areamap.plan(loc.lat, loc.lon, near))
     snap.freeze()
-    ctx.report_id = report_id(day.isoformat(), snap, RENDER_VERSION)
+    ctx.report_id = report_id(day.isoformat(), snap, RENDER_VERSION, prefix=ID_PREFIX)
     return ctx
 
 

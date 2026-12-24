@@ -6,9 +6,9 @@ from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Flowable, Paragraph, Table, TableStyle
 from reportlab.lib.styles import ParagraphStyle
 
-from . import areamap, pdf
+from ... import areamap, pdf
 from .report import ReportContext
-from .timewin import fmt_local
+from ...timewin import fmt_local
 
 AMBER, AMBER_LINE = colors.HexColor("#f2a93b"), colors.HexColor("#c9821a")
 RED, BLUE, NAVY = colors.HexColor("#d9442e"), colors.HexColor("#3d7fc2"), colors.HexColor("#12263f")

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from wxreport import units
-from wxreport.report import build_pdf, gather
+from wxreport.markets.us import units
+from wxreport.markets.us.report import build_pdf, gather
 
 FIXTURES = Path(__file__).parent / "fixtures" / "snapshots"
 ADDR, DAY = "401 N College Ave, Bloomington, IN", "2026-02-19"

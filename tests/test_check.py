@@ -7,8 +7,9 @@ import requests
 from fastapi.testclient import TestClient
 
 from test_storms import PLANO, make_client
-from wxreport import check, checkdata as checkdata_us, config, geo, web
-from wxreport.sources import ghcnh
+from wxreport import check, config, geo, web
+from wxreport.markets.us import checkdata as checkdata_us
+from wxreport.markets.us.sources import ghcnh
 from wxreport.snapshot import SourceUnavailable
 from wxreport.markets.fr import check as fr_check, checkdata, geocode, meteofrance as mf, wind
 

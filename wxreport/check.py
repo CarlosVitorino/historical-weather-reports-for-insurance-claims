@@ -265,7 +265,7 @@ def us_weather(sds: list, d: date, tz: str) -> dict:
     """One local day at the stations nearest the address (checkdata.stations): temperatures and precipitation at
     the nearest station measuring them through the day, the strongest gust, and what the stations reported
     (thunderstorm, hail, snow, freezing rain). Metric in, US units out."""
-    from . import checkdata, units
+    from .markets.us import checkdata, units
     ld = local_day(d, tz)
     out = {"tmin": None, "tmax": None, "t_st": None, "precip": None, "trace": False, "p_st": None, "gust": None,
            "gust_st": None, "thunder": None, "hail": None, "snow": None, "ice": None, "stations": []}
@@ -328,7 +328,7 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
               today: date | None = None, sds: list | None = None) -> Result:
     """The answer for one address and day: the weather the nearest stations measured (GHCNh, read on demand when
     sds is not given) and the storm reports near it (storms.db)."""
-    from . import checkdata
+    from .markets.us import checkdata
     from .storm_pages import hail_name, what   # storm_pages imports site: keep start-up light
     today = today or date.today()
     full = ("The full report reads the NOAA and NWS records directly: it covers any date from 2000 to yesterday.")

@@ -1,6 +1,6 @@
 """French storm pages: which towns get a page and their storm days, from the measurements in fr_wind.db.
 
-The same logic as the US Storm Reports (wxreport/storms.py, docs/storm-reports-plan.md), on French data:
+The same logic as the US Storm Reports (wxreport/markets/us/storms.py, docs/storm-reports-plan.md), on French data:
 * A **town page** (every commune of 20,000+ people in metropolitan France, wxreport/data/fr_communes.csv) exists once a
   storm day hits it on or after PAGES_SINCE; it then shows its whole history since HISTORY_FROM. New towns appear as
   new storms happen.

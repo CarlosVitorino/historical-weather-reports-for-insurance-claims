@@ -7,7 +7,7 @@ from datetime import date
 from xml.sax.saxutils import escape as xml_escape
 
 from . import BRAND, DOMAIN
-from . import report_pages
+from .markets.us import report_pages
 from .content import GUIDES, PAGES, Page
 from .legal import PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
 

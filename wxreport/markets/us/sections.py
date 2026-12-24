@@ -5,11 +5,12 @@ from reportlab.graphics.shapes import Drawing, Line, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.platypus import CondPageBreak, KeepTogether, PageBreak
 
-from . import DOMAIN, focus, pdf, units
-from .pdf import P, STYLES, Spacer, esc, inch, table
+from ... import DOMAIN, pdf
+from . import focus, units
+from ...pdf import P, STYLES, Spacer, esc, inch, table
 from .report import ReportContext
 from .sources import ghcnh, nws, stormevents, swdi
-from .timewin import fmt_local
+from ...timewin import fmt_local
 
 MONO = pdf.MONO
 _mono = pdf.mono

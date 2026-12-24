@@ -11,9 +11,9 @@ import requests
 from fastapi.testclient import TestClient
 
 from wxreport import SUPPORT_EMAIL, config, fulfil, web
-from wxreport.geocode import AddressNotFound, Location
-from wxreport import report as us_report
-from wxreport.report import gather
+from wxreport.markets.us.geocode import AddressNotFound, Location
+from wxreport.markets.us import report as us_report
+from wxreport.markets.us.report import gather
 
 FIXTURES = Path(__file__).parent / "fixtures" / "snapshots"
 ADDR, DAY = "401 N College Ave, Bloomington, IN", "2026-02-19"

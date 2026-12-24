@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from wxreport import focus  # noqa: E402
-from wxreport.report import build_pdf, gather  # noqa: E402
+from wxreport.markets.us import focus  # noqa: E402
+from wxreport.markets.us.report import build_pdf, gather  # noqa: E402
 
 STATIC = ROOT / "wxreport/static"
 SAMPLES = {

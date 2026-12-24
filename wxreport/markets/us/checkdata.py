@@ -19,11 +19,11 @@ from pathlib import Path
 
 import requests
 
-from .snapshot import USER_AGENT, SourceUnavailable
+from ...snapshot import USER_AGENT, SourceUnavailable
 from .sources import ghcnh
-from .timewin import LocalDay, local_day
+from ...timewin import LocalDay, local_day
 
-log = logging.getLogger("wxreport.checkdata")
+log = logging.getLogger("wxreport.markets.us.checkdata")
 FREE_FROM = date(2020, 1, 1)
 MAX_STATIONS = 3          # stations that reported, nearest first
 MAX_CANDIDATES = 6        # nearest stations tried

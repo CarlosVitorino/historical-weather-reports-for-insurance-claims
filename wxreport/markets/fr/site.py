@@ -233,7 +233,7 @@ def other_cards(kind: str, lang: str = "fr") -> str:
 
 
 def credits(lang: str = "fr") -> str:
-    from ...report_pages import PHOTOS
+    from ..us.report_pages import PHOTOS
     t = tr(lang)
     used = ("car-hail-damage", "frozen-pipes", "car-accident")
 

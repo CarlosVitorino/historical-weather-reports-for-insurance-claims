@@ -83,14 +83,14 @@ keeps reading `sitemap.xml`.
 
 ### Report types
 
-One engine, one price. `wxreport/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,
+One engine, one price. `wxreport/markets/us/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,
 slip and fall on ice and frozen pipes. Property holds every record for an address and date. The others are short: each
 answers one question, reads only the records for it (`ReportType.reads`) and has a chart where property has its map
-(`wxreport/focus.py`, `wxreport/charts.py`, with `wxreport/timeline.py` for the station's hours around the date). Car accident
+(`wxreport/markets/us/focus.py`, `wxreport/markets/us/charts.py`, with `wxreport/markets/us/timeline.py` for the station's hours around the date). Car accident
 and slip and fall also ask for a time. A kind other than property is part of the request, so its report has its own ID;
 the property request is unchanged, so its reports keep theirs.
 
-Each kind has a public page at `/reports/<slug>` (`wxreport/report_pages.py`), listed in the Reports menu, on the home
+Each kind has a public page at `/reports/<slug>` (`wxreport/markets/us/report_pages.py`), listed in the Reports menu, on the home
 page and at `/reports`, and orders through `/order?type=<slug>`. Samples are real reports, built with
 `wxreport.cli report --type <slug> [--time HH:MM]` and stored as `static/sample-<slug>.pdf`.
 Each kind's chart (`charts.py`, `focus.figure`) is drawn once for the PDF and the page alike. `scripts/make_report_art.py`
@@ -101,7 +101,7 @@ and are credited wherever the cards appear.
 ### Storm Reports
 
 Public pages at `/storm-reports`: an index with a city search and a feed of recent storms, state hubs and city pages
-("Plano, TX hail storm history") (`wxreport/storms.py` for data and rules, `wxreport/storm_pages.py` for pages, plan in
+("Plano, TX hail storm history") (`wxreport/markets/us/storms.py` for data and rules, `wxreport/storm_pages.py` for pages, plan in
 `docs/storm-reports-plan.md`). Data covers the whole US; pages exist only where a storm earned one:
 
 - A city of 50,000+ (`wxreport/data/us_cities.csv`, 817 cities, built by `scripts/make_cities.py` from Census files

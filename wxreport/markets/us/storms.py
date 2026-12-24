@@ -26,13 +26,13 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .geo import bearing_deg, distance_mi
-from .snapshot import _get
+from ...geo import bearing_deg, distance_mi
+from ...snapshot import _get
 from .sources.nws import IEM
 from .sources.stormevents import LISTING, _FILE, _dt
-from .assets import DATA
+from ...assets import DATA
 
-log = logging.getLogger("wxreport.storms")
+log = logging.getLogger("wxreport.markets.us.storms")
 
 PAGES_SINCE = date(2026, 10, 21)   # pages are created for storms from this day on (founder decision, 2026-10-30)
 HISTORY_FROM = 2021                # a page shows reports from this year on

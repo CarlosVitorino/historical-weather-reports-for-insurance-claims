@@ -8,10 +8,10 @@ from zoneinfo import ZoneInfo
 from reportlab.platypus import CondPageBreak
 
 from . import charts, timeline, units
-from .pdf import Badge, P, Spacer, esc, inch, mono, table
+from ...pdf import Badge, P, Spacer, esc, inch, mono, table
 from .report import ReportContext
-from .storm_pages import hail_name
-from .timewin import fmt_local
+from ...storm_pages import hail_name
+from ...timewin import fmt_local
 
 
 def _t(ctx, t: datetime, with_date=False) -> str:

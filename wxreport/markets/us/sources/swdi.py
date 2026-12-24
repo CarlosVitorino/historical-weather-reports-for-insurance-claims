@@ -11,9 +11,9 @@ import io
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from ..geo import bearing_deg, compass, distance_mi
-from ..snapshot import Snapshot, SourceUnavailable
-from ..timewin import LocalDay
+from ....geo import bearing_deg, compass, distance_mi
+from ....snapshot import Snapshot, SourceUnavailable
+from ....timewin import LocalDay
 
 SWDI = "https://www.ncei.noaa.gov/swdiws/csv"
 TILES = "https://www.ncei.noaa.gov/pub/data/swdi/database-csv/v2/nldn-tiles-{ym}.csv.gz"

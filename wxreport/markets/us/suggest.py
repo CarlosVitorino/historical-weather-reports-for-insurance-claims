@@ -13,9 +13,9 @@ from functools import lru_cache
 
 import requests
 
-from .ratelimit import DailyBudget
+from ...ratelimit import DailyBudget
 
-log = logging.getLogger("wxreport.suggest")
+log = logging.getLogger("wxreport.markets.us.suggest")
 PHOTON = "https://photon.komoot.io/api/"
 GEOAPIFY = "https://api.geoapify.com/v1/geocode/autocomplete"
 USER_AGENT = "weatherevidence.com order form"

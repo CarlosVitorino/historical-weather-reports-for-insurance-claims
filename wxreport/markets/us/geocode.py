@@ -1,8 +1,8 @@
 """Loss-site location via the US Census Geocoder (free, government, no key), or operator-supplied coordinates."""
 from dataclasses import dataclass
 
-from .snapshot import Snapshot, SourceUnavailable
-from .timewin import timezone_for
+from ...snapshot import Snapshot, SourceUnavailable
+from ...timewin import timezone_for
 
 CENSUS = "https://geocoding.geo.census.gov/geocoder"
 BENCHMARK = "Public_AR_Current"
