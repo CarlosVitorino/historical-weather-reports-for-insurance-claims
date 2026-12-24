@@ -272,7 +272,7 @@ def landing(price: str, lang: str = "fr") -> str:
 <p class="lede">{t("Pour une habitation, la garantie tempête de l'assurance incendie suit un arrêté royal. Sa règle est simple, et c'est elle que l'expert regarde en premier.",
                    "Voor een woning volgt de stormdekking van de brandverzekering een koninklijk besluit. De regel is eenvoudig, en de expert kijkt er eerst naar.",
                    "For a home, the storm cover of the fire policy follows a Royal Decree. Its rule is simple, and it is what the loss adjuster looks at first.")}</p>
-<blockquote>{t(f"« … une pointe de vent d'au moins {THRESHOLD_KMH} km/h à la station de l'IRM la plus proche … »",
+<blockquote>{t(f"«\u00a0… une pointe de vent d'au moins {THRESHOLD_KMH} km/h à la station de l'IRM la plus proche\u00a0…\u00a0»",
                 f"„… een windstoot van minstens {THRESHOLD_KMH} km/u in het dichtstbijzijnde station van het KMI …”",
                 f"“… a peak gust of at least {THRESHOLD_KMH} km/h at the nearest RMI station …”")}
 <small>{t("Arrêté royal du 24 décembre 1992 (risques simples), tel que repris dans les conditions des contrats. Votre contrat peut être plus favorable.",
