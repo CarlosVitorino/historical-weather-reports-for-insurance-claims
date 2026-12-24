@@ -81,6 +81,29 @@ api.indexnow.org, which passes them to Bing, Yandex, Seznam and Naver. What was 
 everything. Nothing is sent from development (non-https or `.test`/`.local` base URLs). Google ignores IndexNow and
 keeps reading `sitemap.xml`.
 
+### How the code is organised (markets)
+
+Shared code never names a country; it asks the order's market (`wxreport/markets/`, see
+[docs/architecture guide](https://claude.ai/artifact/4EjZ6G7XopNjKkNHxr1527) for the reasoning):
+
+- `wxreport/` is the shared core: config, order store, fulfilment, payments, email, snapshots, PDF primitives,
+  geometry (`geo.py`), units, the page shell (`site.py`), the shared order flow (`orders.py`) and the app (`web.py`).
+- `wxreport/markets/base.py` defines a `Market` (code, prefix, currency, languages, gather, render, email, units...);
+  `wxreport/markets/__init__.py` registers them in `MARKETS`. Each order stores its `market`. Settings follow the
+  market: `CREEM_PRODUCT_ID` and `PRICE_CENTS` for the US, `..._FR` for France.
+- `wxreport/markets/<code>/` holds everything of one country: its data sources, report, pages, legal pages and
+  emails. Its `web.register(app, ctx)` adds its routes, startup hooks and sitemap entries.
+- `wxreport/report/` is the common report model in SI units (`model.py`), the source contract (`sources.py`, a
+  failed source is "unavailable", never zero) and the standard sections (`sections.py`) every market can print in any
+  of its languages. Each market fills the model in `markets/<code>/standard.py`.
+- Words: `wxreport/i18n.py` loads one table per language (`<package>/i18n/<lang>.py`); `tests/test_i18n.py` checks
+  every table has every key. France's page templates still hold their French and English text side by side
+  (`t("…", "…")`).
+
+Adding a country: create `wxreport/markets/<code>/` with `market.py` (its `Market`), `standard.py` and `web.py`,
+register it in `MARKETS`, add its name to `wxreport/markets/i18n/*.py`. Before launch, check each of its government
+data sources allows commercial use.
+
 ### Report types
 
 One engine, one price. `wxreport/markets/us/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,

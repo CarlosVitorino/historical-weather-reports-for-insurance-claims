@@ -106,7 +106,7 @@ Full report: `docs/reports/France - floods, drought, hail and lightning - limits
   - Click ids (`gclid`) are still dropped.
   - The privacy pages (EN and FR) say so.
 - [x] **Automatic storm targeting**:
-  - `wxreport/fr/adtargets.py` works out the places: départements under orange or red vigilance (re-read from
+  - `wxreport/markets/fr/adtargets.py` works out the places: départements under orange or red vigilance (re-read from
     Météo-France every 30 min) and towns with ≥ 100 km/h gusts or hail, over the last 42 days.
   - Serving it: `GET /api/fr/ads-targets.json|.csv?key=ADS_TARGETS_KEY`, and the CLI `wxreport fr-ads-targets [--csv]`.
   - The Google Ads Script `deploy/google-ads/fr-storm-surge.js` runs hourly. It sets the "FR storm surge" campaign's
@@ -217,7 +217,7 @@ a short section with the verified figures to the ads report, and confirm or adju
 3. **Umami `purchase` event** with `revenue` and `currency` (EUR or USD), fired once per order the first time the
    status page shows "paid", through `weTrack` in `wxreport/static/analytics.js`. Document it in that file's
    event list. Umami's Revenue and Attribution reports then show euros per campaign and keyword.
-4. One line in the privacy pages (`wxreport/legal.py`, `wxreport/fr/legal.py`) saying that ad links carry campaign
+4. One line in the privacy pages (`wxreport/legal.py`, `wxreport/markets/fr/legal.py`) saying that ad links carry campaign
    tags. They still promise no ad cookies, which stays true. Lawyer review L1–L4 also covers the French ad copy: no
    "certifié", no "officiel", no "Météo-France" as a claim, price shown TTC.
 
@@ -242,7 +242,7 @@ a short section with the verified figures to the ads report, and confirm or adju
 - Add Microsoft Ads (one-click import).
 - Price test at 19,99 €.
 - Pro pack (for example 10 reports) for experts d'assuré, roofers and public adjusters.
-- `wxreport ads-targets fr --since 45` (a radius-target CSV built from `wxreport/fr/storms.py`) and an operator email
+- `wxreport ads-targets fr --since 45` (a radius-target CSV built from `wxreport/markets/fr/storms.py`) and an operator email
   at new orange or red vigilance.
 - Click-ID capture, conversion upload and a consent banner, if Google's automatic bidding is wanted.
 - US: the same setup before the hail season (April).
