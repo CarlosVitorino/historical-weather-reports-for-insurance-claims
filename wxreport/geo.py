@@ -2,6 +2,7 @@
 from math import asin, atan2, cos, degrees, radians, sin, sqrt
 
 EARTH_RADIUS_MI = 3958.7613
+KM_PER_MI = 1.609344
 COMPASS_16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
               "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 
@@ -15,7 +16,7 @@ def distance_mi(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    return distance_mi(lat1, lon1, lat2, lon2) * 1.609344
+    return distance_mi(lat1, lon1, lat2, lon2) * KM_PER_MI
 
 
 def bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
