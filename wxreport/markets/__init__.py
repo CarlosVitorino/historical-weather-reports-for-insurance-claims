@@ -6,6 +6,13 @@ from .us.market import MARKET as US
 MARKETS: dict[str, Market] = {m.code: m for m in (US, FR)}
 
 
+def home_alternates(base: str) -> list[tuple[str, str]]:
+    """hreflang links between the home pages of every market and language (the site's main home is x-default)."""
+    primary = next(m for m in MARKETS.values() if m.primary)
+    return [(h, f"{base}{path}") for m in MARKETS.values() for h, path in m.homes] + \
+        [("x-default", f"{base}{primary.homes[0][1]}")]
+
+
 def of(order: dict) -> Market:
     """The market an order was placed in."""
     return MARKETS[order["market"]]

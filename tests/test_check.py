@@ -7,6 +7,7 @@ import requests
 from fastapi.testclient import TestClient
 
 from test_storms import PLANO, make_client
+from wxreport.markets.us import web as us_web
 from wxreport import check, config, geo, web
 from wxreport.markets.us import check as us_check
 from wxreport.markets.us import checkdata as checkdata_us
@@ -207,7 +208,7 @@ def us_client(tmp_path, monkeypatch):
 
 def test_us_check(us_client, monkeypatch):
     client = us_client
-    monkeypatch.setattr(web, "find", lambda q: pytest.fail("the point was given"))
+    monkeypatch.setattr(us_web, "find", lambda q: pytest.fail("the point was given"))
     r = client.get("/check", params={"address": "1 Main St, Plano, TX", "date": "2026-10-21", "lat": PLANO[0],
                                      "lon": PLANO[1]})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"

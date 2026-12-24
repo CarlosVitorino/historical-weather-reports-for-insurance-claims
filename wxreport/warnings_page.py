@@ -6,6 +6,7 @@ plain list of the strongest warnings too, for readers without JavaScript and for
 import json
 import re
 import unicodedata
+from datetime import date
 from html import escape
 
 from .assets import STATIC, asset
@@ -49,6 +50,14 @@ def region_from_path(lang: str, seg: str, slug: str) -> tuple[str, str] | None:
 
 def all_region_paths(lang: str) -> list[str]:
     return [region_path(lang, tab, c) for tab in ("us", "eu") for c in region_codes(tab)]
+
+
+def sitemap_part(base: str, lang: str, today: date) -> tuple[list[tuple[str, date]], dict]:
+    """The warnings pages in one language for the sitemap, each paired with its twin in the other language."""
+    pairs = [(US_PATH, FR_PATH)] + list(zip(all_region_paths("en"), all_region_paths("fr")))
+    mine = [en if lang == "en" else fr for en, fr in pairs]
+    return ([(p, today) for p in mine],
+            {(en if lang == "en" else fr): [("en", f"{base}{en}"), ("fr", f"{base}{fr}")] for en, fr in pairs})
 
 HAZARDS = {
     "en": {"wind": "Wind", "rain": "Heavy rain", "storm": "Thunderstorm / hail", "snow": "Snow and ice",

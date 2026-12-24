@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-from . import PREFIX, report
+from . import EN_PREFIX, PREFIX, report
 from ..base import Market
 from .emails import report_email
 
@@ -30,4 +30,6 @@ def setup_check(cfg) -> tuple[list[str], list[str]]:
 MARKET = Market(code="fr", name="France", prefix=PREFIX, currency="EUR", languages=("fr", "en"),
                 confirm_base=f"{PREFIX}/commande", status_base=f"{PREFIX}/commandes", gather=gather,
                 render=report.build_pdf, report_email=report_email,
-                prices_include_tax=True, setup_check=setup_check)
+                prices_include_tax=True, setup_check=setup_check,
+                package=__package__, homes=(("fr-FR", PREFIX), ("en-FR", EN_PREFIX)),
+                private_paths=(f"{PREFIX}/commande/", f"{PREFIX}/commandes/", f"{PREFIX}/verifier", f"{EN_PREFIX}/check"))

@@ -10,7 +10,8 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
-from wxreport import SUPPORT_EMAIL, config, fulfil, web
+from wxreport.markets.us import web as us_web
+from wxreport import SUPPORT_EMAIL, config, fulfil, payments, web
 from wxreport.markets.us.geocode import AddressNotFound, Location
 from wxreport.markets.us import report as us_report
 from wxreport.markets.us.report import gather
@@ -44,7 +45,7 @@ def env(tmp_path, monkeypatch):
         return FakeResp(200, {"id": "email_1"})
 
     monkeypatch.setattr(requests, "post", fake_post)
-    monkeypatch.setattr(web, "locate", lambda snap, address, lat=None, lon=None: LOC)
+    monkeypatch.setattr(us_web, "locate", lambda snap, address, lat=None, lon=None: LOC)
     monkeypatch.setattr(us_report, "gather", lambda *a, **k: gather(ADDR, DAY, root=FIXTURES, offline=True))
     app = web.create_app(cfg)
     yield app, TestClient(app), posts
@@ -125,7 +126,7 @@ def test_form_errors_are_logged_and_leave_no_order(env, monkeypatch):
 
     def not_found(*a, **k):
         raise AddressNotFound("no")
-    monkeypatch.setattr(web, "locate", not_found)
+    monkeypatch.setattr(us_web, "locate", not_found)
     r = client.post("/order", data={"address": "PO Box 1, Bettles, AK", "loss_date": DAY, "email": "a@b.co"})
     assert "match that address" in r.text and 'name="lat"' in r.text
     assert app.state.store.orders(10) == []
@@ -167,7 +168,7 @@ def test_pin_only_order(env, monkeypatch):
         seen.update(address=address, lat=lat, lon=lon)
         return Location(address, None, lat, lon, "America/Indiana/Indianapolis", "Monroe County", "IN", "18105",
                         "operator")
-    monkeypatch.setattr(web, "locate", fake_locate)
+    monkeypatch.setattr(us_web, "locate", fake_locate)
     r = client.post("/order", data={"address": "", "lat": "39.17", "lon": "-86.53", "loss_date": DAY,
                                     "email": "a@b.co"}, follow_redirects=False)
     assert r.status_code == 303 and seen["lat"] == 39.17
@@ -193,19 +194,19 @@ def test_landing_hook_and_order_page(env):
 
 def test_geocode_and_reverse_endpoints(env, monkeypatch):
     _, client, _ = env
-    monkeypatch.setattr(web, "find", lambda q: {"label": "5299 Dtc Blvd, Greenwood Village, CO 80111",
+    monkeypatch.setattr(us_web, "find", lambda q: {"label": "5299 Dtc Blvd, Greenwood Village, CO 80111",
                                                 "lat": 39.619946, "lon": -104.8899, "source": "census"}
                         if "Greenwood" in q else None)
-    monkeypatch.setattr(web, "suggest", lambda q: ([], False))
+    monkeypatch.setattr(us_web, "suggest", lambda q: ([], False))
     assert client.get("/api/geocode", params={"q": "5299 DTC Blvd, Greenwood Village, CO"}).json()["lat"] == 39.619946
     assert client.get("/api/geocode", params={"q": "5299 Dtc Blvd, Ste 550"}).json() == {"ok": False}
 
-    monkeypatch.setattr(web, "where", lambda lat, lon: {"ok": True, "in_us": True, "county": "Arapahoe County",
+    monkeypatch.setattr(us_web, "where", lambda lat, lon: {"ok": True, "in_us": True, "county": "Arapahoe County",
                                                         "state": "CO"})
-    monkeypatch.setattr(web, "reverse", lambda lat, lon: None)
+    monkeypatch.setattr(us_web, "reverse", lambda lat, lon: None)
     d = client.get("/api/reverse", params={"lat": 39.6198, "lon": -104.8904}).json()
     assert d["label"] == "Map pin in Arapahoe County, CO (39.61980, -104.89040)" and d["in_us"]
-    monkeypatch.setattr(web, "reverse", lambda lat, lon: "5299 DTC Boulevard, Greenwood Village, CO 80111")
+    monkeypatch.setattr(us_web, "reverse", lambda lat, lon: "5299 DTC Boulevard, Greenwood Village, CO 80111")
     assert client.get("/api/reverse", params={"lat": 39.6198, "lon": -104.8904}).json()["label"].startswith("5299")
     assert client.get("/api/reverse", params={"lat": 200, "lon": 0}).status_code == 400
 
@@ -214,7 +215,7 @@ def test_development_skips_creem_even_when_configured(env, monkeypatch):
     app, _, _ = env
     cfg = replace(app.state.cfg, fake_payments=True)
     assert cfg.checkout_ready("us")
-    monkeypatch.setattr(web.payments, "create_checkout", lambda *a: pytest.fail("creem was called"))
+    monkeypatch.setattr(payments, "create_checkout", lambda *a: pytest.fail("creem was called"))
     app2 = web.create_app(cfg, app.state.store)
     client = TestClient(app2)
     oid, token = place_order(client)
@@ -311,7 +312,7 @@ def test_rate_limits(env, monkeypatch):
     app2 = web.create_app(app.state.cfg, app.state.store,
                           limiter=Limiter({"POST /order": (2, 600), "GET /api/suggest": (3, 600)}))
     client = TestClient(app2)
-    monkeypatch.setattr(web, "suggest", lambda q: ([], True))
+    monkeypatch.setattr(us_web, "suggest", lambda q: ([], True))
     assert [client.get("/api/suggest", params={"q": "401 N"}).status_code for _ in range(4)] == [200, 200, 200, 429]
     codes = [client.post("/order", data={"address": ADDR, "loss_date": DAY, "email": "a@b.co"},
                          follow_redirects=False).status_code for _ in range(3)]

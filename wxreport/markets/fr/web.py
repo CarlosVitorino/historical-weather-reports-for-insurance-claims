@@ -22,6 +22,8 @@ from . import check as fr_check, checkdata, site as fr_site
 from .departements import DEPARTEMENTS
 from ...timewin import local_day
 from ...assets import STATIC
+from ...markets import home_alternates
+from ...orders import EMAIL
 
 EMPTY = {"towns": [], "national": []}
 
@@ -76,11 +78,6 @@ def article_ld(base: str, p, lang: str = "fr") -> list[dict]:
              "author": {"@type": "Organization", "name": "Weather Evidence", "url": f"{base}{home(lang)}"},
              "publisher": {"@type": "Organization", "name": "Weather Evidence", "url": f"{base}/"}},
             crumbs_ld(base, trail)]
-
-
-def home_alternates(base: str) -> list[tuple[str, str]]:
-    return [("en-US", f"{base}/"), ("fr-FR", f"{base}{PREFIX}"), ("en-FR", f"{base}{EN_PREFIX}"),
-            ("x-default", f"{base}/")]
 
 
 def pair_alternates(base: str, fr_path: str, en_path: str) -> list[tuple[str, str]]:
@@ -142,9 +139,20 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
     return out
 
 
-def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "wind.WindDB | None",
-             warnings=None) -> None:
+def register(app: FastAPI, ctx) -> None:
+    cfg, store, fulfiller, log_view, order_or_404 = ctx.cfg, ctx.store, ctx.fulfiller, ctx.log_view, ctx.order_or_404
+    warnings = ctx.warnings
+    db = ctx.resources.get("wind_db") or wind.WindDB(cfg.data_dir / "fr_wind.db")
+    if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
+        ctx.on_startup.append(lambda: wind.start(db))   # French storm pages: daily maximum gusts from Météo-France
+    ctx.on_startup.append(lambda: storms.CACHE.get(db, wait=0))   # storm pages: work them out in the background
     base = cfg.base_url
+
+    def sitemap_part() -> tuple[list[tuple[str, date]], dict]:
+        entries = sitemap_entries(cfg, db)
+        warn, warn_alt = warnings_page.sitemap_part(base, "fr", datetime.now(timezone.utc).date())
+        return entries + warn, sitemap_alternates(base, [p for p, _ in entries]) | warn_alt
+    ctx.sitemap.append(sitemap_part)
     price = price_label(cfg.price_cents("fr"))
     prices = {lang: price_text(cfg.price_cents("fr"), lang) for lang in ("fr", "en")}
     guides, pages = content.pages(price)
@@ -676,7 +684,6 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                         fr_site.order_page(fr_site.order_form(v, msg, ask_coords, lang), prices[lang], lang),
                         map_assets=True, lang=lang)
 
-        from ...web import EMAIL
         if not EMAIL.match(v["email"]):
             return fail("bad_email", t("Indiquez une adresse e-mail valide : le relevé y est envoyé.",
                                        "Enter a valid email address: the report is sent there."))
