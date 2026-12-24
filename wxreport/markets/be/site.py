@@ -43,9 +43,16 @@ CSS = """
 .be-news li:first-child{border-top:0;padding-top:0}
 .be-news li b{flex:0 0 74px;font:600 1.05rem/1.3 var(--sans);color:var(--ink)}
 .be-news .fine{margin:0}
-.q .vis.be-pic{padding:8px;display:flex;align-items:center;justify-content:center;background:#fff}
-.q .vis.be-pic img{display:block;width:100%;height:100%;object-fit:contain}
-@media (max-width:960px){.be-law{grid-template-columns:1fr;gap:24px}.q .vis.be-pic{height:auto}.q .vis.be-pic img{height:auto}}
+.q .vis.be-pic{padding:0;overflow:hidden;background:#fff}
+.q .vis.be-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.q .vis.be-fit{padding:10px}
+.q .vis.be-fit img{object-fit:contain}
+.q .vis.be-v{display:flex;align-items:center;background:#fff}
+.be-verdict{border-left:4px solid var(--red);background:var(--paper);border-radius:0 var(--r-xs) var(--r-xs) 0;padding:14px 14px 14px 16px}
+.be-verdict b{display:block;font-size:1.02rem;line-height:1.3;color:var(--ink);margin:0 0 8px}
+.be-verdict span{display:block;font-size:.84rem;line-height:1.45;color:var(--body)}
+@media (max-width:960px){.be-law{grid-template-columns:1fr;gap:24px}.q .vis.be-pic{height:auto;aspect-ratio:1.7}
+  .q .vis.be-v{height:auto}}
 .be-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:900px){.be-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .be-langs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
@@ -141,6 +148,16 @@ def _sample_card(lang: str) -> str:
 <dl class="facts">{facts}</dl>
 <div class="rp-foot"><span>{t("Vraies mesures de l'IRM, vrai relevé", "Echte KMI-metingen, echt rapport", "Real RMI readings, real report")}</span><a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Ouvrir l'exemple complet", "Volledig voorbeeld openen", "Open the full sample")} →</a></div>
 </div>"""
+
+
+def _verdict_vis(lang: str) -> str:
+    """The sample's verdict as page 1 prints it (its headline and first two sentences), in the page's language."""
+    if not SAMPLE_MAP.exists():
+        return ""
+    head, sub = json.loads(SAMPLE_MAP.read_text())["verdict"][lang]
+    short = ". ".join(sub.split(". ")[:2]).rstrip(".") + "."
+    return (f'<div class="vis be-v"><div class="be-verdict"><b>{escape(head)}</b><span>{escape(short)}</span></div>'
+            f'</div>')
 
 
 def _faq(lang: str, price: str) -> list[tuple[str, str]]:
@@ -275,12 +292,12 @@ def landing(price: str, lang: str = "fr") -> str:
                    f"RMI prices as listed on its 'Products and services' page, valid until {RMI_PRICE_UNTIL:%d/%m/%Y}. The report is not the RMI's attestation: if your insurer requires that one, ask the RMI.")}</p></aside>
 </div></section>"""
 
-    pic = lambda name, alt_text: (f'<div class="vis be-pic"><img loading="lazy" src="{asset(f"be/part-{name}-{lang}.webp")}" '  # noqa: E731
+    pic = lambda name, alt_text: (f'<div class="vis be-pic{" be-fit" if name == "chart" else ""}"><img loading="lazy" src="{asset(f"be/part-{name}-{lang}.webp")}" '  # noqa: E731
                                   f'alt="{escape(alt_text, quote=True)}"></div>')
     what = f"""<section id="contenu" class="alt"><div class="wrap">
 <div class="section-head"><p class="eyebrow">{t("Ce que vous obtenez", "Wat u krijgt", "What you get")}</p><h2>{t("Ce qu'un expert demande, sur la première page.", "Wat een expert vraagt, op de eerste pagina.", "What an adjuster asks for, on page 1.")}</h2></div>
 <div class="grid3">
-<article class="q">{pic("verdict", t("Le verdict du relevé", "Het besluit van het rapport", "The report's verdict"))}
+<article class="q">{_verdict_vis(lang)}
 <h3>{t("La réponse, en une phrase", "Het antwoord, in één zin", "The answer, in one sentence")}</h3><p>{t(
     f"Seuil de {THRESHOLD_KMH} km/h atteint ou non à la station la plus proche, avec la valeur, l'heure, la station, sa distance et sa direction.",
     f"Drempel van {THRESHOLD_KMH} km/u al dan niet bereikt in het dichtstbijzijnde station, met de waarde, het uur, het station, de afstand en de richting.",

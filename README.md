@@ -90,7 +90,7 @@ Shared code never names a country; it asks the order's market (`wxreport/markets
   geometry (`geo.py`), units, the page shell (`site.py`), the shared order flow (`orders.py`) and the app (`web.py`).
 - `wxreport/markets/base.py` defines a `Market` (code, prefix, currency, languages, gather, render, email, units...);
   `wxreport/markets/__init__.py` registers them in `MARKETS`. Each order stores its `market`. Settings follow the
-  market: `CREEM_PRODUCT_ID` and `PRICE_CENTS` for the US, `..._FR` for France.
+  market: `CREEM_PRODUCT_ID` and `PRICE_CENTS` for the US, `..._FR` for France, `..._BE` for Belgium.
 - `wxreport/markets/<code>/` holds everything of one country: its data sources, report, pages, legal pages and
   emails. Its `web.register(app, ctx)` adds its routes, startup hooks and sitemap entries.
 - `wxreport/report/` is the common report model in SI units (`model.py`), the source contract (`sources.py`, a
@@ -176,6 +176,40 @@ A French edition for metropolitan France, in parallel to the US one (plan and st
   COMEPHORE and their lists),
   `www.data.gouv.fr` (fallback list), `data.geopf.fr` (addresses), `georisques.gouv.fr` (CatNat).
 
+### Belgium (/be, /be/nl, /be/en)
+
+A Belgian edition in French (`/be`), Dutch (`/be/nl`) and English (`/be/en`), in `wxreport/markets/be/`:
+
+- The question a Belgian storm claim turns on is fixed by the Royal Decree of 24 December 1992 (simple risks): a peak
+  gust of at least 100 km/h at the nearest RMI station. Page 1 answers it (verdict, station map, the day's curve);
+  page 2 lists every station's gust; the annexes give the hours and the RMI rows as published.
+- Data: RMI open data through its WFS (`rmi.py`): the automatic stations (AWS, 10-minute values with 3-second gusts)
+  and the synoptic stations (SYNOP, hourly peak gust). Addresses from the three regional services (`geocode.py`).
+  The PDF map is drawn from the province outlines (no tiles). The free check reads the same WFS live and caches it
+  in `DATA_DIR/be_check`.
+- The buyer picks the report's language on the order form (`report_type` `be-fr|be-nl|be-en`, so each language has
+  its own report ID). The page language is the order's `lang` (emails, status page).
+- The confirm page requires the waiver of the withdrawal right (Code de droit économique art. VI.53, 13°); the order
+  logs `consent_be` and the delivery email confirms it.
+- `scripts/be_sample.py` rebuilds the samples and the landing's pictures from the snapshots in
+  `tests/fixtures/snapshots` (Veldstraat, Ghent, Storm Eunice, 18 February 2022).
+- Hosts the server must reach: `opendata.meteo.be`, `geo.api.vlaanderen.be`, `geoservices.irisnet.be`,
+  `geoservices.wallonie.be`.
+
+Commercial-use check of each source (December 2026):
+
+| Source | Licence | Checked | Status |
+|---|---|---|---|
+| RMI AWS 10 min, AWS hourly/daily, SYNOP (opendata.meteo.be) | CC BY 4.0, high-value datasets (EU 2023/138) | the RMI open-data portal's licence text and each dataset's metadata record | OK; attribution next to the data and in the legal notice |
+| RMI gridded climate data | not open for redistribution | portal licence text | not used |
+| Flanders Geolocation API (Digitaal Vlaanderen) | Modellicentie Gratis Hergebruik | search results, not the licence page itself | to confirm |
+| Brussels UrbIS (paradigm.brussels) | CC0 | search results | to confirm |
+| Wallonia ICAR geocoder (SPW) | not found | — | to confirm before launch |
+| NGI CartoWeb.be tiles | free for non-commercial use only | NGI page | not used |
+| MeteoAlarm province outlines (PDF map) | MeteoAlarm terms | already used by /warnings | commercial use still open, as for /warnings |
+
+Neither the RMI nor MeteoAlarm publishes past warnings as open data, so the report names none and says so.
+
 ## Deploying
 
 It runs on the shared host with huntingapps.io and narrator.guru: one container on the `edge` Docker network,
@@ -202,6 +236,9 @@ behind the shared Caddy in `huntingApps/deploy/edge/` (which already has the `we
    consumer sales). Set `FR_WIND_SYNC=1` for the storm pages (a few GB downloaded once). `wxreport check` reports
    each of these. Then submit the sitemap in Google Search Console; it lists every France page with its hreflang
    pair (fr-FR / en-FR).
+9. Belgium (`/be`): create a one-time euro product with tax included and set `CREEM_PRODUCT_ID_BE` and
+   `PRICE_CENTS_BE`. It shares `LEGAL_HOST`; set `LEGAL_MEDIATOR` if a sector mediator applies (otherwise the terms
+   point to the federal Consumer Mediation Service). Have the Belgian terms reviewed before selling.
 
 Everything is stored in the `weatherevidence_data` volume (`/data` in the container): `app.db` (orders and events),
 `orders/<id>/` (snapshots and PDFs, ~12 MB per paid order) and `backups/`.

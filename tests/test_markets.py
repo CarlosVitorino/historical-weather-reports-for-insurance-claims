@@ -21,7 +21,7 @@ def test_shared_code_never_tests_for_a_country():
 
 
 def test_every_market_is_registered_under_its_code():
-    assert set(MARKETS) == {"us", "fr"}
+    assert set(MARKETS) == {"us", "fr", "be"}
     assert all(code == m.code for code, m in MARKETS.items())
     assert of({"market": "fr"}).status_path("ord_1", "t") == "/fr/commandes/ord_1/t"
     assert of({"market": "us"}).confirm_path("ord_1", "t") == "/order/ord_1/t"
@@ -46,9 +46,10 @@ def test_region_picker_lists_every_market(monkeypatch):
     assert html.count('class="rg-row') == len(markets.MARKETS)
     assert 'href="/fr/en/guides" hreflang="fr" aria-current="page"' in html and "United States" in html
     assert "États-Unis" in site.region_menu("fr", "fr")
+    assert '<a class="rg-main" href="/be" hreflang="fr">' in html and "Nederlands" in html
     # A new market is a new row, with no change to the picker.
-    be = replace(markets.MARKETS["fr"], code="be", name="Belgium", homes=(("fr-BE", "/be"),), languages=("fr",))
-    monkeypatch.setitem(markets.MARKETS, "be", be)
-    monkeypatch.setitem(markets.WORDS.tables["en"], "market.be", "Belgium")
+    xx = replace(markets.MARKETS["fr"], code="xx", name="Testland", homes=(("fr-XX", "/xx"),), languages=("fr",))
+    monkeypatch.setitem(markets.MARKETS, "xx", xx)
+    monkeypatch.setitem(markets.WORDS.tables["en"], "market.xx", "Testland")
     html = site.region_menu("us")
-    assert html.count('class="rg-row') == 3 and '<a class="rg-main" href="/be" hreflang="fr">' in html
+    assert html.count('class="rg-row') == 4 and '<a class="rg-main" href="/xx" hreflang="fr">' in html
