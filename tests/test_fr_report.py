@@ -157,7 +157,7 @@ def test_pdf_is_deterministic(ctx, tmp_path):
 def test_pdf_text_is_french(ctx):
     from io import BytesIO
     pypdf = pytest.importorskip("pypdf")
-    text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    text = " ".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages).replace("\n", " ")
     assert "Relevé météo à l'adresse" in text
     assert "130 km/h" in text and "atteint" in text
     assert "n'est pas un certificat délivré par Météo-France" in text
@@ -202,8 +202,8 @@ def test_every_phenomenon_in_the_findings_in_claim_type_order(ctx):
     assert [t[1] for t in perils.tiles(ctx)][:2] == ["12,0 mm", "2,0 mm"]
     pypdf = pytest.importorskip("pypdf")
     text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
-    for s in ("Pluie, dégât des eaux", "Constatations", "Localisation", "Phénomènes observés",
-              "Pluie à l'adresse, heure par heure", "Annexe A", "AAAAMMJJHH"):
+    for s in ("Pluie, dégât des eaux", "Constatations", "Lieu :", "Phénomènes observés",
+              "Pluie à l'adresse, heure par heure", "Annexes techniques", "AAAAMMJJHH"):
         assert s in text, s
 
 
