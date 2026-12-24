@@ -9,8 +9,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from wxreport.fr import comephore, meteofrance as mf, quotidien, vigilance
-from wxreport.fr.report import InvalidRequest, build_pdf, gather
+from wxreport.markets.fr import comephore, meteofrance as mf, quotidien, vigilance
+from wxreport.markets.fr.report import InvalidRequest, build_pdf, gather
 from wxreport.snapshot import Snapshot
 
 HEADER = ("NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJHH;RR1;QRR1;DRR1;QDRR1;FF;QFF;DD;QDD;FXY;QFXY;DXY;QDXY;HXY;QHXY;"
@@ -93,7 +93,7 @@ def make_snapshot(root, request):
 def no_map_tiles(monkeypatch):
     """No network in tests: the IGN basemap is a plain synthetic image, so the map is still drawn."""
     from PIL import Image
-    from wxreport.fr import areamap as fr_areamap
+    from wxreport.markets.fr import areamap as fr_areamap
 
     def collect(snap, ext):
         ext.basemap = Image.new("RGB", (220, 122), (236, 240, 232))
@@ -157,7 +157,7 @@ def test_pdf_is_deterministic(ctx, tmp_path):
 def test_pdf_text_is_french(ctx):
     from io import BytesIO
     pypdf = pytest.importorskip("pypdf")
-    text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
+    text = " ".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages).replace("\n", " ")
     assert "Relevé météo à l'adresse" in text
     assert "130 km/h" in text and "atteint" in text
     assert "n'est pas un certificat délivré par Météo-France" in text
@@ -186,7 +186,7 @@ def test_missing_gust_hours_make_the_maximum_a_minimum(ctx):
 
 def test_every_phenomenon_in_the_findings_in_claim_type_order(ctx):
     from io import BytesIO
-    from wxreport.fr import perils
+    from wxreport.markets.fr import perils
     rows = perils.rows(ctx)
     text = " | ".join(f"{k}: {v}" for k, v in rows)
     assert rows[0][0] == "Rafale maximale, station la plus proche"
@@ -202,14 +202,14 @@ def test_every_phenomenon_in_the_findings_in_claim_type_order(ctx):
     assert [t[1] for t in perils.tiles(ctx)][:2] == ["12,0 mm", "2,0 mm"]
     pypdf = pytest.importorskip("pypdf")
     text = "".join(p.extract_text() for p in pypdf.PdfReader(BytesIO(build_pdf(ctx))).pages)
-    for s in ("Pluie, dégât des eaux", "Constatations", "Localisation", "Phénomènes observés",
-              "Pluie à l'adresse, heure par heure", "Annexe A", "AAAAMMJJHH"):
+    for s in ("Pluie, dégât des eaux", "Constatations", "Lieu :", "Phénomènes observés",
+              "Pluie à l'adresse, heure par heure", "Annexes techniques", "AAAAMMJJHH"):
         assert s in text, s
 
 
 def test_short_reports_lead_with_their_chart(ctx):
     from io import BytesIO
-    from wxreport.fr import perils
+    from wxreport.markets.fr import perils
     pypdf = pytest.importorskip("pypdf")
     ctx.kind = "route"
     assert [t[0] for t in perils.tiles(ctx)][0] == "Visibilité la plus faible"
@@ -222,7 +222,7 @@ def test_short_reports_lead_with_their_chart(ctx):
 
 
 def test_claim_types():
-    from wxreport.fr import KINDS, kind_of
+    from wxreport.markets.fr import KINDS, kind_of
     assert kind_of("fr-grele") == "grele" and kind_of("fr-tempete") == "tempete"
     assert kind_of("fr-nope") == kind_of(None) == "autre"
-    assert all(set(order) == set(KINDS["autre"][1]) for _, order in KINDS.values())
+    assert all(set(order) == set(KINDS["autre"]) for order in KINDS.values())

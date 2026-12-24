@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-from wxreport.geocode import AddressNotFound
+from wxreport.markets.us.geocode import AddressNotFound
 from wxreport.snapshot import Snapshot, SourceUnavailable
-from wxreport.report import InvalidRequest, build_pdf, gather
+from wxreport.markets.us.report import InvalidRequest, build_pdf, gather
 
 ADDR = "401 N College Ave, Bloomington, IN"
 # Synthetic geocoder response in the Census JSON shape, for exercising the pipeline offline.

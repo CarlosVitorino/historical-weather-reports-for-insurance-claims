@@ -58,7 +58,7 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
     warn = []
     if cfg.fake_payments:
         warn.append("ENVIRONMENT=development: creem is skipped and every order is marked paid at checkout")
-    elif not cfg.payments_ready:
+    elif not cfg.checkout_ready("us"):
         warn.append("creem is not configured (CREEM_API_KEY, CREEM_PRODUCT_ID, CREEM_WEBHOOK_SECRET)")
     if not (cfg.legal_owner and cfg.legal_address):
         warn.append("LEGAL_OWNER or LEGAL_ADDRESS is not set: /terms, /privacy, /refunds and /imprint say Draft, and "

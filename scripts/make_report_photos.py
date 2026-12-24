@@ -3,7 +3,7 @@
     .venv/bin/python scripts/make_report_photos.py
       → wxreport/static/photo-<slug>.webp
 
-Sources and licences are in wxreport/report_pages.py (PHOTOS), and shown wherever the photos appear.
+Sources and licences are in wxreport/markets/us/report_pages.py (PHOTOS), and shown wherever the photos appear.
 """
 import io
 import sys

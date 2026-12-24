@@ -15,8 +15,8 @@ One A4 PDF in French for an address in metropolitan France and a date from 2000 
 type on the order form (tempête, grêle/orage, pluie/dégât des eaux/inondation, gel/neige, accident de la route,
 autre); it only decides what page 1 shows first. Every report holds all the data:
 
-Layout reworked on 2026-12-10 after a review against French competitors (`wxreport/fr/sections_v2.py`, now the
-default; the previous layout stays in `sections.py`): a competitor's certificate is one page, so page 1 is the whole
+Layout reworked on 2026-12-10 after a review against French competitors (`wxreport/markets/fr/sections.py`, with
+its building blocks in `blocks.py`; the previous layout was retired): a competitor's certificate is one page, so page 1 is the whole
 answer (a one-sentence verdict for the claim type, the map, four tiles and the day's curve); page 2 keeps the claim
 type's own findings plus any other phenomenon only when something happened ("Rien de signalé" for the rest), the
 gusts of the stations that measure wind and the days around; everything else moves to labelled "Annexes
@@ -55,13 +55,13 @@ COMEPHORE cell 49.9 mm on a cross-check), a thunderstorm observed at Lanvéoc, a
 00h to 06h. This report is the public sample
 (`wxreport/static/fr/exemple-releve.pdf`, `scripts/fr_sample.py`).
 
-The /fr landing page mirrors the US home's visuals, all drawn from this sample (`wxreport/fr/art.py`, written by
+The /fr landing page mirrors the US home's visuals, all drawn from this sample (`wxreport/markets/fr/art.py`, written by
 `scripts/fr_sample.py` to `static/fr/art.json`, `carte-*.svg` and `exemple-p<N>.webp`): the gust curve at
 Brest-Guipavas, the rain bars at the address and the vigilance/observed rows in "Ce que vous obtenez"; one photo or
 data-drawn card per claim type linking to the order form with that type (photos shared with the US cards, credited);
 and a gallery of five sample pages.
 
-One page per claim type, like the US report pages (`wxreport/fr/releves.py`, `/fr/releves/<slug>`): tempete,
+One page per claim type, like the US report pages (`wxreport/markets/fr/releves.py`, `/fr/releves/<slug>`): tempete,
 grele-orage, pluie-inondation, gel-canalisations, accident-route. Each has its own real sample, chosen to show what
 that report is for without crowding it with events: Brest during Ciarán (wind), Pusignan on 13 Aug 2024 (hail and a
 thunderstorm observed at Lyon-Saint-Exupéry 3.3 km away, 19.3 mm in one hour), Rive-de-Gier on 17 Oct 2024 (124 mm at
@@ -99,7 +99,7 @@ first, with data.gouv.fr as fallback and the last list kept on disk.
 - **Guides** aimed at what people search after a weather claim: certificat d'intempérie, the 100 km/h rule,
   contesting a refusal, hail, heavy rain / water damage / CatNat, frozen pipes and snow, vigilance history, road
   accidents (ice, fog), the nearest weather station, weather history for a date; plus a methodology page.
-- **Storm pages** (`/fr/tempetes`), the US Storm Reports logic on French data (`wxreport/fr/storms.py`,
+- **Storm pages** (`/fr/tempetes`), the US Storm Reports logic on French data (`wxreport/markets/fr/storms.py`,
   `storm_pages.py`), built only from stored measurements:
   - A strict tree: index → département (`/fr/tempetes/finistere`) → town (`/fr/tempetes/finistere/brest`). Towns
     are the 455 communes of metropolitan France with 20,000+ people (`wxreport/data/fr_communes.csv`, from IGN ADMIN

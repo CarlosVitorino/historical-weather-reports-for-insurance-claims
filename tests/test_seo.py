@@ -2,11 +2,11 @@
 import json
 import re
 
-from wxreport import content
+from wxreport.markets.us import content as us_content
 
 from test_web import env, place_order  # noqa: F401  (fixture and helper)
 
-PUBLIC = ["/", "/order", "/guides", *content.PAGES]
+PUBLIC = ["/", "/order", "/guides", *us_content.PAGES]
 # Claims a compilation of public records can't make (see docs/reports/Competitor SEO and ads positioning.md).
 BANNED = re.compile(r"court[- ]admissible|court[- ]approved|insurance[- ]approved|official (weather )?report|"
                     r"NOAA report|proves? (the )?damage|forensic report|guaranteed", re.I)
@@ -35,7 +35,7 @@ def test_structured_data(env):  # noqa: F811
     blocks = {b["@type"]: b for b in ld(client.get("/").text)}
     assert blocks["Product"]["offers"]["price"] == "9.99" and blocks["Product"]["offers"]["priceCurrency"] == "USD"
     assert "aggregateRating" not in blocks["Product"] and {"Organization", "WebSite"} <= blocks.keys()
-    guide = content.GUIDES[0]
+    guide = us_content.GUIDES[0]
     types = {b["@type"]: b for b in ld(client.get(guide.path).text)}
     assert types["Article"]["headline"] == guide.h1
     assert [i["name"] for i in types["BreadcrumbList"]["itemListElement"]] == ["Home", "Guides", guide.h1]
@@ -72,23 +72,23 @@ def test_trailing_slash_redirects_to_one_url(env):  # noqa: F811
 
 def test_every_guide_is_linked_from_other_guides_and_storm_reports_are_reachable(env):  # noqa: F811
     _, client, _ = env
-    pages = {p: client.get(p).text for p in content.PAGES}
-    for g in content.GUIDES:
+    pages = {p: client.get(p).text for p in us_content.PAGES}
+    for g in us_content.GUIDES:
         linked_from = [p for p, html in pages.items() if p != g.path and f'href="{g.path}"' in html]
         assert len(linked_from) >= 3, (g.path, linked_from)
-    for g in content.GUIDES:
-        if g is not content.GUIDE_LIGHTNING:   # Storm Reports hold no lightning, so that guide has nothing to link to
+    for g in us_content.GUIDES:
+        if g is not us_content.GUIDE_LIGHTNING:   # Storm Reports hold no lightning, so that guide has nothing to link to
             assert 'href="/storm-reports?period=all' in pages[g.path], g.path
     assert 'href="/storm-reports?period=all"' in client.get("/").text
 
 
 def test_guides_offer_the_report_as_a_link(env):  # noqa: F811
     _, client, _ = env
-    for g in content.GUIDES:
+    for g in us_content.GUIDES:
         html = client.get(g.path).text
         assert 'href="/order">' in html[html.find('class="lede"'):html.find('class="cta-box"')], g.path
         assert 'id="order-form"' not in html and "/static/order.js" not in html, g.path   # a guide stays a plain page
-    for g in (content.GUIDE_NOAA, content.GUIDE_WIND):
+    for g in (us_content.GUIDE_NOAA, us_content.GUIDE_WIND):
         html = client.get(g.path).text
         assert -1 < html.find("<b>The fast way:</b>") < html.find("Prefer to do it yourself?") < \
             html.find("<h2>", html.find('class="lede"')), g.path

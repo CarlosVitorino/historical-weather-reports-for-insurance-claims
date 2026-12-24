@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from test_fr_report import ADDRESS, DAY, hourly_csv, make_snapshot, no_map_tiles  # noqa: F401 (autouse)
 from wxreport import config, web
-from wxreport.fr import geocode, report as fr_report, storms, wind
+from wxreport.markets.fr import geocode, report as fr_report, storms, wind
 
 LOC = geocode.Location(ADDRESS, "10 Rue de Siam 29200 Brest", 48.3904, -4.4861, "29019", "Brest", "29200", "29",
                        "ban", "Europe/Paris")
@@ -236,8 +236,13 @@ def test_order_needs_consent_then_delivers(env):
     assert "Votre relevé est prêt" in client.get(f"/fr/commandes/{oid}/{token}").text
     pdf = client.get(f"/orders/{oid}/{token}/report.pdf")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
-    # The US pages send French orders back to their French pages.
+    # The US pages send French orders back to their French pages, and the reverse.
     assert client.get(f"/order/{oid}/{token}", follow_redirects=False).headers["location"].startswith("/fr/")
+    assert client.get(f"/orders/{oid}/{token}", follow_redirects=False).headers["location"] == \
+        f"/fr/commandes/{oid}/{token}"
+    us = app.state.store.create_order(market="us", email="a@b.co", address="1 Main St", loss_date=DAY)
+    assert client.get(f"/fr/commandes/{us['id']}/{us['token']}", follow_redirects=False).headers["location"] == \
+        f"/orders/{us['id']}/{us['token']}"
 
 
 def test_order_form_errors_are_french(env):
@@ -262,7 +267,7 @@ def test_legal_pages_best_effort_checks(env):
 
 
 def test_legal_settings_fill_host_and_mediator(tmp_path):
-    from wxreport.fr import legal
+    from wxreport.markets.fr import legal
     cfg = replace(config.load(), legal_owner="Example GmbH", legal_address="Str. 1 | 10115 Berlin",
                   legal_host="Host SAS | 1 rue X, 75001 Paris | 01 00 00 00 00",
                   legal_mediator="Médiateur Exemple | https://mediateur.example")
@@ -274,9 +279,9 @@ def test_legal_settings_fill_host_and_mediator(tmp_path):
 
 
 def test_french_email_confirms_the_waiver():
-    from wxreport import mailer
-    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
-                            "https://x")
+    from wxreport.markets.fr.emails import report_email
+    msg = report_email({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
+                       "https://x")
     assert "L221-28" in msg["html"] and "L221-28" in msg["text"]
 
 
@@ -314,9 +319,9 @@ def test_english_order_keeps_its_language(env):
 
 
 def test_english_email_for_english_orders():
-    from wxreport import mailer
-    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
-                            "Brest", b"%PDF", "https://x")
+    from wxreport.markets.fr.emails import report_email
+    msg = report_email({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
+                       "Brest", b"%PDF", "https://x")
     assert msg["subject"].startswith("Your weather report") and "L221-28" in msg["text"] and "in French" in msg["text"]
 
 
@@ -348,7 +353,7 @@ def test_lookalike_towns_are_not_indexed():
 
 def test_every_french_page_has_an_english_twin(env):
     """Method, guides and legal pages: an English page each, paired both ways (hreflang and the language switch)."""
-    from wxreport.fr import EN_PATHS
+    from wxreport.markets.fr import EN_PATHS
     _, client, _ = env
     sitemap = client.get("/sitemap.xml").text
     for fr, en in EN_PATHS.items():

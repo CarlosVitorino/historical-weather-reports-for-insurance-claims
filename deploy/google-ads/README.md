@@ -12,7 +12,7 @@ own server (`/api/fr/ads-targets.json`). It uses no Google Ads API developer tok
 
 ## Where the places come from
 
-`wxreport/fr/adtargets.py`. Every source is already used for the reports:
+`wxreport/markets/fr/adtargets.py`. Every source is already used for the reports:
 
 | Place | When | Data |
 |---|---|---|

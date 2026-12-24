@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from wxreport.report import gather  # noqa: E402
+from wxreport.markets.us.report import gather  # noqa: E402
 
 
 def main():
@@ -24,7 +24,7 @@ def main():
 def map_data(ctx):
     """The report's page-1 content as JSON for the landing page: same extent, records and key facts."""
     import json
-    from wxreport.summary import key_facts
+    from wxreport.markets.us.summary import key_facts
     r6 = lambda v: round(v, 5)  # noqa: E731
     ext = ctx.area
     ev = ctx.storm_events.events if ctx.storm_events else []

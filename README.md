@@ -81,16 +81,39 @@ api.indexnow.org, which passes them to Bing, Yandex, Seznam and Naver. What was 
 everything. Nothing is sent from development (non-https or `.test`/`.local` base URLs). Google ignores IndexNow and
 keeps reading `sitemap.xml`.
 
+### How the code is organised (markets)
+
+Shared code never names a country; it asks the order's market (`wxreport/markets/`, see
+[the architecture guide](https://claude.ai/artifact/4EjZ6G7XopNjKkNHxr1527) for the reasoning):
+
+- `wxreport/` is the shared core: config, order store, fulfilment, payments, email, snapshots, PDF primitives,
+  geometry (`geo.py`), units, the page shell (`site.py`), the shared order flow (`orders.py`) and the app (`web.py`).
+- `wxreport/markets/base.py` defines a `Market` (code, prefix, currency, languages, gather, render, email, units...);
+  `wxreport/markets/__init__.py` registers them in `MARKETS`. Each order stores its `market`. Settings follow the
+  market: `CREEM_PRODUCT_ID` and `PRICE_CENTS` for the US, `..._FR` for France.
+- `wxreport/markets/<code>/` holds everything of one country: its data sources, report, pages, legal pages and
+  emails. Its `web.register(app, ctx)` adds its routes, startup hooks and sitemap entries.
+- `wxreport/report/` is the common report model in SI units (`model.py`), the source contract (`sources.py`, a
+  failed source is "unavailable", never zero) and the standard sections (`sections.py`) every market can print in any
+  of its languages. Each market fills the model in `markets/<code>/standard.py`.
+- Words: `wxreport/i18n.py` loads one table per language (`<package>/i18n/<lang>.py`); `tests/test_i18n.py` checks
+  every table has every key. France's page templates still hold their French and English text side by side
+  (`t("…", "…")`).
+
+Adding a country: create `wxreport/markets/<code>/` with `market.py` (its `Market`), `standard.py` and `web.py`,
+register it in `MARKETS`, add its name to `wxreport/markets/i18n/*.py`. Before launch, check each of its government
+data sources allows commercial use.
+
 ### Report types
 
-One engine, one price. `wxreport/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,
+One engine, one price. `wxreport/markets/us/reporttypes.py` lists the kinds: property (the default), car hail damage, car accident,
 slip and fall on ice and frozen pipes. Property holds every record for an address and date. The others are short: each
 answers one question, reads only the records for it (`ReportType.reads`) and has a chart where property has its map
-(`wxreport/focus.py`, `wxreport/charts.py`, with `wxreport/timeline.py` for the station's hours around the date). Car accident
+(`wxreport/markets/us/focus.py`, `wxreport/markets/us/charts.py`, with `wxreport/markets/us/timeline.py` for the station's hours around the date). Car accident
 and slip and fall also ask for a time. A kind other than property is part of the request, so its report has its own ID;
 the property request is unchanged, so its reports keep theirs.
 
-Each kind has a public page at `/reports/<slug>` (`wxreport/report_pages.py`), listed in the Reports menu, on the home
+Each kind has a public page at `/reports/<slug>` (`wxreport/markets/us/report_pages.py`), listed in the Reports menu, on the home
 page and at `/reports`, and orders through `/order?type=<slug>`. Samples are real reports, built with
 `wxreport.cli report --type <slug> [--time HH:MM]` and stored as `static/sample-<slug>.pdf`.
 Each kind's chart (`charts.py`, `focus.figure`) is drawn once for the PDF and the page alike. `scripts/make_report_art.py`
@@ -101,7 +124,7 @@ and are credited wherever the cards appear.
 ### Storm Reports
 
 Public pages at `/storm-reports`: an index with a city search and a feed of recent storms, state hubs and city pages
-("Plano, TX hail storm history") (`wxreport/storms.py` for data and rules, `wxreport/storm_pages.py` for pages, plan in
+("Plano, TX hail storm history") (`wxreport/markets/us/storms.py` for data and rules, `wxreport/markets/us/storm_pages.py` for pages, plan in
 `docs/storm-reports-plan.md`). Data covers the whole US; pages exist only where a storm earned one:
 
 - A city of 50,000+ (`wxreport/data/us_cities.csv`, 817 cities, built by `scripts/make_cities.py` from Census files
@@ -131,20 +154,20 @@ zone outline it meets in `DATA_DIR/warning_zones/`. Base maps are committed unde
 
 A French edition for metropolitan France, in parallel to the US one (plan and status in `docs/fr-plan.md`):
 
-- `wxreport/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
+- `wxreport/markets/fr/`: Météo-France hourly station files (`meteofrance.py`), daily values and observed phenomena
   (`quotidien.py`), the vigilance archive (`vigilance.py`), COMEPHORE rain at the address (`comephore.py`), BAN
   address search (`geocode.py`), Géorisques CatNat decrees (`catnat.py`), the A4 French PDF (`report.py`,
-  `perils.py` for page 1, `chart.py`, `sections.py`), pages and order flow (`site.py`,
+  `perils.py` for page 1, `chart.py`, `sections.py` with its pieces in `blocks.py`), pages and order flow (`site.py`,
   `web.py`), guides (`content.py`), CGV / confidentialité / mentions légales (`legal.py`) and the storm pages
-  (`wind.py`). Orders with `report_type` starting `fr-` are built by the French code; the rest is shared.
+  (`wind.py`). Each order's `market` column picks the market that builds it; the rest is shared.
 - Paid with a separate euro creem product, `CREEM_PRODUCT_ID_FR`. The confirm page requires the buyer to waive the
   withdrawal right for immediate digital delivery (Code de la consommation L221-28 13°); the order logs `consent_fr`.
-- Claim types (`KINDS` in `wxreport/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
+- Claim types (`KINDS` in `wxreport/markets/fr/__init__.py`: tempete, grele, eau, gel, route, autre) are picked on the order
   form and stored as `report_type` `fr-<type>`; they decide page 1's tiles and the order of the findings (gel and route get short reports led by their chart).
   Every report holds all the data. The report layout follows the US one; `scripts/fr_sample.py` rebuilds the
-  samples and the /fr landing visuals (`wxreport/fr/art.py`).
+  samples and the /fr landing visuals (`wxreport/markets/fr/art.py`).
 - `wxreport fr-report --address "10 Rue de Siam, 29200 Brest" --date 2023-11-02 --type tempete` builds one locally.
-- `/fr/tempetes` (index → département → town, like the US Storm Reports; `wxreport/fr/storms.py`,
+- `/fr/tempetes` (index → département → town, like the US Storm Reports; `wxreport/markets/fr/storms.py`,
   `storm_pages.py`) is built only from stored measurements: `wxreport fr-wind sync` (or `FR_WIND_SYNC=1`) loads each
   station's daily maximum gust, the daily hail/thunderstorm flags and the vigilance colours of storm days into
   `DATA_DIR/fr_wind.db`. A town of 20,000+ gets a page on its first storm (gust of 100 km/h or hail within its
