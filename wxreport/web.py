@@ -21,7 +21,8 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
 from . import (adclicks, check, warnings_page, wxwarnings, config, content, housekeeping, indexnow, legal, payments,
-               seo, site, storm_pages)
+               seo, site)
+from .markets.us import storm_pages
 from .markets.us import checkdata, storms, report_pages, reporttypes
 from .fulfil import Fulfiller, order_dir
 from .geo import distance_mi

@@ -101,7 +101,7 @@ and are credited wherever the cards appear.
 ### Storm Reports
 
 Public pages at `/storm-reports`: an index with a city search and a feed of recent storms, state hubs and city pages
-("Plano, TX hail storm history") (`wxreport/markets/us/storms.py` for data and rules, `wxreport/storm_pages.py` for pages, plan in
+("Plano, TX hail storm history") (`wxreport/markets/us/storms.py` for data and rules, `wxreport/markets/us/storm_pages.py` for pages, plan in
 `docs/storm-reports-plan.md`). Data covers the whole US; pages exist only where a storm earned one:
 
 - A city of 50,000+ (`wxreport/data/us_cities.csv`, 817 cities, built by `scripts/make_cities.py` from Census files

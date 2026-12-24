@@ -15,7 +15,7 @@ from html import escape
 from urllib.parse import urlencode
 
 from ...site import asset
-from ...storm_pages import FILTER_ICON, PAGE_SIZE, tiles
+from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
 from . import STORMS, home, link, tr
 from .departements import DEPARTEMENTS
 from .storms import STRONG_KMH, Commune, compass

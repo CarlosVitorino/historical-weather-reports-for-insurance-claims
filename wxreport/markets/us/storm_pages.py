@@ -11,11 +11,12 @@ from html import escape
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from . import BRAND
-from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
-from .geo import compass
-from .site import asset
-from .markets.us.storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City
+from ... import BRAND
+from ...content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
+from ...geo import compass
+from ...site import asset
+from .storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City
+from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
 
 PRICE = "$9.99"
 SECTION = "/storm-reports"
@@ -137,12 +138,6 @@ def status_note(synced: str | None, tz: ZoneInfo) -> str:
             f'can still change.{escape(when)}</p></details>')
 
 
-def tiles(items: list[tuple[str, str, str]]) -> str:
-    cells = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(sub)}</span></dd></div>"
-                    for k, v, sub in items)
-    return f'<dl class="sr-tiles">{cells}</dl>'
-
-
 def storm_map(reports: list[dict], tz: ZoneInfo, label: str, center: City | None = None) -> str:
     points = [[r["lat"], r["lon"], r["kind"], f"{_local(r, tz):%-I:%M %p} · {what(r)} · {place(r)}"]
               for r in reports if r["lat"] is not None]
@@ -220,7 +215,7 @@ def narratives(reports: list[dict]) -> str:
 
 def cta(day: date | None = None, where: str = "") -> str:
     """The free check, where the storm pages used to link to the order form."""
-    from . import check   # check imports site, which imports this module's neighbours
+    from ... import check   # check imports site, which imports this module's neighbours
     return check.us_box(PRICE, day, where)
 
 
@@ -252,9 +247,6 @@ PERIODS = {"7d": "Last 7 days", "30d": "Last 30 days", "year": "This year", "all
 KINDS = {"all": "All storms", "hail": f"Hail {HAIL_MIN_IN:.0f} in+", "tornado": "Tornado", "wind": "Damaging wind",
          "major": "Major storm"}
 SORTS = {"date": "Date", "hail": "Largest hail", "wind": "Strongest wind"}
-FILTER_ICON = ('<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" '
-               'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>')
-PAGE_SIZE = 50
 
 
 @dataclass(frozen=True)
@@ -433,7 +425,7 @@ def day_strip(city: City, days: list[dict], selected: dict) -> str:
 
 def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], synced: str | None) -> str:
     """One storm day near the city, in full, as its own card. The page swaps this card when another day is picked."""
-    from . import check
+    from ... import check
     tz = ZoneInfo(city.tz)
     i = next(n for n, d in enumerate(days) if d is selected)
     d, latest = selected, days[0]

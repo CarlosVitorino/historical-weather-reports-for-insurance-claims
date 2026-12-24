@@ -8,7 +8,8 @@ from datetime import date, datetime, timezone
 
 from fastapi.testclient import TestClient
 
-from wxreport import config, storm_pages, web
+from wxreport import config, web
+from wxreport.markets.us import storm_pages
 from wxreport.markets.us import storms
 from wxreport.markets.us.storms import StormDB
 

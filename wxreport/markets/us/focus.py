@@ -10,7 +10,7 @@ from reportlab.platypus import CondPageBreak
 from . import charts, timeline, units
 from ...pdf import Badge, P, Spacer, esc, inch, mono, table
 from .report import ReportContext
-from ...storm_pages import hail_name
+from .storm_pages import hail_name
 from ...timewin import fmt_local
 
 

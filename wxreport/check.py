@@ -329,7 +329,7 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     """The answer for one address and day: the weather the nearest stations measured (GHCNh, read on demand when
     sds is not given) and the storm reports near it (storms.db)."""
     from .markets.us import checkdata
-    from .storm_pages import hail_name, what   # storm_pages imports site: keep start-up light
+    from .markets.us.storm_pages import hail_name, what   # storm_pages imports site: keep start-up light
     today = today or date.today()
     full = ("The full report reads the NOAA and NWS records directly: it covers any date from 2000 to yesterday.")
     if day < checkdata.FREE_FROM:
