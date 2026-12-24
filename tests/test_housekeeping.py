@@ -17,9 +17,9 @@ def setup(tmp_path):
 def test_purges_old_drafts_only(tmp_path):
     cfg, store = setup(tmp_path)
     old = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
-    stale = store.create_order(email="a@b.co", address="x", loss_date="2026-02-19")
-    fresh = store.create_order(email="a@b.co", address="x", loss_date="2026-02-19")
-    at_checkout = store.create_order(email="a@b.co", address="x", loss_date="2026-02-19")
+    stale = store.create_order(market="us", email="a@b.co", address="x", loss_date="2026-02-19")
+    fresh = store.create_order(market="us", email="a@b.co", address="x", loss_date="2026-02-19")
+    at_checkout = store.create_order(market="us", email="a@b.co", address="x", loss_date="2026-02-19")
     store.update(stale["id"], created_at=old)
     store.update(at_checkout["id"], created_at=old, status="checkout")   # creem may still confirm it
     (order_dir(cfg, stale["id"]) / "snapshots").mkdir(parents=True)
@@ -30,7 +30,7 @@ def test_purges_old_drafts_only(tmp_path):
 
 def test_backup_is_a_readable_database_and_rotates(tmp_path):
     cfg, store = setup(tmp_path)
-    store.create_order(email="a@b.co", address="x", loss_date="2026-02-19")
+    store.create_order(market="us", email="a@b.co", address="x", loss_date="2026-02-19")
     target = housekeeping.backup_db(cfg, store)
     copy = tmp_path / "restored.db"
     copy.write_bytes(gzip.decompress(target.read_bytes()))
@@ -57,3 +57,18 @@ def test_daily_budget_resets_at_midnight_utc():
     assert [b.take(), b.take(), b.take()] == [True, True, False]
     t[0] += 86400
     assert b.take()
+
+
+def test_orders_carry_their_market_and_old_ones_get_it_from_the_report_type(tmp_path):
+    path = tmp_path / "app.db"
+    store = Store(path)
+    new = store.create_order(market="fr", email="a@b.co", address="x", loss_date="2026-02-19", report_type="fr-gel")
+    assert store.get(new["id"])["market"] == "fr"
+    # orders written before the column existed
+    with sqlite3.connect(path) as c:
+        c.execute("UPDATE orders SET market=NULL")
+        c.execute("INSERT INTO orders (id, token, created_at, updated_at, email, address, loss_date, status, "
+                  "report_type) VALUES ('o_us', 't', 'x', 'x', 'a@b.co', 'x', '2026-02-19', 'ready', 'property')")
+    store = Store(path)
+    assert store.get(new["id"])["market"] == "fr"
+    assert store.get("o_us")["market"] == "us"

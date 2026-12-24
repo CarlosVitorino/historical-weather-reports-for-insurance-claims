@@ -528,7 +528,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                 return fail("no_address", "Enter the address of the loss, or drop a pin on the map.")
             v["address"] = f"Map pin at {flat:.5f}, {flon:.5f}"
 
-        o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
+        o = store.create_order(market="us", visitor=request.state.vid, email=v["email"], address=v["address"],
                                loss_date=day.isoformat(), lat=flat, lon=flon, report_type=kind.slug,
                                event_time=event_time if kind.time_label else None,
                                **store.latest_click(request.state.vid, adclicks.WINDOW_DAYS))

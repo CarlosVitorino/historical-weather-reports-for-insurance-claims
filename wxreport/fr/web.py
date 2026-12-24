@@ -693,7 +693,7 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
                 return fail("no_address", t("Indiquez l'adresse du bien, ou placez un point sur la carte.",
                                             "Enter the property address, or place a pin on the map."))
             v["address"] = f"Point sur la carte {flat:.5f}, {flon:.5f}"
-        o = store.create_order(visitor=request.state.vid, email=v["email"], address=v["address"],
+        o = store.create_order(market="fr", visitor=request.state.vid, email=v["email"], address=v["address"],
                                loss_date=day.isoformat(), lat=flat, lon=flon, report_type=f"fr-{kind}",
                                event_time=None, lang=lang,
                                **store.latest_click(request.state.vid, adclicks.WINDOW_DAYS))

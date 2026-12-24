@@ -25,9 +25,9 @@ def test_campaigns_count_first_tagged_visit_and_paid_orders(tmp_path):
     s.log("page_view", "v1", utm_source="google", utm_campaign="999", utm_term="later click")   # not first touch
     s.log("page_view", "v2", utm_source="google", utm_campaign="123", utm_term="attestation météo")
     s.log("page_view", "v3")                                                                     # untagged
-    paid = s.create_order(visitor="v1", email="a@b.c", address="x", loss_date="2026-12-01")
+    paid = s.create_order(market="us", visitor="v1", email="a@b.c", address="x", loss_date="2026-12-01")
     s.transition(paid["id"], ("draft",), "paid", paid_at=now(), amount_cents=1499, currency="EUR")
-    s.create_order(visitor="v2", email="a@b.c", address="y", loss_date="2026-12-01")              # unpaid draft
+    s.create_order(market="us", visitor="v2", email="a@b.c", address="y", loss_date="2026-12-01")              # unpaid draft
     camps = s.stats(None)["campaigns"]
     assert camps == [{"src": "google", "campaign": "123", "term": "attestation météo", "visitors": 2, "orders": 2,
                       "paid": 1, "revenue": {"EUR": 1499}}]
@@ -212,7 +212,7 @@ def test_conversions_endpoint_with_key_and_refunds_left_out(env, monkeypatch):  
 def test_old_click_ids_are_forgotten(tmp_path):
     s = Store(tmp_path / "app.db")
     s.log("ad_click", "v1", gclid=GCLID)
-    o = s.create_order(visitor="v1", email="a@b.c", address="x", loss_date="2026-12-01", **s.latest_click("v1", 90))
+    o = s.create_order(market="us", visitor="v1", email="a@b.c", address="x", loss_date="2026-12-01", **s.latest_click("v1", 90))
     assert s.get(o["id"])["gclid"] == GCLID
     with s._conn() as c:
         c.execute("UPDATE events SET ts='2020-01-01T00:00:00+00:00' WHERE kind='ad_click'")
