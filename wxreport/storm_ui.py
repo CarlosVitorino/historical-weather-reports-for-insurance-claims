@@ -11,5 +11,4 @@ def tiles(items: list[tuple[str, str, str]]) -> str:
 FILTER_ICON = ('<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" '
                'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>')
 
-
 PAGE_SIZE = 50

@@ -8,6 +8,7 @@ Germany, so § 5 DDG applies even though buyers are in the US. It needs LEGAL_AD
 """
 from datetime import date
 from html import escape
+
 from ... import BRAND, DOMAIN
 from ...config import Settings
 from ...content import Page
@@ -15,7 +16,6 @@ from ...legal import MAIL, _address, _block, _draft, _owner, _run_by
 
 
 UPDATED = date(2026, 12, 11)
-
 
 PATHS = ("/terms", "/privacy", "/refunds", "/imprint")
 

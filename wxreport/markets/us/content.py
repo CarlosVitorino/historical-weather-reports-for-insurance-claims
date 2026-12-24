@@ -4,6 +4,7 @@ Each page answers one question people search for, in plain words, and links to t
 (see docs/reports/Competitor SEO and ads positioning.md): never call the report certified, official, a NOAA report,
 court-admissible or proof; say what it shows and where each number comes from."""
 from datetime import date
+
 from ... import BRAND
 from .check import us_box
 from .report import MIN_DATE
@@ -13,28 +14,20 @@ from ...content import Page, _a
 
 PRICE = "$9.99"
 
-
 NCEI_STORM_EVENTS = _a("https://www.ncei.noaa.gov/stormevents/", "NCEI Storm Events Database")
 
-
 SPC_REPORTS = _a("https://www.spc.noaa.gov/climo/reports/", "Storm Prediction Center storm reports")
-
 
 GHCNH = _a("https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly",
            "Global Historical Climatology Network – hourly (GHCNh)")
 
-
 CDO = _a("https://www.ncei.noaa.gov/cdo-web/", "Climate Data Online")
-
 
 IEM_VTEC = _a("https://mesonet.agron.iastate.edu/vtec/search.php", "Iowa Environmental Mesonet warning search")
 
-
 SWDI = _a("https://www.ncei.noaa.gov/products/severe-weather-data-inventory", "Severe Weather Data Inventory")
 
-
 NCEI_CERT = _a("https://www.ncei.noaa.gov/services/certification", "NCEI's certification page")
-
 
 CENSUS = _a("https://geocoding.geo.census.gov/", "US Census Bureau Geocoder")
 
@@ -45,7 +38,6 @@ def _storms(text: str, kind: str = "") -> str:
 
 
 CTA = us_box(PRICE)
-
 
 METHODOLOGY = Page(
     path="/methodology",
@@ -111,7 +103,6 @@ check the numbers against the original sources listed on the report's last pages
 <li>It covers US addresses and dates from {MIN_DATE.year} to yesterday. No forecasts.</li></ul>
 {CTA}""")
 
-
 CERTIFIED = Page(
     path="/certified-weather-records",
     title=f"Certified NOAA weather records: how to order one, or a {PRICE} report — {BRAND}",
@@ -169,7 +160,6 @@ to its source.</p>
 <p class="fine">Not legal advice. Ask your attorney or adjuster what they need before you order anything.</p>
 {CTA}""")
 
-
 GUIDE_NOAA = Page(
     path="/guides/noaa-weather-data-for-insurance-claim",
     title=f"How to get NOAA weather data for an insurance claim — {BRAND}",
@@ -223,7 +213,6 @@ will weigh a measured gust 3 miles away differently from a report 20 miles away.
 <a href="/certified-weather-records">certified weather records</a>.</p>
 {CTA}""")
 
-
 GUIDE_DATE = Page(
     path="/guides/date-of-loss-weather",
     title=f"How to check the weather on your date of loss — {BRAND}",
@@ -264,7 +253,6 @@ day, that's your date of loss.</p>
 compare them side by side. Each costs {PRICE} and shows the same sections, so the
 difference is easy to see.</p>
 {CTA}""")
-
 
 GUIDE_WIND = Page(
     path="/guides/wind-speed-on-a-specific-date",
@@ -307,7 +295,6 @@ it was measured or estimated, as does the {NCEI_STORM_EVENTS}.</p>
 <p>Thunderstorm gusts can vary a lot over a few miles. A station 3 miles away says more than one 20 miles away, which is
 <a href="/guides/how-insurers-verify-weather-claims">how adjusters read it too</a>, and a property inside a severe thunderstorm warning area supports a strong gust even where no station measured it.</p>
 {CTA}""")
-
 
 GUIDE_HAIL = Page(
     path="/guides/hail-damage-claim",
@@ -370,7 +357,6 @@ four NOAA sources, distances and directions, ground reports versus radar. Our re
 PDF you can attach to the claim.</p>
 {CTA}""")
 
-
 GUIDE_LIGHTNING = Page(
     path="/guides/lightning-damage-claim",
     title=f"Lightning strike near your house? How to check — {BRAND}",
@@ -417,7 +403,6 @@ can sink a valid claim.</p>
 of loss, our report shows it for {PRICE}; if not, it saves you the cost of a $95 commercial report.</p>
 {CTA}""")
 
-
 GUIDE_INSURER = Page(
     path="/guides/how-insurers-verify-weather-claims",
     title=f"How insurance companies verify weather claims — {BRAND}",
@@ -459,7 +444,6 @@ different day, a nearby station, or a preliminary report. The <a href="/guides/h
 and lightning, each with its distance and direction (<a href="/methodology">how it's built</a>). Run it before you file, so you know what the records say before
 the insurer does. {PRICE}.</p>
 {CTA}""")
-
 
 GUIDE_COST = Page(
     path="/guides/historical-weather-report-cost",
@@ -531,9 +515,7 @@ cites them lets you see what they will see.</p>
 opinion.</p>
 {CTA}""")
 
-
 GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER, GUIDE_COST]
-
 
 PAGES = {p.path: p for p in [METHODOLOGY, CERTIFIED, *GUIDES]}
 

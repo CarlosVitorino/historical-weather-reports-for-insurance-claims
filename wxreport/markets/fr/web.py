@@ -40,6 +40,15 @@ def storm_data(db: "wind.WindDB | None") -> dict:
     return storms.CACHE.get(db) or EMPTY
 
 
+# Pages that give no description of their own (order and status pages, mostly) fall back to these.
+DESCRIPTION = {
+    "fr": ("Relevé météo à une adresse en France à une date : rafales, pluie, orage et grêle, gel, neige et vigilances "
+           "Météo-France, avec la distance et la direction de chaque station. PDF."),
+    "en": ("Weather report for one address in France on one date: gusts, rain, thunderstorms and hail, frost, snow and "
+           "Météo-France warnings, with each station's distance and direction. PDF."),
+}
+
+
 def seo_product(base: str, cents: int) -> dict:
     return {"@context": "https://schema.org", "@type": "Product", "@id": f"{base}{PREFIX}#releve",
             "name": "Relevé météo à l'adresse", "brand": {"@type": "Brand", "name": "Weather Evidence"},
@@ -143,8 +152,8 @@ def register(app: FastAPI, cfg, store, fulfiller, log_view, order_or_404, db: "w
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
              alternates=None, lang="fr", alt=None):
         """alt: this page's French and English addresses, for the header's language switch."""
-        return HTMLResponse(site.layout(title, body, refresh, description=description, map_assets=map_assets,
-                                        url=url, index=index, jsonld=jsonld, lang=lang,
+        return HTMLResponse(site.layout(title, body, refresh, description=description or DESCRIPTION[lang],
+                                        map_assets=map_assets, url=url, index=index, jsonld=jsonld, lang=lang,
                                         nav=fr_site.nav(prices[lang], lang, alt),
                                         footer=fr_site.footer(lang),
                                         home=home(lang), alternates=alternates))

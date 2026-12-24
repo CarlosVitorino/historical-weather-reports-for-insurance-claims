@@ -21,6 +21,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
 from . import adclicks, check, warnings_page, wxwarnings, config, housekeeping, indexnow, payments, seo, site
+from .markets.us import site as us_site
 from .markets.us import legal as us_legal
 from .markets.us import content as us_content
 from .markets.us import check as us_check
@@ -47,7 +48,7 @@ NO_STATS_COOKIE = "nostats"   # set by the "Don't count this browser" switch in 
 
 def page(title: str, body: str, refresh: int | None = None, map_assets: bool = False, url: str = "",
          index: bool = False, jsonld: list | None = None, description: str = "") -> HTMLResponse:
-    return HTMLResponse(site.layout(title, body, refresh, description=description, map_assets=map_assets, url=url,
+    return HTMLResponse(us_site.layout(title, body, refresh, description=description, map_assets=map_assets, url=url,
                                     index=index, jsonld=jsonld))
 
 
@@ -170,13 +171,13 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
         log_view(request)
-        return HTMLResponse(site.layout(
-                    f"Weather report by address and date of loss — {site.BRAND}", site.landing(), map_assets=True,
+        return HTMLResponse(us_site.layout(
+                    f"Weather report by address and date of loss — {site.BRAND}", us_site.landing(), map_assets=True,
                     url=f"{base}/", index=True, alternates=fr_web.home_alternates(base),
                     jsonld=[seo.organization(base), seo.website(base), seo.product(base, cfg.price_cents("us"))],
                     description="Hail, wind and storm records for one US address and date of loss: measured gusts "
                                 "at named stations, NWS warnings, storm reports, radar hail and lightning, each with "
-                                f"its distance from the property. {site.PRICE} PDF in about a minute."))
+                                f"its distance from the property. {us_site.PRICE} PDF in about a minute."))
 
     @app.get("/order", response_class=HTMLResponse)
     def order_page(request: Request):
@@ -184,16 +185,16 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         prefill = {k: request.query_params.get(k)
                    for k in ("address", "loss_date", "email", "lat", "lon", "type", "event_time")}
         return page(f"Order a weather report for an address — {site.BRAND}",
-                    site.order_page(site.order_form(prefill), prefill.get("type")), map_assets=True,
+                    us_site.order_page(us_site.order_form(prefill), prefill.get("type")), map_assets=True,
                     url=f"{base}/order", index=True,
                     description=f"Enter the property address and date of loss. See the exact location before paying "
-                                f"{site.PRICE}; the PDF is ready in about a minute.")
+                                f"{us_site.PRICE}; the PDF is ready in about a minute.")
 
     @app.get("/guides", response_class=HTMLResponse)
     def guides(request: Request):
         log_view(request)
         return page(f"Guides: weather records for insurance claims — {site.BRAND}",
-                    site.guides_index(us_content.GUIDES), url=f"{base}/guides", index=True,
+                    us_site.guides_index(us_content.GUIDES), url=f"{base}/guides", index=True,
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Guides", "/guides")])],
                     description="How to find and read public weather records for a property and a date of loss: "
                                 "NOAA data, wind speed, warnings and the date of loss.")
@@ -201,11 +202,11 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get("/reports", response_class=HTMLResponse)
     def reports_index(request: Request):
         log_view(request)
-        return page(f"Weather reports by situation — {site.BRAND}", site.reports_index(),
+        return page(f"Weather reports by situation — {site.BRAND}", us_site.reports_index(),
                     url=f"{base}/reports", index=True,
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Reports", "/reports")])],
                     description="Weather reports for a property, a damaged car, a car accident, a fall on ice or a "
-                                f"frozen pipe, from public NOAA and NWS records. {site.PRICE} PDF.")
+                                f"frozen pipe, from public NOAA and NWS records. {us_site.PRICE} PDF.")
 
     def report_page(request: Request):
         rp = report_pages.PAGES[request.url.path]
@@ -220,7 +221,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         cp = us_content.PAGES[request.url.path]
         log_view(request)
         storms_block = storm_pages.recent_storms(live_cities()) if cp.recent_storms else ""
-        return page(cp.title, site.article(cp, us_content.RELATED[cp.path], storms_block), url=f"{base}{cp.path}", index=True,
+        return page(cp.title, us_site.article(cp, us_content.RELATED[cp.path], storms_block), url=f"{base}{cp.path}", index=True,
                     jsonld=seo.article(base, cp), description=cp.description)
 
     for path in us_content.PAGES:
@@ -229,7 +230,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def legal_page(request: Request):
         lp = us_legal.PAGES[request.url.path](cfg)
         log_view(request)
-        return page(lp.title, site.article(lp, []), url=f"{base}{lp.path}", index=True, description=lp.description)
+        return page(lp.title, us_site.article(lp, []), url=f"{base}{lp.path}", index=True, description=lp.description)
 
     for path in us_legal.PAGES:
         app.add_api_route(path, legal_page, methods=["GET"], response_class=HTMLResponse)
@@ -351,7 +352,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get(warnings_page.US_PATH, response_class=HTMLResponse)
     def warnings_view(request: Request):
         log_view(request)
-        return HTMLResponse(site.layout(
+        return HTMLResponse(us_site.layout(
                     f"Weather warnings now: US and Europe map — {site.BRAND}", warnings_page.page(warnings.state, "en"),
                     url=f"{base}{warnings_page.US_PATH}", index=True,
                     alternates=[("en", f"{base}{warnings_page.US_PATH}"), ("fr", f"{base}{warnings_page.FR_PATH}")],
@@ -369,7 +370,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         name = warnings_page.region_name(tab, code, "en")
         path, fr_path = warnings_page.region_path("en", tab, code), warnings_page.region_path("fr", tab, code)
         src = "the National Weather Service" if tab == "us" else "MeteoAlarm and the national weather service"
-        return HTMLResponse(site.layout(
+        return HTMLResponse(us_site.layout(
                     f"Weather warnings in {name} now — {site.BRAND}", warnings_page.page(warnings.state, "en", region),
                     url=f"{base}{path}", index=True,
                     alternates=[("en", f"{base}{path}"), ("fr", f"{base}{fr_path}")],
@@ -433,7 +434,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             return page(title, url=here, body=check.ask_page(
                 "What was the weather at your address that day?", "Enter the address and the date. We tell you for "
                 "free what the nearest weather stations measured and which storm reports were made near it. The full "
-                "report is " + site.PRICE + ".", f(address=address, day=_day_or_none(date_)), error, "Free check"))
+                "report is " + us_site.PRICE + ".", f(address=address, day=_day_or_none(date_)), error, "Free check"))
 
         if not address and not date_:
             return ask()
@@ -463,7 +464,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         except ValueError:
             return ask("That place isn't in the US. The check covers US addresses.", "outside_us")
         p = replace(us_check.US_PAGE, scope=f"{day:%A}, {storm_pages.long_date(day)} · the nearest weather stations",
-                    buy_button=f"Get the full report · {site.PRICE}", bar_button=f"Get it · {site.PRICE}")
+                    buy_button=f"Get the full report · {us_site.PRICE}", bar_button=f"Get it · {us_site.PRICE}")
 
         def answer(address_or_none):
             r = us_check.us_result(storm_db, flat, flon, tz, day, label, kind)
@@ -510,7 +511,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
                 store.delete(oid)
                 shutil.rmtree(order_dir(cfg, oid), ignore_errors=True)
             store.log("form_error", request.state.vid, reason=reason)
-            return page("Check your details", site.order_page(site.order_form(v, msg, ask_coords), kind.slug),
+            return page("Check your details", us_site.order_page(us_site.order_form(v, msg, ask_coords), kind.slug),
                         map_assets=True)
 
         if not EMAIL.match(v["email"]):

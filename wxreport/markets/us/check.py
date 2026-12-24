@@ -1,7 +1,11 @@
-"""The free check for US addresses: storm reports and GHCNh stations near the address, in US words and units. The shared look (form, result page) is in wxreport/check.py."""
+"""The free check for US addresses: storm reports and GHCNh stations near the address, in US words and units.
+
+The look both markets share (the form, the result page) is in wxreport/check.py.
+"""
 from datetime import date, datetime, timedelta
 from math import cos, radians
 from zoneinfo import ZoneInfo
+
 from ...geo import bearing_deg, compass, distance_mi
 from ...snapshot import SourceUnavailable
 from ...timewin import local_day
@@ -10,15 +14,11 @@ from ...check import Page, Result, Words, _iso, box, check_href, form
 
 US_PATH = "/check"
 
-
 US_PART_PATH = "/check/result"     # the answer alone, loaded into the page while it shows progress
-
 
 US_RADIUS_MI = 10          # storm reports this close to the address count
 
-
 US_HISTORY_FROM = date(2021, 1, 1)   # storms.HISTORY_FROM: the storm reports database starts here
-
 
 US_WORDS = Words("Address of the loss", "123 Main St, Dallas, TX", "Date of loss", "Check for free",
                  "Free, no sign-up.", "View a sample report", "/#sample", "or order the report directly")
@@ -60,12 +60,9 @@ def us_summary(reports: list[dict]) -> dict:
 
 SEVERE_GUST_MPH = 58          # NWS severe thunderstorm wind
 
-
 WIND_MPH = 40
 
-
 HEAVY_PRECIP_IN = 1.5
-
 
 FREEZE_F = 32.0
 
