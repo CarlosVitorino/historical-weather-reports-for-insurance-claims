@@ -10,13 +10,13 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from ... import adclicks, check, payments, seo, site, warnings_page
+from ... import adclicks, check, seo, site, warnings_page
 from ...fulfil import order_dir
 from ...geo import distance_mi
-from ...markets import US, home_alternates, of as market_of
+from ...markets import US, home_alternates
+from ... import orders
 from ...orders import EMAIL
 from ...snapshot import Snapshot, SourceUnavailable
-from ...store import now
 from ...timewin import local_day, timezone_for
 from . import check as us_check, checkdata, content as us_content, legal as us_legal, report_pages, reporttypes
 from . import seo as us_seo, site as us_site, storm_pages, storms
@@ -53,8 +53,7 @@ def _float(s: str | None) -> float | None:
 
 
 def register(app: FastAPI, ctx) -> None:
-    cfg, store, fulfiller = ctx.cfg, ctx.store, ctx.fulfiller
-    log_view, order_or_404, warnings = ctx.log_view, ctx.order_or_404, ctx.warnings
+    cfg, store, log_view, warnings = ctx.cfg, ctx.store, ctx.log_view, ctx.warnings
     storm_db = ctx.resources.get("storm_db") or storms.StormDB(cfg.data_dir / "storms.db")
     if cfg.storm_sync:   # Storm Reports: first load, then hourly Local Storm Reports, daily NCEI
         ctx.on_startup.append(lambda: storms.start(storm_db))
@@ -433,15 +432,10 @@ def register(app: FastAPI, ctx) -> None:
                      matched_address=loc.matched_address or v["address"],
                      county=f"{loc.county}, {loc.state}", site_lat=loc.lat, site_lon=loc.lon)
         store.log("form_submit", request.state.vid, o["id"], method=loc.method)
-        return RedirectResponse(f"/order/{o['id']}/{o['token']}", status_code=303)
+        return RedirectResponse(US.confirm_path(o["id"], o["token"]), status_code=303)
 
-    @app.get("/order/{oid}/{token}", response_class=HTMLResponse)
-    def confirm(oid: str, token: str):
-        o = order_or_404(oid, token)
-        if market_of(o) is not US:
-            return RedirectResponse(market_of(o).confirm_path(oid, token), status_code=303)
-        if o["status"] not in ("draft", "checkout"):
-            return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
+    def confirm_page(request: Request, o: dict, error: str = "") -> HTMLResponse:
+        oid, token = o["id"], o["token"]
         d = date.fromisoformat(o["loss_date"])
         kind = reporttypes.get(o["report_type"])
         back = "/order?" + urlencode({k: o[k] for k in ("address", "loss_date", "email") if o[k]} |
@@ -472,67 +466,41 @@ receipt. By paying you agree to our <a href="/terms">Terms</a> and <a href="/ref
 is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}""", eyebrow="Step 2 of 3",
                           map_assets=True)
 
-    @app.post("/order/{oid}/{token}/checkout")
-    def checkout(request: Request, oid: str, token: str, ads_ok: str = Form("")):
-        o = order_or_404(oid, token)
-        if o["status"] not in ("draft", "checkout"):
-            return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
-        adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
-        store.log("checkout_click", request.state.vid, oid)
-        if cfg.fake_payments:
-            if store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=cfg.price_cents("us"),
-                                currency="USD", creem_order_id="fake"):
-                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents("us"), fake=True)
-                fulfiller.submit(oid)
-            return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
-        if not cfg.checkout_ready("us"):
-            raise HTTPException(503, "Payments are not configured.")
-        try:
-            co = payments.create_checkout(cfg, o)
-        except payments.PaymentError as e:
-            store.log("checkout_error", request.state.vid, oid, error=str(e)[:300])
-            return inner_page("Payment unavailable", "Payment is temporarily unavailable", f"""<div class="panel">
+    def payment_unavailable(request: Request, o: dict) -> HTMLResponse:
+        return inner_page("Payment unavailable", "Payment is temporarily unavailable", f"""<div class="panel">
 <p class="err">We couldn't open the payment page. Nothing was charged. Please try again in a minute.</p>
-<div class="actions"><a class="btn btn-navy" href="/order/{oid}/{token}">Try again</a></div></div>""")
-        store.update(oid, status="checkout", checkout_id=co.get("id"))
-        return RedirectResponse(co["checkout_url"], status_code=303)
+<div class="actions"><a class="btn btn-navy" href="{US.confirm_path(o['id'], o['token'])}">Try again</a></div></div>""")
 
-    @app.get("/orders/{oid}/{token}", response_class=HTMLResponse)
-    def status(oid: str, token: str):
-        o = order_or_404(oid, token)
-        if market_of(o) is not US:
-            return RedirectResponse(market_of(o).status_path(oid, token), status_code=303)
-        s = o["status"]
+    def status_page(request: Request, o: dict, state: str, paid: str) -> HTMLResponse:
         where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
-
-        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents("us"), o["currency"], "us") \
-            if s in ("paid", "generating", "ready", "failed") else ""
 
         def show(title, kind, head, text, refresh=None):
             return inner_page(title, "Your weather report", where + f'<div class="panel">'
                               f'{site.status_block(kind, head, text)}</div>{paid}', refresh, eyebrow="Step 3 of 3")
 
-        if s in ("draft", "checkout"):
+        if state == "wait_pay":
             return show("Waiting for payment", "wait", "Waiting for payment confirmation…",
                         '<p class="fine">This page refreshes by itself. If you closed the payment page before paying, '
                         'nothing was charged.</p>', refresh=5)
-        if s in ("paid", "generating"):
+        if state == "building":
             return show("Building your report", "wait", "Payment received — building your report",
                         f"<p>Pulling station records, warnings, storm reports, radar hail and lightning from the "
                         f"government archives. Usually under a minute.</p><p class=\"fine\">This page refreshes by "
                         f"itself, and we'll email the report to {escape(o['email'])}.</p>", refresh=5)
-        if s == "ready":
+        if state == "ready":
             sent = {"sent": f" A copy was emailed to {escape(o['email'])}.", None: " We're emailing a copy to "
                     f"{escape(o['email'])}."}.get(o["email_status"], "")
             return show("Your report is ready", "ok", "Your report is ready",
                         f'<p>Report ID <span class="rid">{o["report_id"]}</span></p>'
-                        f'<div class="actions"><a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">'
+                        f'<div class="actions"><a class="btn btn-amber" href="/orders/{o["id"]}/{o["token"]}/report.pdf">'
                         f'Download PDF</a></div><p class="fine">Bookmark this page to download again.{sent}</p>')
-        if s == "refunded":
+        if state == "refunded":
             return show("Refunded", "bad", "This order was refunded", "")
         return show("We're on it", "bad", "Your payment is safe, but the report hit a problem",
                     f"<p>We've been notified and will email {escape(o['email'])} with the report or a refund.</p>")
 
+    orders.register(app, ctx, US, orders.OrderPages(confirm=confirm_page, status=status_page,
+                                                    unavailable=payment_unavailable))
 
     @app.get("/api/suggest")
     def api_suggest(q: str = ""):

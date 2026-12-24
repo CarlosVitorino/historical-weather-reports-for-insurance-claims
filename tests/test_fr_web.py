@@ -236,8 +236,13 @@ def test_order_needs_consent_then_delivers(env):
     assert "Votre relevé est prêt" in client.get(f"/fr/commandes/{oid}/{token}").text
     pdf = client.get(f"/orders/{oid}/{token}/report.pdf")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
-    # The US pages send French orders back to their French pages.
+    # The US pages send French orders back to their French pages, and the reverse.
     assert client.get(f"/order/{oid}/{token}", follow_redirects=False).headers["location"].startswith("/fr/")
+    assert client.get(f"/orders/{oid}/{token}", follow_redirects=False).headers["location"] == \
+        f"/fr/commandes/{oid}/{token}"
+    us = app.state.store.create_order(market="us", email="a@b.co", address="1 Main St", loss_date=DAY)
+    assert client.get(f"/fr/commandes/{us['id']}/{us['token']}", follow_redirects=False).headers["location"] == \
+        f"/orders/{us['id']}/{us['token']}"
 
 
 def test_order_form_errors_are_french(env):

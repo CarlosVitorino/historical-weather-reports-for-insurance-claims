@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from ... import adclicks, check, seo, site, store as store_mod, warnings_page
+from ... import adclicks, check, seo, site, warnings_page
 from ...fulfil import order_dir
 from ...snapshot import Snapshot, SourceUnavailable
 from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, content_en, geocode, home, kind_of, lang_of,
@@ -23,7 +23,9 @@ from .departements import DEPARTEMENTS
 from ...timewin import local_day
 from ...assets import STATIC
 from ...markets import home_alternates
+from ... import orders
 from ...orders import EMAIL
+from .market import MARKET
 
 EMPTY = {"towns": [], "national": []}
 
@@ -140,7 +142,7 @@ def sitemap_entries(cfg, db: "wind.WindDB | None") -> list[tuple[str, date]]:
 
 
 def register(app: FastAPI, ctx) -> None:
-    cfg, store, fulfiller, log_view, order_or_404 = ctx.cfg, ctx.store, ctx.fulfiller, ctx.log_view, ctx.order_or_404
+    cfg, store, log_view = ctx.cfg, ctx.store, ctx.log_view
     warnings = ctx.warnings
     db = ctx.resources.get("wind_db") or wind.WindDB(cfg.data_dir / "fr_wind.db")
     if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
@@ -735,7 +737,7 @@ def register(app: FastAPI, ctx) -> None:
                      matched_address=loc.matched_address or v["address"], county=loc.commune or None,
                      site_lat=loc.lat, site_lon=loc.lon)
         store.log("form_submit", request.state.vid, o["id"], method=loc.method, market="fr")
-        return RedirectResponse(f"{PREFIX}/commande/{o['id']}/{o['token']}", status_code=303)
+        return RedirectResponse(MARKET.confirm_path(o["id"], o["token"]), status_code=303)
 
     def back_link(o: dict) -> str:
         q = {k: o[k] for k in ("address", "loss_date", "email") if o[k]} | {"type": kind_of(o["report_type"])}
@@ -754,90 +756,57 @@ def register(app: FastAPI, ctx) -> None:
     def private_alt(path: str) -> dict:
         return {"fr": f"{path}?lang=fr", "en": f"{path}?lang=en"}
 
-    def confirm_page(o, oid, token, error=""):
+    def confirm_page(request: Request, o: dict, error: str = "") -> HTMLResponse:
+        oid, token = o["id"], o["token"]
         ready = cfg.checkout_ready("fr") or cfg.fake_payments
-        lang = lang_of(o.get("lang"))
+        lang = order_lang(o, request)
         t = tr(lang)
         return inner(t("Vérifiez votre commande", "Check your order"), t("Vérifiez votre commande", "Check your order"),
                      fr_site.confirm(o, prices[lang], oid, token, back_link(o), ready, error, lang)
                      + site.checkout_beacon(oid, "fr"),
                      eyebrow=t("Étape 2 sur 3", "Step 2 of 3"), map_assets=True, lang=lang,
-                     alt=private_alt(f"{PREFIX}/commande/{oid}/{token}"))
+                     alt=private_alt(MARKET.confirm_path(oid, token)))
 
-    @app.get(PREFIX + "/commande/{oid}/{token}", response_class=HTMLResponse)
-    def fr_confirm(request: Request, oid: str, token: str):
-        o = order_or_404(oid, token)
-        order_lang(o, request)
-        if o["status"] not in ("draft", "checkout"):
-            return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
-        return confirm_page(o, oid, token)
+    def consent_error(o: dict) -> str:
+        return tr(lang_of(o.get("lang")))(
+            "Pour recevoir le relevé immédiatement, cochez la case : la fourniture immédiate met fin au droit de "
+            "rétractation.", "To receive the report now, tick the box: immediate delivery ends the right of "
+            "withdrawal.")
 
-    @app.post(PREFIX + "/commande/{oid}/{token}/paiement")
-    def fr_checkout(request: Request, oid: str, token: str, consent: str = Form(""), ads_ok: str = Form("")):
-        from ... import payments
-        o = order_or_404(oid, token)
-        if o["status"] not in ("draft", "checkout"):
-            return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
-        if consent != "1":
-            return confirm_page(o, oid, token, tr(lang_of(o.get("lang")))(
-                "Pour recevoir le relevé immédiatement, cochez la case : la fourniture immédiate met fin au droit de "
-                "rétractation.", "To receive the report now, tick the box: immediate delivery ends the right of "
-                "withdrawal."))
-        store.log("consent_fr", request.state.vid, oid, text="L221-28 13° waiver accepted")
-        adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
-        store.log("checkout_click", request.state.vid, oid, market="fr")
-        if cfg.fake_payments:
-            if store.transition(oid, ("draft", "checkout"), "paid", paid_at=store_mod.now(),
-                                amount_cents=cfg.price_cents("fr"), currency="EUR", creem_order_id="fake"):
-                store.log("paid", o["visitor"], oid, amount_cents=cfg.price_cents("fr"), fake=True)
-                fulfiller.submit(oid)
-            return RedirectResponse(f"{PREFIX}/commandes/{oid}/{token}", status_code=303)
-        if not cfg.checkout_ready("fr"):
-            raise HTTPException(503, "Paiement non configuré.")
-        try:
-            co = payments.create_checkout(cfg, o)
-        except payments.PaymentError as e:
-            store.log("checkout_error", request.state.vid, oid, error=str(e)[:300])
-            lang = lang_of(o.get("lang"))
-            t = tr(lang)
-            return inner(t("Paiement indisponible", "Payment unavailable"),
-                         t("Le paiement est momentanément indisponible", "Payment is unavailable right now"),
-                         f'<div class="panel"><p class="err">'
-                         + t("La page de paiement n'a pas pu s'ouvrir. Rien n'a été débité. Réessayez dans une minute.",
-                             "The payment page couldn't open. Nothing was charged. Try again in a minute.")
-                         + f'</p><div class="actions"><a class="btn btn-navy" href="{PREFIX}/commande/{oid}/{token}">'
-                         + t("Réessayer", "Try again") + '</a></div></div>', lang=lang)
-        store.update(oid, status="checkout", checkout_id=co.get("id"))
-        return RedirectResponse(co["checkout_url"], status_code=303)
+    def payment_unavailable(request: Request, o: dict) -> HTMLResponse:
+        lang = lang_of(o.get("lang"))
+        t = tr(lang)
+        return inner(t("Paiement indisponible", "Payment unavailable"),
+                     t("Le paiement est momentanément indisponible", "Payment is unavailable right now"),
+                     '<div class="panel"><p class="err">'
+                     + t("La page de paiement n'a pas pu s'ouvrir. Rien n'a été débité. Réessayez dans une minute.",
+                         "The payment page couldn't open. Nothing was charged. Try again in a minute.")
+                     + f'</p><div class="actions"><a class="btn btn-navy" href="{MARKET.confirm_path(o["id"], o["token"])}">'
+                     + t("Réessayer", "Try again") + '</a></div></div>', lang=lang)
 
-    @app.get(PREFIX + "/commandes/{oid}/{token}", response_class=HTMLResponse)
-    def fr_status(request: Request, oid: str, token: str):
-        o = order_or_404(oid, token)
+    def status_page(request: Request, o: dict, state: str, paid: str) -> HTMLResponse:
+        oid, token = o["id"], o["token"]
         lang = order_lang(o, request)
         t = tr(lang)
-        s = o["status"]
         d = o["loss_date"]
         where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
                  f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
-
-        paid = site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents("fr"), o["currency"] or "EUR", "fr") \
-            if s in ("paid", "generating", "ready", "failed") else ""
 
         def show(title, kind, head, text, refresh=None):
             return inner(title, t("Votre relevé météo", "Your weather report"),
                          where + f'<div class="panel">{site.status_block(kind, head, text)}</div>{paid}',
                          refresh=refresh,
                          eyebrow=t("Étape 3 sur 3", "Step 3 of 3"), lang=lang,
-                         alt=private_alt(f"{PREFIX}/commandes/{oid}/{token}"))
+                         alt=private_alt(MARKET.status_path(oid, token)))
 
         email = escape(o["email"])
-        if s in ("draft", "checkout"):
+        if state == "wait_pay":
             h, x = fr_site.status_text("wait_pay", lang)
             return show(t("En attente du paiement", "Waiting for payment"), "wait", h, x, refresh=5)
-        if s in ("paid", "generating"):
+        if state == "building":
             h, x = fr_site.status_text("building", lang)
             return show(t("Production du relevé", "Building your report"), "wait", h, x.format(email=email), refresh=5)
-        if s == "ready":
+        if state == "ready":
             sent = {"sent": t(f" Une copie a été envoyée à {email}.", f" A copy was sent to {email}."),
                     None: t(f" Nous envoyons une copie à {email}.", f" We are sending a copy to {email}.")}.get(
                 o["email_status"], "")
@@ -846,8 +815,12 @@ def register(app: FastAPI, ctx) -> None:
                         f'<p>{t("Référence", "Reference")} <span class="rid">{o["report_id"]}</span></p><div class="actions">'
                         f'<a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">{t("Télécharger le PDF", "Download the PDF")}</a></div>'
                         f'<p class="fine">{t("Ajoutez cette page à vos favoris pour le retélécharger.", "Bookmark this page to download it again. The report is in French, for your insurer.")}{sent}</p>')
-        h, x = fr_site.status_text("refunded" if s == "refunded" else "failed", lang)
+        h, x = fr_site.status_text(state, lang)
         return show(h, "bad", h, x.format(email=email))
+
+    orders.register(app, ctx, MARKET, orders.OrderPages(
+        confirm=confirm_page, status=status_page, unavailable=payment_unavailable, checkout_path="paiement",
+        consent_error=consent_error, consent_event=("consent_fr", "L221-28 13° waiver accepted")))
 
     # -- paid-ads storm targets (docs/ads-trial-plan.md) ---------------------------------------------------------
     @app.get("/api/fr/ads-targets.json")
