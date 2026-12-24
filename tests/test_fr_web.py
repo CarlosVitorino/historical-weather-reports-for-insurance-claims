@@ -274,9 +274,9 @@ def test_legal_settings_fill_host_and_mediator(tmp_path):
 
 
 def test_french_email_confirms_the_waiver():
-    from wxreport import mailer
-    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
-                            "https://x")
+    from wxreport.markets.fr.emails import report_email
+    msg = report_email({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr"}, "Brest", b"%PDF",
+                       "https://x")
     assert "L221-28" in msg["html"] and "L221-28" in msg["text"]
 
 
@@ -314,9 +314,9 @@ def test_english_order_keeps_its_language(env):
 
 
 def test_english_email_for_english_orders():
-    from wxreport import mailer
-    msg = mailer._report_fr({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
-                            "Brest", b"%PDF", "https://x")
+    from wxreport.markets.fr.emails import report_email
+    msg = report_email({"loss_date": "2023-11-02", "report_id": "WEF-X", "email": "a@b.fr", "lang": "en"},
+                       "Brest", b"%PDF", "https://x")
     assert msg["subject"].startswith("Your weather report") and "L221-28" in msg["text"] and "in French" in msg["text"]
 
 

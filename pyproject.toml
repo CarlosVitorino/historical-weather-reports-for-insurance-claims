@@ -23,8 +23,8 @@ wxreport = "wxreport.cli:main"
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["wxreport", "wxreport.fr", "wxreport.sources"]
+[tool.setuptools.packages.find]
+include = ["wxreport*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

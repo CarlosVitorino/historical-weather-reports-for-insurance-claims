@@ -47,10 +47,6 @@ def kind_of(report_type: str | None) -> str:
     return k if k in KINDS else DEFAULT_KIND
 
 
-def is_fr(report_type: str | None) -> bool:
-    return bool(report_type) and report_type.startswith("fr-")
-
-
 def price_label(cents: int) -> str:
     """999 → '9,99 €' (French format)."""
     return f"{cents // 100},{cents % 100:02d} €"

@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from wxreport import SUPPORT_EMAIL, config, fulfil, web
 from wxreport.geocode import AddressNotFound, Location
+from wxreport import report as us_report
 from wxreport.report import gather
 
 FIXTURES = Path(__file__).parent / "fixtures" / "snapshots"
@@ -44,7 +45,7 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(requests, "post", fake_post)
     monkeypatch.setattr(web, "locate", lambda snap, address, lat=None, lon=None: LOC)
-    monkeypatch.setattr(fulfil, "gather", lambda *a, **k: gather(ADDR, DAY, root=FIXTURES, offline=True))
+    monkeypatch.setattr(us_report, "gather", lambda *a, **k: gather(ADDR, DAY, root=FIXTURES, offline=True))
     app = web.create_app(cfg)
     yield app, TestClient(app), posts
     # Background work must finish while requests.post is still faked, or it reaches the real Resend and creem.
@@ -297,7 +298,7 @@ def test_checkout_for_another_product_is_ignored(env):
 
 def test_failed_report_alerts_the_operator(env, monkeypatch):
     app, client, posts = env
-    monkeypatch.setattr(fulfil, "gather", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("NCEI down")))
+    monkeypatch.setattr(us_report, "gather", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("NCEI down")))
     oid = paid_order(app, client)
     assert app.state.store.get(oid)["status"] == "failed"
     alerts = [b for u, b, _ in posts if "resend" in u and b["subject"] == "[Weather Evidence] Report failed"]

@@ -65,8 +65,8 @@ class Settings:
     def payments_ready_fr(self) -> bool:
         return bool(self.creem_api_key and self.creem_product_id_fr and self.creem_webhook_secret)
 
-    def product_for(self, report_type: str | None) -> str:
-        return self.creem_product_id_fr if (report_type or "").startswith("fr-") else self.creem_product_id
+    def product_for(self, market: str) -> str:
+        return self.creem_product_id_fr if market == "fr" else self.creem_product_id
 
     @property
     def email_ready(self) -> bool:

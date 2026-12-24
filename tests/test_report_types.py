@@ -130,14 +130,14 @@ def test_a_kind_with_a_time_needs_one(env):  # noqa: F811
 
 def test_a_paid_order_builds_the_kind_it_was_ordered_as(env, monkeypatch):  # noqa: F811
     from test_web import ADDR as ORDER_ADDR
-    from wxreport import fulfil
+    from wxreport import report as us_report
     app, client, _ = env
     asked = {}
 
     def capture(*a, **k):
         asked.update(k)
         return gather(ADDR, DAY, root=FIXTURES, offline=True)
-    monkeypatch.setattr(fulfil, "gather", capture)
+    monkeypatch.setattr(us_report, "gather", capture)
     r = client.post("/order", data={"address": ORDER_ADDR, "loss_date": DAY, "email": "a@example.com",
                                     "type": "car-accident", "event_time": "08:30"}, follow_redirects=False)
     assert r.status_code == 303

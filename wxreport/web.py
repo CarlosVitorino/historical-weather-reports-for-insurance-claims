@@ -30,7 +30,8 @@ from .report import MIN_DATE
 from .snapshot import Snapshot, SourceUnavailable
 from .store import Store, now
 from .timewin import local_day, timezone_for
-from .fr import is_fr, storms as fr_storms, web as fr_web, wind as fr_wind
+from .fr import storms as fr_storms, web as fr_web, wind as fr_wind
+from .markets import US, of as market_of
 import os
 
 PRIVATE_PATHS = ("/order/", "/orders/", "/admin", "/api/", "/webhooks/", "/fr/commande/",
@@ -558,8 +559,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     @app.get("/order/{oid}/{token}", response_class=HTMLResponse)
     def confirm(oid: str, token: str):
         o = order_or_404(oid, token)
-        if is_fr(o["report_type"]):
-            return RedirectResponse(f"/fr/commande/{oid}/{token}", status_code=303)
+        if market_of(o) is not US:
+            return RedirectResponse(market_of(o).confirm_path(oid, token), status_code=303)
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(f"/orders/{oid}/{token}", status_code=303)
         d = date.fromisoformat(o["loss_date"])
@@ -633,8 +634,8 @@ is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}
     @app.get("/orders/{oid}/{token}", response_class=HTMLResponse)
     def status(oid: str, token: str):
         o = order_or_404(oid, token)
-        if is_fr(o["report_type"]):
-            return RedirectResponse(f"/fr/commandes/{oid}/{token}", status_code=303)
+        if market_of(o) is not US:
+            return RedirectResponse(market_of(o).status_path(oid, token), status_code=303)
         s = o["status"]
         where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
 
