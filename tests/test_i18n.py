@@ -35,3 +35,17 @@ def test_lookup_falls_back_to_the_default_language():
     assert words.missing() == {"fr": ["b"]}
     with pytest.raises(ValueError):
         Messages({"fr": {}}, default="en")
+
+
+def test_france_reads_its_words_from_the_catalogs():
+    from wxreport.markets.fr import kind_label, site, storm_pages
+    assert kind_label("eau", "fr") == "Pluie, dégât des eaux, inondation"
+    assert kind_label("eau", "en") == "Rain, water damage, flooding"
+    title, body = site.status_text("building", "en")
+    assert title.startswith("Payment received") and "{email}" in body
+    assert site.status_text("wait_pay")[0] == "En attente du paiement…"
+    assert storm_pages.colour(4) == "rouge" and storm_pages.colour(4, "en") == "red"
+    labels = storm_pages.filter_labels("kind", storm_pages.KINDS, "en")
+    assert labels["vent"] == f"Gusts {storm_pages.STORM_KMH} km/h+"
+    assert storm_pages.filter_labels("period", storm_pages.PERIODS, "fr")["all"] == \
+        f"Depuis {storm_pages.HISTORY_FROM.year}"
