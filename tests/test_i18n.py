@@ -4,10 +4,11 @@ from string import Formatter
 import pytest
 
 from wxreport.i18n import Messages
+from wxreport.markets import MARKETS, WORDS as MARKET_WORDS
 from wxreport.markets.fr import WORDS as FR_WORDS
 from wxreport.report.sections import WORDS
 
-CATALOGS = {"wxreport.report": WORDS, "wxreport.markets.fr": FR_WORDS}
+CATALOGS = {"wxreport.report": WORDS, "wxreport.markets": MARKET_WORDS, "wxreport.markets.fr": FR_WORDS}
 
 
 def _fields(text: str) -> set[str]:
@@ -49,3 +50,8 @@ def test_france_reads_its_words_from_the_catalogs():
     assert labels["vent"] == f"Gusts {storm_pages.STORM_KMH} km/h+"
     assert storm_pages.filter_labels("period", storm_pages.PERIODS, "fr")["all"] == \
         f"Depuis {storm_pages.HISTORY_FROM.year}"
+
+
+def test_every_market_is_named_in_every_language():
+    for lang, table in MARKET_WORDS.tables.items():
+        assert all(f"market.{code}" in table for code in MARKETS), lang

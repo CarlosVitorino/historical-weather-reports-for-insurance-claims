@@ -1119,42 +1119,42 @@ def _dropdown(name: str, links: str) -> str:
 GLOBE = ('<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" '
          'stroke-width="1.3"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-2.2 2.4-2.2 10.6 0 13M8 1.5c2.2 '
          '2.4 2.2 10.6 0 13"/></g></svg>')
-# Each country runs on its own public government data, so each is its own edition. France also reads in English.
-FR_LANG_URLS = {"fr": "/fr", "en": "/fr/en"}
-
-
-def _region_panel(current: str, lang: str, fr_urls: dict) -> str:
-    """Both regions as rows of the same shape: code, name, and the site's languages as a small switch.
-    fr_urls: the French and English addresses of the page being shown (its counterparts), or the two home pages."""
-    t = (lambda fr, en: fr) if current == "fr" and lang == "fr" else (lambda fr, en: en)
+def _region_panel(current: str, lang: str, here_urls: dict | None) -> str:
+    """Every market as rows of the same shape: code, name, and its languages as a small switch. Each country runs on
+    its own public government data, so each is its own edition (wxreport.markets.MARKETS, in order).
+    here_urls: language → the address of the page being shown in each of the current market's languages (its
+    counterparts); None for the market's home pages."""
+    from .markets import LANGUAGE_NAMES, MARKETS, WORDS, home_paths
+    t = WORDS(lang)
     check = '<span class="rg-check" aria-hidden="true">✓</span>'
-
-    def row(code, name, main_url, main_lang, langs):
-        here = current == code.lower()
+    rows = []
+    for m in MARKETS.values():
+        here = m.code == current
+        urls = (here_urls or home_paths(m)) if here else home_paths(m)
+        main_url = urls[lang] if here and lang in urls else urls[m.languages[0]]
+        name = t(f"market.{m.code}")
         cur = ' aria-current="page"' if here else ""
-        seg = "".join(f'<a href="{url}" hreflang="{c}" lang="{c}"{" class=\"on\"" if here and lang == c else ""}>{n}</a>'
-                      for c, n, url in langs)
-        return (f'<div class="rg-row{" here" if here else ""}"><a class="rg-main" href="{main_url}" hreflang="{main_lang}"{cur}>'
-                f'<span class="rg-code">{code}</span><b>{name}</b>{check if here else ""}</a>'
-                f'<div class="rg-lang" role="group" aria-label="{t("Langue", "Language")} · {name}">{seg}</div></div>')
-
-    fr_main = fr_urls["en" if current == "fr" and lang == "en" else "fr"]
-    return (f'<p class="rg-h">{t("Région et langue", "Region and language")}</p>'
-            + row("US", t("États-Unis", "United States"), "/", "en", [("en", "English", "/")])
-            + row("FR", "France", fr_main, "fr", [("fr", "Français", fr_urls["fr"]), ("en", "English", fr_urls["en"])]))
+        seg = "".join(f'<a href="{urls[c]}" hreflang="{c}" lang="{c}"{" class=\"on\"" if here and lang == c else ""}>'
+                      f'{LANGUAGE_NAMES[c]}</a>' for c in m.languages)
+        rows.append(f'<div class="rg-row{" here" if here else ""}"><a class="rg-main" href="{main_url}" '
+                    f'hreflang="{m.languages[0]}"{cur}><span class="rg-code">{m.code.upper()}</span><b>{name}</b>'
+                    f'{check if here else ""}</a><div class="rg-lang" role="group" aria-label="'
+                    f'{t("region.language")} · {name}">{seg}</div></div>')
+    return f'<p class="rg-h">{t("region.heading")}</p>' + "".join(rows)
 
 
-def region_switch(current: str, lang: str = "en", fr_urls: dict | None = None) -> str:
+def region_switch(current: str, lang: str = "en", here_urls: dict | None = None) -> str:
     """The header's region picker, at the right end of the header (a section of the phone menu: region_menu)."""
-    fr_urls = fr_urls or FR_LANG_URLS
-    code = "US" if current == "us" else ("FR · EN" if lang == "en" else "FR")
-    label = "Region and language" if lang == "en" else "Région et langue"
+    from .markets import MARKETS, WORDS
+    m = MARKETS[current]
+    code = m.code.upper() + ("" if lang == m.languages[0] else f" · {lang.upper()}")
+    label = WORDS(lang)("region.heading")
     return (f'<details class="ndrop nregion"><summary aria-label="{label}: {code}">{GLOBE}<span>{code}</span>{CHEVRON}'
-            f'</summary><div class="ndrop-panel">{_region_panel(current, lang, fr_urls)}</div></details>')
+            f'</summary><div class="ndrop-panel">{_region_panel(current, lang, here_urls)}</div></details>')
 
 
-def region_menu(current: str, lang: str = "en", fr_urls: dict | None = None) -> str:
-    return f'<div class="rg-menu">{_region_panel(current, lang, fr_urls or FR_LANG_URLS)}</div>'
+def region_menu(current: str, lang: str = "en", here_urls: dict | None = None) -> str:
+    return f'<div class="rg-menu">{_region_panel(current, lang, here_urls)}</div>'
 
 
 NAV_SCRIPT = """<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(

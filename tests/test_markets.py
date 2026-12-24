@@ -37,3 +37,18 @@ def test_settings_are_read_per_market(monkeypatch):
     assert cfg.product_id("us") == "prod_us" and cfg.product_id("fr") == "prod_fr"
     assert cfg.price_cents("fr") == 1499 and cfg.price_cents("us") == config.DEFAULT_PRICE_CENTS
     assert cfg.product_id("be") == "" and MARKETS["fr"].env_suffix == "_FR" and MARKETS["us"].env_suffix == ""
+
+
+def test_region_picker_lists_every_market(monkeypatch):
+    from dataclasses import replace
+    from wxreport import markets, site
+    html = site.region_menu("fr", "en", {"fr": "/fr/guides", "en": "/fr/en/guides"})
+    assert html.count('class="rg-row') == len(markets.MARKETS)
+    assert 'href="/fr/en/guides" hreflang="fr" aria-current="page"' in html and "United States" in html
+    assert "États-Unis" in site.region_menu("fr", "fr")
+    # A new market is a new row, with no change to the picker.
+    be = replace(markets.MARKETS["fr"], code="be", name="Belgium", homes=(("fr-BE", "/be"),), languages=("fr",))
+    monkeypatch.setitem(markets.MARKETS, "be", be)
+    monkeypatch.setitem(markets.WORDS.tables["en"], "market.be", "Belgium")
+    html = site.region_menu("us")
+    assert html.count('class="rg-row') == 3 and '<a class="rg-main" href="/be" hreflang="fr">' in html
