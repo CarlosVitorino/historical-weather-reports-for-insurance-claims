@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from ... import BRAND
-from ...content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
+from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
 from ...geo import compass
 from ...site import asset
 from .storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City

@@ -8,7 +8,8 @@ from xml.sax.saxutils import escape as xml_escape
 
 from . import BRAND, DOMAIN
 from .markets.us import report_pages
-from .content import GUIDES, PAGES, Page
+from .content import Page
+from .markets.us.content import GUIDES, PAGES
 from .legal import PATHS as LEGAL_PATHS, UPDATED as LEGAL_UPDATED
 
 SITE_UPDATED = date(2026, 11, 6)   # bump when the home or order page changes meaningfully

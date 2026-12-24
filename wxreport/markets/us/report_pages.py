@@ -8,7 +8,8 @@ from html import escape
 
 from ... import BRAND, check
 from . import check as us_check
-from ...content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE, Page
+from ...content import Page
+from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND, PRICE
 from ...brand import mark_svg
 from .reporttypes import TYPES
 from ...assets import STATIC

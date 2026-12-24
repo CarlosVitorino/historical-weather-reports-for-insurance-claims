@@ -15,13 +15,13 @@ from html import escape
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import (adclicks, check, warnings_page, wxwarnings, config, content, housekeeping, indexnow, legal, payments,
-               seo, site)
+from . import adclicks, check, warnings_page, wxwarnings, config, housekeeping, indexnow, legal, payments, seo, site
+from .markets.us import content as us_content
 from .markets.us import check as us_check
 from .markets.us import storm_pages
 from .markets.us import checkdata, storms, report_pages, reporttypes
@@ -192,7 +192,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def guides(request: Request):
         log_view(request)
         return page(f"Guides: weather records for insurance claims — {site.BRAND}",
-                    site.guides_index(content.GUIDES), url=f"{base}/guides", index=True,
+                    site.guides_index(us_content.GUIDES), url=f"{base}/guides", index=True,
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Guides", "/guides")])],
                     description="How to find and read public weather records for a property and a date of loss: "
                                 "NOAA data, wind speed, warnings and the date of loss.")
@@ -216,13 +216,13 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         app.add_api_route(path, report_page, methods=["GET"], response_class=HTMLResponse)
 
     def content_page(request: Request):
-        cp = content.PAGES[request.url.path]
+        cp = us_content.PAGES[request.url.path]
         log_view(request)
         storms_block = storm_pages.recent_storms(live_cities()) if cp.recent_storms else ""
-        return page(cp.title, site.article(cp, content.RELATED[cp.path], storms_block), url=f"{base}{cp.path}", index=True,
+        return page(cp.title, site.article(cp, us_content.RELATED[cp.path], storms_block), url=f"{base}{cp.path}", index=True,
                     jsonld=seo.article(base, cp), description=cp.description)
 
-    for path in content.PAGES:
+    for path in us_content.PAGES:
         app.add_api_route(path, content_page, methods=["GET"], response_class=HTMLResponse)
 
     def legal_page(request: Request):
