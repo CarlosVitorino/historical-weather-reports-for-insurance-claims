@@ -70,9 +70,10 @@ class Store:
             # to Google Ads (wxreport/adclicks.py)
             # the market the order was placed in (wxreport/markets: "us", "fr"); orders from before the column get it
             # from their report type, which was how the market used to be told apart
+            # the last day of a multi-day report (wxreport/multiday; loss_date is then its first day)
             for col in ("site_lat REAL", "site_lon REAL", "report_type TEXT", "event_time TEXT", "lang TEXT",
                         "gclid TEXT", "gbraid TEXT", "wbraid TEXT", "click_at TEXT", "ads_consent INTEGER",
-                        "market TEXT"):
+                        "market TEXT", "end_date TEXT"):
                 if col.split()[0] not in cols:
                     c.execute(f"ALTER TABLE orders ADD COLUMN {col}")
             c.execute("UPDATE orders SET market = CASE WHEN report_type LIKE 'fr-%' THEN 'fr' ELSE 'us' END "

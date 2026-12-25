@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from . import adclicks, payments, site
 from .markets import Market, of as market_of
+from .multiday import product_of
 from .store import now
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -40,8 +41,23 @@ class OrderPages:
     consent_event: tuple[str, str] = ("", "")
 
 
-def register(app: FastAPI, ctx, market: Market, pages: OrderPages) -> None:
+# Another product sold in a market, with its own confirm and status pages on the same order steps: market code →
+# (order → its pages, or None for the market's own). The multi-day report registers here (wxreport/multiday/web.py).
+VARIANTS: dict[str, list[Callable[[dict], "OrderPages | None"]]] = {}
+
+
+def add_variant(market: str, pick: Callable[[dict], "OrderPages | None"]) -> None:
+    VARIANTS.setdefault(market, []).append(pick)
+
+
+def register(app: FastAPI, ctx, market: Market, own: OrderPages) -> None:
     cfg, store, fulfiller = ctx.cfg, ctx.store, ctx.fulfiller
+
+    def pages_for(o: dict) -> OrderPages:
+        for pick in VARIANTS.get(market.code, []):
+            if (p := pick(o)) is not None:
+                return p
+        return own
 
     def mine(o: dict, path) -> RedirectResponse | None:
         """An order from another market is sent to its own market's page."""
@@ -55,11 +71,13 @@ def register(app: FastAPI, ctx, market: Market, pages: OrderPages) -> None:
             return away
         if o["status"] not in ("draft", "checkout"):
             return RedirectResponse(market.status_path(oid, token), status_code=303)
-        return pages.confirm(request, o, "")
+        return pages_for(o).confirm(request, o, "")
 
-    @app.post(market.confirm_base + "/{oid}/{token}/" + pages.checkout_path)
+    @app.post(market.confirm_base + "/{oid}/{token}/" + own.checkout_path)
     def checkout(request: Request, oid: str, token: str, consent: str = Form(""), ads_ok: str = Form("")):
         o = ctx.order_or_404(oid, token)
+        pages = pages_for(o)
+        product = product_of(o)
         if away := mine(o, lambda m: m.confirm_path(oid, token)):
             return away
         if o["status"] not in ("draft", "checkout"):
@@ -72,13 +90,13 @@ def register(app: FastAPI, ctx, market: Market, pages: OrderPages) -> None:
         adclicks.record_consent(store, o, ads_ok == "1", request.state.vid)
         store.log("checkout_click", request.state.vid, oid, market=market.code)
         if cfg.fake_payments:
-            price = cfg.price_cents(market.code)
+            price = cfg.price_cents(market.code, product)
             if store.transition(oid, ("draft", "checkout"), "paid", paid_at=now(), amount_cents=price,
                                 currency=market.currency, creem_order_id="fake"):
                 store.log("paid", o["visitor"], oid, amount_cents=price, fake=True)
                 fulfiller.submit(oid)
             return RedirectResponse(market.status_path(oid, token), status_code=303)
-        if not cfg.checkout_ready(market.code):
+        if not cfg.checkout_ready(market.code, product):
             raise HTTPException(503, "Payments are not configured.")
         try:
             co = payments.create_checkout(cfg, o)
@@ -93,7 +111,7 @@ def register(app: FastAPI, ctx, market: Market, pages: OrderPages) -> None:
         o = ctx.order_or_404(oid, token)
         if away := mine(o, lambda m: m.status_path(oid, token)):
             return away
-        beacon = (site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents(market.code),
+        beacon = (site.purchase_beacon(oid, o["amount_cents"] or cfg.price_cents(market.code, product_of(o)),
                                        o["currency"] or market.currency, market.code)
                   if o["status"] in PAID else "")
-        return pages.status(request, o, state(o), beacon)
+        return pages_for(o).status(request, o, state(o), beacon)

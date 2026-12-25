@@ -40,6 +40,7 @@ PATHS = {
     "terms": {"fr": "/be/conditions", "nl": "/be/nl/voorwaarden", "en": "/be/en/terms"},
     "privacy": {"fr": "/be/confidentialite", "nl": "/be/nl/privacy", "en": "/be/en/privacy"},
     "legal": {"fr": "/be/mentions-legales", "nl": "/be/nl/wettelijke-vermeldingen", "en": "/be/en/legal-notice"},
+    "multiday": {"fr": "/be/plusieurs-jours", "nl": "/be/nl/meerdere-dagen", "en": "/be/en/several-days"},
 }
 REPORT_LANGS = LANGS            # the PDF can be printed in any of the three, whatever the page language
 
