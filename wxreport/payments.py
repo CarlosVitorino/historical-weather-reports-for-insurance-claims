@@ -19,8 +19,9 @@ class PaymentError(Exception):
 
 def create_checkout(cfg: Settings, order: dict) -> dict:
     from .markets import of
+    from .multiday import product_of
     body = {
-        "product_id": cfg.product_id(order["market"]),
+        "product_id": cfg.product_id(order["market"], product_of(order)),
         "request_id": order["id"],
         "success_url": cfg.base_url + of(order).status_path(order["id"], order["token"]),
         "customer": {"email": order["email"]},
