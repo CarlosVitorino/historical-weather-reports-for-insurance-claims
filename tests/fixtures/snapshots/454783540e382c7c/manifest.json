@@ -1,0 +1,91 @@
+{
+  "frozen_at": "2026-12-24T14:00:19+00:00",
+  "request": {
+    "address": "Veldstraat 1, 9000 Gent",
+    "date": "2022-02-18",
+    "event_time": null,
+    "lat": null,
+    "lon": null,
+    "report_type": "be-fr"
+  },
+  "sources": {
+    "rmi_aws_10min": {
+      "bytes": 2298897,
+      "file": "rmi_aws_10min.raw.gz",
+      "params": {
+        "CQL_FILTER": "code IN (6434,6414,6418,6447,6438,6439) AND timestamp DURING 2022-02-16T23:00:00Z/2022-02-19T23:00:00Z",
+        "outputFormat": "application/json",
+        "propertyName": "code,timestamp,precip_quantity,temp_dry_shelter_avg,wind_speed_10m,wind_speed_avg_30m,wind_direction,wind_gusts_speed,humidity_rel_shelter_avg,pressure,qc_flags",
+        "request": "GetFeature",
+        "service": "WFS",
+        "sortBy": "timestamp",
+        "typeName": "aws:aws_10min",
+        "version": "2.0.0"
+      },
+      "retrieved_at": "2026-12-24T14:00:18+00:00",
+      "sha256": "7151c03617cf2dfaf0f0380303de64ec314d502375bd61fd13cc82590ee14395",
+      "status": "ok",
+      "url": "https://opendata.meteo.be/service/aws/wfs?service=WFS&version=2.0.0&request=GetFeature&typeName=aws%3Aaws_10min&outputFormat=application%2Fjson&CQL_FILTER=code+IN+%286434%2C6414%2C6418%2C6447%2C6438%2C6439%29+AND+timestamp+DURING+2022-02-16T23%3A00%3A00Z%2F2022-02-19T23%3A00%3A00Z&propertyName=code%2Ctimestamp%2Cprecip_quantity%2Ctemp_dry_shelter_avg%2Cwind_speed_10m%2Cwind_speed_avg_30m%2Cwind_direction%2Cwind_gusts_speed%2Chumidity_rel_shelter_avg%2Cpressure%2Cqc_flags&sortBy=timestamp"
+    },
+    "rmi_aws_station": {
+      "bytes": 4495,
+      "file": "rmi_aws_station.raw.gz",
+      "params": {
+        "outputFormat": "application/json",
+        "request": "GetFeature",
+        "service": "WFS",
+        "typeName": "aws:aws_station",
+        "version": "2.0.0"
+      },
+      "retrieved_at": "2026-12-24T14:00:16+00:00",
+      "sha256": "c1de6303c863e32293e29b4a833d9ae46a9464b87cdb01f260e1b35c515d85c6",
+      "status": "ok",
+      "url": "https://opendata.meteo.be/service/aws/wfs?service=WFS&version=2.0.0&request=GetFeature&typeName=aws%3Aaws_station&outputFormat=application%2Fjson"
+    },
+    "rmi_synop_data": {
+      "bytes": 115455,
+      "file": "rmi_synop_data.raw.gz",
+      "params": {
+        "CQL_FILTER": "code IN (6428,6450,6432,6451) AND timestamp DURING 2022-02-16T23:00:00Z/2022-02-19T23:00:00Z",
+        "outputFormat": "application/json",
+        "propertyName": "code,timestamp,temp,wind_speed,wind_speed_unit,wind_direction,wind_peak_speed,weather_current,pressure",
+        "request": "GetFeature",
+        "service": "WFS",
+        "sortBy": "timestamp",
+        "typeName": "synop:synop_data",
+        "version": "2.0.0"
+      },
+      "retrieved_at": "2026-12-24T14:00:19+00:00",
+      "sha256": "48d7f8f40bb9d8ed5d846e774d57eec581427c55f657127fa136e8013321a2cb",
+      "status": "ok",
+      "url": "https://opendata.meteo.be/service/synop/wfs?service=WFS&version=2.0.0&request=GetFeature&typeName=synop%3Asynop_data&outputFormat=application%2Fjson&CQL_FILTER=code+IN+%286428%2C6450%2C6432%2C6451%29+AND+timestamp+DURING+2022-02-16T23%3A00%3A00Z%2F2022-02-19T23%3A00%3A00Z&propertyName=code%2Ctimestamp%2Ctemp%2Cwind_speed%2Cwind_speed_unit%2Cwind_direction%2Cwind_peak_speed%2Cweather_current%2Cpressure&sortBy=timestamp"
+    },
+    "rmi_synop_station": {
+      "bytes": 10796,
+      "file": "rmi_synop_station.raw.gz",
+      "params": {
+        "outputFormat": "application/json",
+        "request": "GetFeature",
+        "service": "WFS",
+        "typeName": "synop:synop_station",
+        "version": "2.0.0"
+      },
+      "retrieved_at": "2026-12-24T14:00:16+00:00",
+      "sha256": "dd0a396595a23f86b964ed76031785880949eb0b7a68ff5431fa4e21066e99c5",
+      "status": "ok",
+      "url": "https://opendata.meteo.be/service/synop/wfs?service=WFS&version=2.0.0&request=GetFeature&typeName=synop%3Asynop_station&outputFormat=application%2Fjson"
+    },
+    "vl_search": {
+      "bytes": 779,
+      "file": "vl_search.raw.gz",
+      "params": {
+        "c": 1,
+        "q": "Veldstraat 1, 9000 Gent"
+      },
+      "retrieved_at": "2026-12-24T14:00:15+00:00",
+      "sha256": "130481339bd2bfa07cff98c2a56619ab89ec9cfb51893ae86435fa5907902deb",
+      "status": "ok",
+      "url": "https://geo.api.vlaanderen.be/geolocation/v4/Location?q=Veldstraat+1%2C+9000+Gent&c=1"
+    }
+  }
+}

@@ -4,4 +4,5 @@ MESSAGES = {
     "region.language": "Language",
     "market.us": "United States",
     "market.fr": "France",
+    "market.be": "Belgium",
 }

@@ -1,0 +1,112 @@
+{
+ "unit": "km",
+ "site": [
+  51.0536,
+  3.72241
+ ],
+ "radius": 30.0,
+ "ring_step": 10.0,
+ "site_label": "Adres",
+ "stations": [
+  {
+   "at": [
+    50.98,
+    3.816
+   ],
+   "name": "Melle 112",
+   "strong": true
+  },
+  {
+   "at": [
+    50.94056,
+    3.66971
+   ],
+   "name": "Semmerzake 115",
+   "strong": true
+  }
+ ],
+ "address": "Veldstraat 1, 9000 Gent",
+ "pages": 4,
+ "facts": {
+  "fr": [
+   [
+    "Rafale, station proche",
+    "112 km/h",
+    "15h50 · Melle, 10,5 km SE"
+   ],
+   [
+    "Stations à 100 km/h",
+    "2 sur 2",
+    "À moins de 30 km de l'adresse"
+   ],
+   [
+    "Pluie, pluviomètre proche",
+    "4,2 mm",
+    "Melle, 10,5 km SE"
+   ],
+   [
+    "Température min / max",
+    "5,5 / 12,4 °C",
+    "Melle, 10,5 km SE"
+   ]
+  ],
+  "nl": [
+   [
+    "Windstoot, naaste station",
+    "112 km/u",
+    "15.50 u · Melle, 10,5 km ZO"
+   ],
+   [
+    "Stations met 100 km/u",
+    "2 van 2",
+    "Binnen 30 km van het adres"
+   ],
+   [
+    "Neerslag, regenmeter",
+    "4,2 mm",
+    "Melle, 10,5 km ZO"
+   ],
+   [
+    "Temperatuur min / max",
+    "5,5 / 12,4 °C",
+    "Melle, 10,5 km ZO"
+   ]
+  ],
+  "en": [
+   [
+    "Gust, nearest station",
+    "112 km/h",
+    "15:50 · Melle, 10.5 km SE"
+   ],
+   [
+    "Stations at 100 km/h",
+    "2 of 2",
+    "Within 30 km of the address"
+   ],
+   [
+    "Rain, nearby gauge",
+    "4.2 mm",
+    "Melle, 10.5 km SE"
+   ],
+   [
+    "Temperature low / high",
+    "5.5 / 12.4 °C",
+    "Melle, 10.5 km SE"
+   ]
+  ]
+ },
+ "verdict": {
+  "fr": [
+   "Seuil de 100 km/h atteint à la station la plus proche : 112 km/h à 15h50",
+   "Melle, à 10,5 km SE de l'adresse. 2 sur 2 stations à moins de 30 km ont mesuré 100 km/h ou plus. La plus forte à moins de 30 km : 115 km/h à Semmerzake (13,1 km SSO). L'arrêté royal du 24 décembre 1992 (assurance incendie, risques simples) retient une pointe de vent d'au moins 100 km/h à la station de l'IRM la plus proche ; votre contrat peut être plus favorable."
+  ],
+  "nl": [
+   "Drempel van 100 km/u bereikt in het naaste station: 112 km/u om 15.50 u",
+   "Melle, op 10,5 km ZO van het adres. 2 van 2 stations binnen 30 km maten 100 km/u of meer. De sterkste binnen 30 km: 115 km/u in Semmerzake (13,1 km ZZW). Het koninklijk besluit van 24 december 1992 (brandverzekering, eenvoudige risico's) gaat uit van een windstoot van minstens 100 km/u in het dichtstbijzijnde station van het KMI; uw polis kan gunstiger zijn."
+  ],
+  "en": [
+   "100 km/h threshold reached at the nearest station: 112 km/h at 15:50",
+   "Melle, 10.5 km SE of the address. 2 of 2 stations within 30 km measured 100 km/h or more. Strongest within 30 km: 115 km/h at Semmerzake (13.1 km SSW). The Royal Decree of 24 December 1992 (fire insurance, simple risks) uses a peak gust of at least 100 km/h at the nearest RMI station; your policy may be more generous."
+  ]
+ }
+}

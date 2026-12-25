@@ -70,6 +70,11 @@ class Panel:
 
 
 class HourChart(Flowable):
+    """Shared by the Belgian report (markets/be), which sets its own time zone, caption and words."""
+    tz = PARIS
+    caption = "Heure de Paris. Chaque point ou barre couvre l'heure qui se termine."
+    decimal = ","
+
     def __init__(self, panels: list[Panel], start: datetime, hours: int, width: float, day_ticks: bool = False):
         super().__init__()
         self.panels, self.x0, self.n, self.w, self.day_ticks = panels, start, hours, width, day_ticks
@@ -77,6 +82,10 @@ class HourChart(Flowable):
 
     def wrap(self, aw, ah):
         return self.w, self.h
+
+    @staticmethod
+    def hour_label(h: int) -> str:
+        return f"{h}h"
 
     def _x(self, t) -> float:
         return LEFT + (t - self.x0).total_seconds() / 3600 / self.n * (self.w - LEFT - RIGHT)
@@ -118,7 +127,7 @@ class HourChart(Flowable):
             v = lo
             while v <= hi + 1e-9:
                 c.line(LEFT, Y(v), LEFT + pw, Y(v))
-                c.drawRightString(LEFT - 3, Y(v) - 2, f"{v:g}".replace(".", ","))
+                c.drawRightString(LEFT - 3, Y(v) - 2, f"{v:g}".replace(".", self.decimal))
                 v += step
             for hh in range(0, self.n + 1, tick):
                 c.line(LEFT + hh / self.n * pw, y, LEFT + hh / self.n * pw, y + p.height)
@@ -175,13 +184,13 @@ class HourChart(Flowable):
         c.setFillColor(MUTED)
         y0 = AXIS_H
         for hh in range(0, self.n + 1, tick):
-            t = (self.x0 + timedelta(hours=hh)).astimezone(PARIS)
+            t = (self.x0 + timedelta(hours=hh)).astimezone(self.tz)
             if self.day_ticks:
                 label = "" if hh == self.n else f"{t:%d/%m}"
                 c.drawString(LEFT + hh / self.n * pw + 3, y0 - 9, label)
             else:
-                c.drawCentredString(LEFT + hh / self.n * pw, y0 - 9, f"{24 if hh == self.n else t.hour}h")
-        c.drawRightString(LEFT + pw, 0, "Heure de Paris. Chaque point ou barre couvre l'heure qui se termine.")
+                c.drawCentredString(LEFT + hh / self.n * pw, y0 - 9, self.hour_label(24 if hh == self.n else t.hour))
+        c.drawRightString(LEFT + pw, 0, self.caption)
 
 
 def _src(sd) -> list[str]:
