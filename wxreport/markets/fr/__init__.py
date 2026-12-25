@@ -55,6 +55,8 @@ def price_label(cents: int) -> str:
 # French: it goes to a French insurer), same order flow. Every public page has its English twin (EN_PATHS below).
 LANGS = ("fr", "en")
 EN_PREFIX = "/fr/en"
+# The multi-day report (multiday.py), in each language
+MULTIDAY_PATHS = {"fr": f"{PREFIX}/releves/plusieurs-jours", "en": f"{EN_PREFIX}/reports/several-days"}
 # English names of the claim types, for the order form and the confirm page.
 
 

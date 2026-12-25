@@ -89,8 +89,15 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
              f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener"><b>{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</b>'
              f'<small>{t("Gand, tempête Eunice", "Gent, storm Eunice", "Ghent, Storm Eunice")}</small></a>'
              f'<a href="{home}#faq"><b>{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</b></a>')
+    from ...multiday import menu_words
     from ...site import CHEVRON
-    desktop = (f'<a class="hide-sm" href="{be_check.path(lang)}">{t("Vérifier", "Controleren", "Check")}</a>'
+    several, several_note = menu_words(lang)
+    reports = (f'<a href="{path("order", lang)}"><b>{t("Un jour de sinistre", "Eén schadedag", "One day of loss")}</b>'
+               f'<small>{t("La rafale face aux 100 km/h, notre relevé standard", "De windstoot tegenover 100 km/u, ons standaardrapport", "The gust against 100 km/h, our standard report")}</small></a>'
+               f'<a href="{path("multiday", lang)}"><b>{escape(several)}</b><small>{escape(several_note)}</small></a>')
+    desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Rapporten", "Reports")}{CHEVRON}</summary>'
+               f'<div class="ndrop-panel">{reports}</div></details>'
+               f'<a class="hide-sm" href="{be_check.path(lang)}">{t("Vérifier", "Controleren", "Check")}</a>'
                f'<a class="hide-sm" href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'
                f'<details class="ndrop"><summary>{t("Ressources", "Info", "Resources")}{CHEVRON}</summary>'
                f'<div class="ndrop-panel">{links}</div></details>')
@@ -99,6 +106,7 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
               f'<p class="mnav-h">{t("Relevé", "Rapport", "Report")}</p>'
               f'<a href="{be_check.path(lang)}">{t("Vérifier gratuitement", "Gratis controleren", "Check for free")}</a>'
               f'<a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")} · {price}</a>'
+              f'<a href="{path("multiday", lang)}">{escape(several)}</a>'
               f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</a>'
               f'<p class="mnav-h">{t("Ressources", "Info", "Resources")}</p>'
               f'<a href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'

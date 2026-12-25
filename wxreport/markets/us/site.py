@@ -5,7 +5,9 @@ from html import escape
 
 from ... import BRAND, DOMAIN, SUPPORT_EMAIL
 from ...brand import mark_svg
+from . import MULTIDAY_PATH
 from .geocode import _pretty
+from ...multiday import menu_words
 from .report import MIN_DATE
 from .report_pages import CARDS as REPORT_CARDS, MENU as REPORT_MENU, SPECS as REPORT_SPECS, credits
 from .reporttypes import TYPES, get as report_type
@@ -41,13 +43,16 @@ WARNING_VIS = """<svg viewBox="0 0 300 150" role="img" aria-label="A property in
 
 # The site's pages, in the header and the phone menu alike. Only pages: the landing page's own sections are reached
 # by scrolling it, not from the navigation.
-REPORT_LINKS = "".join(f'<a href="{t.path}">{t.name}</a>' for t in TYPES.values())
+MULTIDAY = (*menu_words("en"),)
+REPORT_LINKS = "".join(f'<a href="{t.path}">{t.name}</a>' for t in TYPES.values()) + \
+    f'<a href="{MULTIDAY_PATH}">{MULTIDAY[0]}</a>'
 
 RESOURCE_LINKS = ('<a href="/guides">Guides</a><a href="/methodology">How it\'s built</a>'
                   '<a href="/static/sample-report.pdf">Sample report</a>')
 
 REPORT_PANEL = "".join(f'<a href="{path}"><b>{name}</b><small>{text}</small></a>' for name, path, text in
-                       [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU])
+                       [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU,
+                        (MULTIDAY[0], MULTIDAY_PATH, MULTIDAY[1])])
 
 DESKTOP_NAV = (_dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
                '<a class="hide-sm" href="/storm-reports">Storm Reports</a><a class="hide-sm" href="/warnings">Warnings</a>' +

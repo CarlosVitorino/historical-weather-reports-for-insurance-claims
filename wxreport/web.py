@@ -119,6 +119,8 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
 
     base = cfg.base_url
     ctx = AppContext(cfg, store, fulfiller, limiter, warnings, log_view, order_or_404, resources, on_startup)
+    from .multiday.web import register_all as multiday_pages
+    multiday_pages(app, ctx)          # the multi-day report's page in each market, before any market's catch-all route
     for market in MARKETS.values():   # each market's pages, under its prefix
         importlib.import_module(f"{market.package}.web").register(app, ctx)
 
