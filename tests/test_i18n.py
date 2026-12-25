@@ -7,10 +7,11 @@ from wxreport.i18n import Messages
 from wxreport.markets import MARKETS, WORDS as MARKET_WORDS
 from wxreport.markets.be import WORDS as BE_WORDS
 from wxreport.markets.fr import WORDS as FR_WORDS
+from wxreport.multiday.pdf import WORDS as MULTIDAY_WORDS
 from wxreport.report.sections import WORDS
 
 CATALOGS = {"wxreport.report": WORDS, "wxreport.markets": MARKET_WORDS, "wxreport.markets.fr": FR_WORDS,
-            "wxreport.markets.be": BE_WORDS}
+            "wxreport.markets.be": BE_WORDS, "wxreport.multiday": MULTIDAY_WORDS}
 
 
 def _fields(text: str) -> set[str]:
