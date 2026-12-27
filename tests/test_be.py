@@ -89,7 +89,7 @@ def test_every_public_page_in_three_languages(env):
                 assert 'hreflang="nl-BE"' in r.text and 'hreflang="fr-BE"' in r.text, path
     home = client.get("/be/nl").text
     assert "Waaide het 100 km/u bij u?" in home and 'content="nl_BE"' in home and "€ 14,99" in home
-    assert "1/10/2026" in home and "€ 62 excl. btw" in home
+    assert "Sinds 1 oktober 2026" in home and "€ 62</b><small>excl. btw" in home
 
 
 def test_sitemap_lists_the_belgian_pages(env):
