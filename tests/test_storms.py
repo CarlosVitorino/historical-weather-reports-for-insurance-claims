@@ -8,8 +8,10 @@ from datetime import date, datetime, timezone
 
 from fastapi.testclient import TestClient
 
-from wxreport import config, storm_pages, storms, web
-from wxreport.storms import StormDB
+from wxreport import config, web
+from wxreport.markets.us import storm_pages
+from wxreport.markets.us import storms
+from wxreport.markets.us.storms import StormDB
 
 from test_seo import BANNED
 

@@ -68,10 +68,15 @@ class Store:
             # the language of the buyer's pages and email (France: fr or en; the report itself stays French)
             # Google Ads click ids from the visit that led to the order, and the buyer's yes/no to reporting the sale
             # to Google Ads (wxreport/adclicks.py)
+            # the market the order was placed in (wxreport/markets: "us", "fr"); orders from before the column get it
+            # from their report type, which was how the market used to be told apart
             for col in ("site_lat REAL", "site_lon REAL", "report_type TEXT", "event_time TEXT", "lang TEXT",
-                        "gclid TEXT", "gbraid TEXT", "wbraid TEXT", "click_at TEXT", "ads_consent INTEGER"):
+                        "gclid TEXT", "gbraid TEXT", "wbraid TEXT", "click_at TEXT", "ads_consent INTEGER",
+                        "market TEXT"):
                 if col.split()[0] not in cols:
                     c.execute(f"ALTER TABLE orders ADD COLUMN {col}")
+            c.execute("UPDATE orders SET market = CASE WHEN report_type LIKE 'fr-%' THEN 'fr' ELSE 'us' END "
+                      "WHERE market IS NULL")
 
     @contextmanager
     def _conn(self):
@@ -100,10 +105,11 @@ class Store:
                 return True
 
     # -- orders ----------------------------------------------------------------------------
-    def create_order(self, **fields) -> dict:
+    def create_order(self, market: str, **fields) -> dict:
+        """A draft order in a market (wxreport/markets); fields are columns of orders."""
         oid = "ord_" + secrets.token_hex(8)
         row = {"id": oid, "token": secrets.token_urlsafe(24), "created_at": now(), "updated_at": now(),
-               "status": "draft", **fields}
+               "status": "draft", "market": market, **fields}
         with self._conn() as c:
             c.execute(f"INSERT INTO orders ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
         return row

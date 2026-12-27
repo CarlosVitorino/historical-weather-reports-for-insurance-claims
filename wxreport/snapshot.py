@@ -162,9 +162,8 @@ class Snapshot:
         (self.path / "manifest.json").write_text(json.dumps(m, indent=2, sort_keys=True))
 
 
-def report_id(day: str, snap: Snapshot, render_version: str = "", prefix: str | None = None) -> str:
+def report_id(day: str, snap: Snapshot, render_version: str, prefix: str) -> str:
     """Canonical report ID: loss date + 12 hex of SHA-256(snapshot digest, renderer version).
     Same data and same renderer → same ID → byte-identical PDF."""
     h = hashlib.sha256(f"{snap.digest()}|render:{render_version}".encode()).hexdigest()
-    from . import ID_PREFIX
-    return f"{prefix or ID_PREFIX}-{day}-{h[:12].upper()}"
+    return f"{prefix}-{day}-{h[:12].upper()}"

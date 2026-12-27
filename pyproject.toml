@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27", "pypdf>=5"]
 
 [project.scripts]
 wxreport = "wxreport.cli:main"
@@ -23,8 +23,8 @@ wxreport = "wxreport.cli:main"
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["wxreport", "wxreport.fr", "wxreport.sources"]
+[tool.setuptools.packages.find]
+include = ["wxreport*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

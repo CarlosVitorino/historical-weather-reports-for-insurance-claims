@@ -1,12 +1,13 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
-from . import config, mailer, payments, reporttypes
-from .fr import KINDS as FR_KINDS, price_label
-from .geocode import AddressNotFound
-from .report import InvalidRequest, generate
+from . import config, mailer, payments
+from .markets.us import reporttypes
+from .markets import MARKETS
+from .markets.fr import KINDS as FR_KINDS
+from .markets.us.geocode import AddressNotFound
+from .markets.us.report import InvalidRequest, generate
 from .snapshot import SourceUnavailable
 
 
@@ -58,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "fr-wind":
         return fr_wind_cmd(a.action, a.dep)
     if a.cmd == "fr-report":
-        from .fr import geocode as fr_geocode, report as fr_report
+        from .markets.fr import geocode as fr_geocode, report as fr_report
         try:
             path, rid = fr_report.generate(a.address, a.date, out_dir=a.out, lat=a.lat, lon=a.lon,
                                            offline=a.offline, refresh=a.refresh, report_type=f"fr-{a.type}")
@@ -106,7 +107,7 @@ def indexnow_cmd(everything: bool) -> int:
 
 
 def storms_cmd(action: str) -> int:
-    from . import storms
+    from .markets.us import storms
     db = storms.StormDB(config.load().data_dir / "storms.db")
     if action == "backfill":
         print(storms.backfill(db))
@@ -123,7 +124,7 @@ def storms_cmd(action: str) -> int:
 
 def fr_ads_targets_cmd(days: int, as_csv: bool, refresh: bool) -> int:
     import json
-    from .fr import adtargets, storms, wind
+    from .markets.fr import adtargets, storms, wind
     db = wind.WindDB(config.load().data_dir / "fr_wind.db")
     if refresh:
         print(adtargets.refresh_vigilance(db), "vigilance days read", file=sys.stderr)
@@ -135,16 +136,16 @@ def fr_ads_targets_cmd(days: int, as_csv: bool, refresh: bool) -> int:
 
 
 def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
-    from .fr import wind
+    from .markets.fr import wind
     db = wind.WindDB(config.load().data_dir / "fr_wind.db")
     if action in ("sync", "latest"):
         print(wind.sync(db, deps, latest_only=action == "latest"), "station-days stored")
     if action in ("sync", "latest"):
-        from .fr import storms
+        from .markets.fr import storms
         print(wind.sync_vigilance(db, storms.vigilance_days_needed(db)), "vigilance days read")
         from datetime import datetime, timezone
         db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
-    from .fr import storms
+    from .markets.fr import storms
     by_town = storms.all_storm_days(db)
     live = storms.live(by_town)
     print(f"last sync {db.get_meta('synced')}; {len(db.storm_days(500))} national storm days since {wind.HISTORY_FROM}; "
@@ -160,6 +161,35 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
     return 0
 
 
+def _check_market(cfg, m, mode: str) -> tuple[list[str], list[str]]:
+    """The creem product that charges a market's report: set, one-time, in the market's currency, at the shown price."""
+    env = f"CREEM_PRODUCT_ID{m.env_suffix}"
+    if not cfg.product_id(m.code):
+        if m.primary:
+            return [f"{env} must be set"], []
+        return [], [f"{m.name} ({m.prefix}): {env} not set, its orders cannot be paid"]
+    if not (cfg.creem_api_key and cfg.creem_webhook_secret):
+        return [], []
+    problems = []
+    try:
+        prod = payments.get_product(cfg, cfg.product_id(m.code))
+    except payments.PaymentError as e:
+        return [f"creem {mode} {m.name}: {e}"], []
+    note = (f"creem {mode} {m.name}: product {prod.get('name')!r} {prod.get('price')} {prod.get('currency')} "
+            f"({prod.get('billing_type')}, tax {prod.get('tax_mode')}, {prod.get('status')})")
+    if str(prod.get("currency") or m.currency).upper() != m.currency:
+        problems.append(f"the {m.name} creem product is in {prod.get('currency')}, not {m.currency}")
+    if prod.get("price") != cfg.price_cents(m.code):
+        problems.append(f"the {m.name} creem product costs {prod.get('price')} but the site shows "
+                        f"PRICE_CENTS{m.env_suffix}={cfg.price_cents(m.code)}")
+    if prod.get("billing_type") not in (None, "onetime"):
+        problems.append(f"the {m.name} creem product is {prod.get('billing_type')}, not a one-time payment")
+    if m.prices_include_tax and prod.get("tax_mode") not in (None, "inclusive"):
+        problems.append(f"the {m.name} creem product adds tax on top of the price the pages show: set its tax to "
+                        "included in the price")
+    return problems, [note]
+
+
 def check(email_to: str | None) -> int:
     """Every setting a live sale depends on, with what is wrong. Exit 1 if anything would break a sale."""
     cfg = config.load()
@@ -168,40 +198,13 @@ def check(email_to: str | None) -> int:
         problems.append("ENVIRONMENT=development: every order is marked paid without charging")
     if not cfg.base_url.startswith("https://"):
         problems.append(f"BASE_URL is {cfg.base_url}; creem's redirect and webhook need the public https origin")
-    if not cfg.payments_ready:
-        problems.append("CREEM_API_KEY, CREEM_PRODUCT_ID and CREEM_WEBHOOK_SECRET must all be set")
-    else:
-        mode = "TEST mode" if "test-api" in cfg.creem_api_base else "LIVE"
-        try:
-            prod = payments.get_product(cfg)
-            notes.append(f"creem {mode}: product {prod.get('name')!r} {prod.get('price')} {prod.get('currency')} "
-                         f"({prod.get('billing_type')}, {prod.get('status')})")
-            if prod.get("billing_type") not in (None, "onetime"):
-                problems.append(f"the creem product is {prod.get('billing_type')}, not a one-time payment")
-            if prod.get("price") != cfg.price_cents:
-                problems.append(f"the creem product costs {prod.get('price')} but the site shows PRICE_CENTS="
-                                f"{cfg.price_cents}")
-        except payments.PaymentError as e:
-            problems.append(f"creem {mode}: {e}")
-        if not cfg.creem_product_id_fr:
-            notes.append("France (/fr): CREEM_PRODUCT_ID_FR not set, French orders cannot be paid")
-        else:
-            try:
-                fr = payments.get_product(cfg, cfg.creem_product_id_fr)
-                notes.append(f"creem {mode} France: product {fr.get('name')!r} {fr.get('price')} {fr.get('currency')} "
-                             f"({fr.get('billing_type')}, tax {fr.get('tax_mode')}, {fr.get('status')})")
-                if str(fr.get("currency", "")).upper() != "EUR":
-                    problems.append(f"the French creem product is in {fr.get('currency')}, not EUR")
-                if fr.get("price") != cfg.price_cents_fr:
-                    problems.append(f"the French creem product costs {fr.get('price')} but /fr shows "
-                                    f"PRICE_CENTS_FR={cfg.price_cents_fr}")
-                if fr.get("billing_type") not in (None, "onetime"):
-                    problems.append(f"the French creem product is {fr.get('billing_type')}, not a one-time payment")
-                if fr.get("tax_mode") not in (None, "inclusive"):
-                    problems.append(f"the French creem product adds tax on top: /fr shows "
-                                    f"{price_label(cfg.price_cents_fr)} TTC, so set its tax to included in the price")
-            except payments.PaymentError as e:
-                problems.append(f"creem {mode} France: {e}")
+    mode = "TEST mode" if "test-api" in cfg.creem_api_base else "LIVE"
+    if not (cfg.creem_api_key and cfg.creem_webhook_secret):
+        problems.append("CREEM_API_KEY and CREEM_WEBHOOK_SECRET must both be set")
+    for m in MARKETS.values():
+        p, n = _check_market(cfg, m, mode)
+        problems += p
+        notes += n
     if not cfg.email_ready:
         problems.append("RESEND_API_KEY is not set: reports and alerts are not emailed")
     else:
@@ -213,16 +216,11 @@ def check(email_to: str | None) -> int:
             (notes if ok else problems).append(f"test email to {email_to}: {'sent, id ' + info if ok else info}")
     if not (cfg.legal_owner and cfg.legal_address):
         problems.append("LEGAL_OWNER and LEGAL_ADDRESS must be set, or the legal pages and imprint say Draft")
-    if cfg.creem_product_id_fr:     # France is on sale: its legal pages and storm pages need their own settings
-        if not cfg.legal_host:
-            problems.append("LEGAL_HOST must be set for France: /fr/mentions-legales must name the web host, and the "
-                            "French legal pages say 'Projet' until it is")
-        if not cfg.legal_mediator:
-            warns.append("France: LEGAL_MEDIATOR is empty, so /fr/cgv says no consumer mediation is offered. Selling to "
-                         "French consumers requires a mediator (Code de la consommation L612-1): join one and set it")
-        if os.environ.get("FR_WIND_SYNC", "0").strip() not in ("1", "true", "yes"):
-            warns.append("France: FR_WIND_SYNC=0, so /fr/tempetes says its data is loading until `wxreport fr-wind "
-                         "sync` has run")
+    for m in MARKETS.values():
+        if cfg.product_id(m.code) and m.setup_check:   # on sale: the market's own settings (legal pages, data syncs)
+            p, w = m.setup_check(cfg)
+            problems += p
+            warns += w
     if cfg.admin_password in ("", "change-me"):
         problems.append("ADMIN_PASSWORD is empty or still the example value")
     for n in notes:

@@ -6,9 +6,7 @@ from pathlib import Path
 
 from . import mailer
 from .config import Settings
-from .fr import is_fr
-from .report import build_pdf, gather
-from .reporttypes import DEFAULT
+from .markets import of as market_of
 from .store import Store, now
 
 log = logging.getLogger("wxreport.fulfil")
@@ -37,16 +35,9 @@ class Fulfiller:
             return
         o = self.store.get(oid)
         try:
-            if is_fr(o["report_type"]):
-                from .fr import report as fr_report
-                ctx = fr_report.gather(o["address"], o["loss_date"], lat=o["lat"], lon=o["lon"],
-                                       root=order_dir(self.cfg, oid) / "snapshots", report_type=o["report_type"])
-                pdf = fr_report.build_pdf(ctx)
-            else:
-                ctx = gather(o["address"], o["loss_date"], lat=o["lat"], lon=o["lon"],
-                             root=order_dir(self.cfg, oid) / "snapshots", report_type=o["report_type"] or DEFAULT,
-                             event_time=o["event_time"])
-                pdf = build_pdf(ctx)
+            market = market_of(o)
+            ctx = market.gather(o, order_dir(self.cfg, oid) / "snapshots")
+            pdf = market.render(ctx)
             path = order_dir(self.cfg, oid) / f"{ctx.report_id}.pdf"
             path.write_bytes(pdf)
         except Exception as e:  # noqa: BLE001 — any failure must reach the admin page, not vanish in a thread
@@ -62,7 +53,7 @@ class Fulfiller:
 
     def email(self, oid: str) -> None:
         o = self.store.get(oid)
-        link = f"{self.cfg.base_url}/{'fr/commandes' if is_fr(o['report_type']) else 'orders'}/{oid}/{o['token']}"
+        link = self.cfg.base_url + market_of(o).status_path(oid, o["token"])
         ok, info = mailer.send_report(self.cfg, o, Path(o["pdf_path"]).read_bytes(), link)
         status = "sent" if ok else ("skipped" if info == "email not configured" else "failed")
         self.store.update(oid, email_status=status)

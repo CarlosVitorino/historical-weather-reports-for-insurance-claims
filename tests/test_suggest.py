@@ -1,6 +1,6 @@
 import requests
 
-from wxreport import suggest
+from wxreport.markets.us import suggest
 
 
 class R:

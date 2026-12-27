@@ -15,8 +15,8 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from wxreport.fr.departements import DEPARTEMENTS  # noqa: E402
-from wxreport.fr.wind import slug  # noqa: E402
+from wxreport.markets.fr.departements import DEPARTEMENTS  # noqa: E402
+from wxreport.markets.fr.wind import slug  # noqa: E402
 
 MIN_POP = 20_000
 WFS = "https://data.geopf.fr/wfs/ows"

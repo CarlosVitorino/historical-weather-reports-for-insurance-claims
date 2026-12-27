@@ -21,9 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from wxreport.fr import THRESHOLDS_KMH, art, meteofrance as mf, perils  # noqa: E402
-from wxreport.fr.report import build_pdf, gather  # noqa: E402
-from wxreport.fr.fmt import day_fr, kmh, station_label  # noqa: E402
+from wxreport.markets.fr import THRESHOLDS_KMH, art, meteofrance as mf, perils  # noqa: E402
+from wxreport.markets.fr.report import build_pdf, gather  # noqa: E402
+from wxreport.markets.fr.fmt import day_fr, kmh, station_label  # noqa: E402
 
 ADDRESS, DAY = "10 Rue de Siam, 29200 Brest", "2023-11-02"
 OUT = ROOT / "wxreport/static/fr/exemple-releve.pdf"

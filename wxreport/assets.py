@@ -2,7 +2,8 @@
 import hashlib
 from pathlib import Path
 
-STATIC = Path(__file__).parent / "static"
+STATIC = Path(__file__).parent / "static"   # served at /static
+DATA = Path(__file__).parent / "data"       # tables built by scripts/ (cities, communes)
 
 
 def asset(name: str) -> str:
