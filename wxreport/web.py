@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 
-from . import adclicks, config, housekeeping, indexnow, payments, seo, site, wxwarnings
+from . import adclicks, archive, config, housekeeping, indexnow, payments, seo, site, wxwarnings
 from .appctx import AppContext
 from .fulfil import Fulfiller
 from .markets import MARKETS, home_alternates
@@ -47,6 +47,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
             warnings.start()   # /warnings: NWS and MeteoAlarm every 15 minutes
         for start in on_startup:   # each market's own background work (storm data syncs)
             start()
+        archive.start(cfg.data_dir)   # ARCHIVE_COUNTRIES: save ES/CH/UK/PT observations before they expire
         indexnow.start(cfg, sitemap_xml)   # Bing: daily, the sitemap's new and changed URLs (needs INDEXNOW_KEY)
         yield
 
