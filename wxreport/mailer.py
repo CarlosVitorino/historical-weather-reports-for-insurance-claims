@@ -29,7 +29,11 @@ def _send(cfg: Settings, body: dict) -> tuple[bool, str]:
 def send_report(cfg: Settings, order: dict, pdf: bytes, link: str) -> tuple[bool, str]:
     """The report to the buyer, in the words of the market the order was placed in."""
     from .markets import of
+    from .multiday import is_multiday
     where = order.get("matched_address") or order["address"]
+    if is_multiday(order):
+        from .multiday.pages import report_email
+        return _send(cfg, report_email(order, where, pdf, link))
     return _send(cfg, of(order).report_email(order, where, pdf, link))
 
 

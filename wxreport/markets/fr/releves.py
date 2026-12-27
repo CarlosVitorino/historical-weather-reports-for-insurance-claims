@@ -11,7 +11,7 @@ from html import escape
 
 from ...brand import mark_svg
 from ...site import asset
-from . import EN_PREFIX, PREFIX, THRESHOLDS_KMH, home, link, order_path, tr
+from . import EN_PREFIX, MULTIDAY_PATHS, PREFIX, THRESHOLDS_KMH, home, link, order_path, tr
 from . import check as fr_check
 from ...assets import STATIC
 
@@ -373,10 +373,12 @@ MENU = [("Relevé complet", PREFIX, "Toutes les mesures du jour, pour tout sinis
 
 
 def menu(lang: str = "fr") -> list[tuple[str, str, str]]:
+    from ...multiday import menu_words
+    several = (menu_words(lang)[0], MULTIDAY_PATHS[lang], menu_words(lang)[1])
     if lang != "en":
-        return MENU
+        return [*MENU, several]
     return [("Full report", EN_PREFIX, "Every measurement of the day, for any claim"),
-            *((_en(r, "name"), url(r, "en"), _en(r, "menu")) for r in RELEVES)]
+            *((_en(r, "name"), url(r, "en"), _en(r, "menu")) for r in RELEVES), several]
 
 
 INDEX = {"fr": f"{PREFIX}/releves", "en": f"{EN_PREFIX}/reports"}    # the overview of every report

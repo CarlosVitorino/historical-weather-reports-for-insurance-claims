@@ -7,6 +7,7 @@ from pathlib import Path
 from . import mailer
 from .config import Settings
 from .markets import of as market_of
+from . import multiday
 from .store import Store, now
 
 log = logging.getLogger("wxreport.fulfil")
@@ -36,9 +37,16 @@ class Fulfiller:
         o = self.store.get(oid)
         try:
             market = market_of(o)
-            ctx = market.gather(o, order_dir(self.cfg, oid) / "snapshots")
-            pdf = market.render(ctx)
+            if multiday.is_multiday(o):   # one address over several days (wxreport/multiday)
+                from .multiday.web import spec_for
+                spec = spec_for(market.code)
+                ctx = spec.gather(o, order_dir(self.cfg, oid) / "snapshots")
+                pdf = spec.render(ctx, o)
+            else:
+                ctx = market.gather(o, order_dir(self.cfg, oid) / "snapshots")
+                pdf = market.render(ctx)
             path = order_dir(self.cfg, oid) / f"{ctx.report_id}.pdf"
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(pdf)
         except Exception as e:  # noqa: BLE001 — any failure must reach the admin page, not vanish in a thread
             log.exception("report failed for %s", oid)

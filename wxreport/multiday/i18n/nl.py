@@ -1,0 +1,230 @@
+"""De woorden van het rapport over meerdere dagen, in het Nederlands. Dezelfde sleutels als en.py."""
+MESSAGES = {
+    "decimal": ",",
+    "months": "januari,februari,maart,april,mei,juni,juli,augustus,september,oktober,november,december",
+    "months_short": "jan,feb,mrt,apr,mei,jun,jul,aug,sep,okt,nov,dec",
+    "weekdays": "ma,di,wo,do,vr,za,zo",
+    "date": "{day} {month} {year}",
+    "date_short": "{day} {month}",
+    "compass": "N,NNO,NO,ONO,O,OZO,ZO,ZZO,Z,ZZW,ZW,WZW,W,WNW,NW,NNW",
+    "missing": "—",
+    "partial": "≥ {value}",
+    "unavailable": "niet beschikbaar",
+    "period": "van {start} tot {end}",
+    "days": "{n} dagen",
+    "one_day": "1 dag",
+
+    "title": "Weer over meerdere dagen",
+    "product": "Weather Evidence-rapport over meerdere dagen",
+    "footer": "{product} · {domain} — Pagina {page} van {total} — Ref.: {report_id}",
+    "cover.address": "Adres",
+    "cover.matched": "Gevonden als",
+    "cover.period": "Periode",
+    "cover.days": "Dagen",
+    "cover.days_value": "{n}, elk een lokale kalenderdag ({tz})",
+    "cover.id": "Referentie",
+    "cover.intro": "Wat de dichtstbijzijnde openbare weerstations elke dag van de periode maten: laagste en hoogste "
+                   "temperatuur, neerslag en de sterkste windstoot. Elke waarde noemt het station dat ze mat en waar "
+                   "het ligt ten opzichte van het adres.",
+
+    "sum.heading": "De periode in één oogopslag",
+    "sum.col.what": "Aantal dagen",
+    "sum.col.n": "Dagen",
+    "sum.col.which": "Welke dagen",
+    "sum.rain_low": "Neerslag van {amount} of meer",
+    "sum.rain_high": "Neerslag van {amount} of meer",
+    "sum.frost": "Laagste temperatuur onder {temp}",
+    "sum.gust_low": "Windstoot van {speed} of meer",
+    "sum.gust_high": "Windstoot van {speed} of meer",
+    "sum.no_data": "geen meting",
+    "sum.none": "geen",
+    "sum.missing_days": "{n} van de {total} dagen hebben geen meting in dit station en tellen dus niet mee.",
+    "sum.facts": "Totalen en uitersten",
+    "sum.total_rain": "Neerslag over de periode",
+    "sum.wettest": "Natste dag",
+    "sum.strongest": "Sterkste windstoot",
+    "sum.coldest": "Koudste nacht",
+    "sum.warmest": "Warmste dag",
+    "sum.at": "{value} op {day}",
+    "sum.at_time": "{value} op {day} om {time}",
+    "sum.no_station": "Geen station in de buurt mat deze grootheid tijdens de periode.",
+
+    "ref.heading": "Referentiestations",
+    "ref.intro": "Elke grootheid wordt gelezen in het dichtstbijzijnde station dat ze meet. Een dag die dat station "
+                 "niet publiceerde blijft leeg: het rapport vult hem nooit aan met een ander station.",
+    "ref.col.what": "Grootheid",
+    "ref.col.station": "Station",
+    "ref.col.where": "Vanaf het adres",
+    "ref.col.days": "Gepubliceerde dagen",
+    "ref.temp": "Temperatuur",
+    "ref.precip": "Neerslag",
+    "ref.gust": "Windstoten",
+
+    "daily.heading": "Dag per dag",
+    "daily.intro": "Temperatuur in {temp}; neerslag in {precip}; windstoten in {gust}. “≥” duidt een totaal aan dat "
+                   "uren mist die het station niet publiceerde: de echte hoeveelheid is minstens zoveel.",
+    "daily.col.date": "Datum",
+    "daily.col.low": "Min.",
+    "daily.col.high": "Max.",
+    "daily.col.precip": "Neerslag",
+    "daily.col.gust": "Sterkste stoot",
+    "daily.col.marks": "Drempels",
+    "daily.none": "geen station",
+    "mark.rain": "regen",
+    "mark.heavy": "zware regen",
+    "mark.frost": "vorst",
+    "mark.wind": "wind",
+    "mark.storm": "storm",
+
+    "stations.heading": "Elk station, dag per dag",
+    "stations.intro": "De stations rond het adres, het dichtstbijzijnde eerst, elk met zijn eigen metingen.",
+    "stations.title": "{name} · {distance} {direction} · {network}",
+    "stations.col.wind": "Sterkste wind",
+    "stations.no_report": "Dit station publiceerde geen waarneming voor de periode.",
+    "stations.none": "Geen station in de buurt publiceerde waarnemingen voor de periode.",
+
+    "warnings.heading": "Officiële waarschuwingen in de periode",
+    "warnings.col.name": "Waarschuwing",
+    "warnings.col.issuer": "Uitgegeven door",
+    "warnings.col.from": "Van",
+    "warnings.col.to": "Tot",
+    "warnings.none": "Geen officiële waarschuwing gold voor het adres tijdens de periode.",
+    "warnings.not_read": "Dit rapport bevat geen waarschuwingen voor dit land.",
+
+    "limits.heading": "Wat dit rapport wel en niet kan zeggen",
+    "limits.text": "Een station meet het weer waar het staat, niet op het adres; hoe dichterbij, hoe dichter de "
+                   "waarden bij wat er op het adres gebeurde. Een waarde die ontbreekt in de gegevens van een station "
+                   "wordt als ontbrekend getoond, nooit als nul, en een dag zonder meting telt nooit als een droge of "
+                   "rustige dag. De drempels zijn gangbare referentiewaarden, geen voorwaarden van een contract of "
+                   "polis: vergelijk elke dag met de voorwaarden die voor u gelden. Dit rapport geeft weer wat "
+                   "openbare bronnen registreerden; het is geen inspectie van de plaats en geen oordeel over de "
+                   "oorzaak van schade of vertraging.",
+
+    "sources.heading": "Bronnen",
+    "sources.col.name": "Bron",
+    "sources.col.licence": "Licentie",
+    "sources.col.status": "Status",
+    "sources.ok": "gelezen",
+    "sources.notes": "Niet gelezen bij het opmaken van het rapport: {notes}",
+
+    "name": "Meerdere dagen",
+    "menu": "Elke dag van de ene datum tot de andere, tot 31 dagen",
+    "page.title": "Weerrapport over meerdere dagen voor een adres — {price}",
+    "page.description": "Elke dag van de ene datum tot de andere, tot 31 dagen, in de weerstations het dichtst bij "
+                        "een adres: temperatuur, neerslag, sterkste windstoot. {price} voor 1 tot 31 dagen.",
+    "page.eyebrow": "Weer over meerdere dagen",
+    "page.h1": "Elke dag van een periode, op uw adres.",
+    "page.lede": "Kies een eerste en een laatste dag, tot 31 dagen. Het rapport geeft voor elke dag de laagste en "
+                 "hoogste temperatuur, de neerslag en de sterkste windstoot in de dichtstbijzijnde weerstations, en "
+                 "telt de dagen boven de gangbare drempels. {price} voor de hele periode, hoe lang ook.",
+    "page.points": "Tot 31 dagen|Eén prijs, {price}|Pdf in enkele minuten",
+    "page.form_title": "Adres en periode",
+    "page.uses_title": "Waarvoor het dient",
+    "page.uses": "Vertraging op een werf|Tel de dagen regen, vorst of wind die een aannemer inroept, of controleer "
+                 "ze, dag per dag in het dichtstbijzijnde station.##Schade die zich opbouwde|Een lek, vocht of een dak "
+                 "dat het begaf na een natte of vriezende periode: de hele periode, niet alleen de dag van de "
+                 "ontdekking.##Een storm over meerdere dagen|Windstoten en neerslag van de eerste tot de laatste "
+                 "dag.##Onzekere datum|De weken rond de schade, zodat de juiste dag zichtbaar wordt.",
+    "page.inside_title": "Wat in het rapport staat",
+    "page.inside": "Een overzicht van de periode: dagen met regen, vorst en zware windstoten, en de uitersten|Een "
+                   "tabel dag per dag in de referentiestations, met afstand en richting van elk station|De dagen van "
+                   "elk station in de buurt|Bronnen, licenties en grenzen",
+    "page.inside_warnings": "De officiële waarschuwingen van de periode",
+    "page.preview_title": "Een tabel dag per dag, zoals deze",
+    "page.preview_note": "Voorbeeldrijen. Uw rapport geeft de gemeten waarden voor uw adres en data.",
+    "page.compare_title": "Eén dag of meerdere?",
+    "page.compare": "Voor één schadedatum gaat het standaardrapport ({single}) uur per uur door de dag. Voor een "
+                    "reeks dagen zet dit rapport elke dag naast elkaar.",
+    "page.faq_title": "Vragen",
+    "page.faq": "Is de prijs dezelfde voor 2 en voor 31 dagen?|Ja: {price} voor elke periode van 1 tot 31 dagen.##"
+                "Hoe ver kan ik teruggaan?|Vanaf {min_year}, tot gisteren.##Welke stations?|De dichtstbijzijnde "
+                "openbare weerstations die tijdens de periode publiceerden. Elke waarde noemt haar station, met "
+                "afstand en richting vanaf het adres.##En als een station een dag miste?|Die dag blijft leeg. Het "
+                "rapport vult een gat nooit aan met de waarde van een ander station en telt het niet als droge dag.",
+    "form.address": "Adres",
+    "form.address_ph": "Begin het adres te typen",
+    "form.map_hint": "Of klik op de kaart. Het adres en het punt blijven gelijk.",
+    "form.pinned": "Punt geplaatst",
+    "form.map_note": "Typ het adres hierboven of klik op de plaats op de kaart.",
+    "form.lat": "Breedtegraad",
+    "form.lon": "Lengtegraad",
+    "form.start": "Eerste dag",
+    "form.end": "Laatste dag",
+    "form.span": "Tot 31 dagen, beide inbegrepen. Data van {min} tot gisteren.",
+    "form.report_lang": "Taal van het rapport",
+    "form.email": "E-mail voor het rapport",
+    "form.email_ph": "u@voorbeeld.be",
+    "form.continue": "Verder",
+    "form.fine": "Daarna ziet u de exacte locatie en de periode voor u {price} betaalt.",
+    "form.count": "{n} dagen",
+
+    "err.email": "Geef een geldig e-mailadres: het rapport wordt daarheen gestuurd.",
+    "err.start": "Geef de eerste dag.",
+    "err.end": "Geef de laatste dag.",
+    "err.order": "De laatste dag valt voor de eerste. Wissel ze om of kies de data opnieuw.",
+    "err.too_long": "Dat zijn {n} dagen. Kies 31 dagen of minder.",
+    "err.too_old": "De rapporten gaan over data vanaf {min}.",
+    "err.not_over": "De laatste dag is op dat adres nog niet voorbij. De rapporten gaan over voorbije dagen.",
+    "err.coords": "Breedte- en lengtegraad moeten getallen zijn.",
+    "err.both": "Geef breedte- en lengtegraad, of geen van beide.",
+    "err.no_address": "Geef het adres, of plaats een punt op de kaart.",
+    "err.not_found": "Adres niet gevonden. Kies een suggestie, voeg postcode en gemeente toe, of plaats een punt op "
+                     "de kaart.",
+    "err.down": "De adresdienst antwoordde niet. Probeer het over een minuut opnieuw, of plaats een punt op de kaart.",
+    "err.outside": "Die plaats ligt buiten het gebied dat deze site dekt.",
+    "err.title": "Controleer uw gegevens",
+
+    "confirm.title": "Controleer uw bestelling",
+    "confirm.step": "Stap 2 van 3",
+    "confirm.location": "Locatie",
+    "confirm.report": "Rapport",
+    "confirm.report_value": "Weer over meerdere dagen: temperatuur, neerslag en windstoten, dag per dag",
+    "confirm.period": "Periode",
+    "confirm.lang": "Taal",
+    "confirm.to": "Verzonden naar",
+    "confirm.price": "Prijs",
+    "confirm.price_note": "voor de hele periode · één rapport, geen abonnement",
+    "confirm.vat": "incl. btw",
+    "confirm.pay": "Bestellen en betalen {price}",
+    "confirm.edit": "Wijzigen",
+    "confirm.pin": "Het rapport is gecentreerd op het getoonde punt. Is dat niet de juiste plaats, kies dan Wijzigen "
+                   "en verplaats het punt.",
+    "confirm.not_ready": "Betalen is nog niet ingesteld op deze server.",
+    "confirm.map": "Kaart van de locatie van het rapport",
+    "confirm.how_pin": "punt op de kaart {lat}, {lon}",
+    "confirm.how_address": "adres gevonden",
+    "status.step": "Stap 3 van 3",
+    "status.heading": "Uw weerrapport",
+    "status.wait.title": "Wachten op betaling",
+    "status.wait.head": "Wachten op de bevestiging van de betaling…",
+    "status.wait.text": "Deze pagina vernieuwt vanzelf. Sloot u de betaalpagina zonder te betalen, dan werd er niets "
+                        "aangerekend.",
+    "status.building.title": "Uw rapport wordt gemaakt",
+    "status.building.head": "Betaling ontvangen: uw rapport wordt gemaakt",
+    "status.building.text": "De metingen van elk station over de {n} dagen worden gelezen. Dat duurt meestal enkele "
+                            "minuten. Deze pagina vernieuwt vanzelf, en het rapport wordt ook naar {email} gestuurd.",
+    "status.ready.title": "Uw rapport is klaar",
+    "status.ready.id": "Referentie",
+    "status.ready.download": "De pdf downloaden",
+    "status.ready.keep": "Bewaar deze pagina om het rapport opnieuw te downloaden.",
+    "status.ready.sent": "Een kopie werd naar {email} gestuurd.",
+    "status.ready.sending": "We sturen een kopie naar {email}.",
+    "status.refunded": "Deze bestelling werd terugbetaald",
+    "status.failed.title": "We zijn ermee bezig",
+    "status.failed.head": "Uw betaling is veilig, maar het rapport liep vast",
+    "status.failed.text": "We werden verwittigd en schrijven naar {email} met het rapport of een terugbetaling.",
+    "status.unavailable.title": "Betalen niet beschikbaar",
+    "status.unavailable.text": "De betaalpagina kon niet openen. Er werd niets aangerekend. Probeer het over een "
+                               "minuut opnieuw.",
+    "status.unavailable.retry": "Opnieuw proberen",
+
+    "mail.subject": "Uw weerrapport {period} — {report_id}",
+    "mail.ready": "Uw weerrapport over meerdere dagen is klaar.",
+    "mail.download": "Het rapport downloaden (pdf)",
+    "mail.attached": "de pdf zit ook als bijlage bij dit bericht.",
+    "mail.id": "Referentie",
+    "mail.about": "Het rapport neemt openbare weergegevens over ({sources}). Het is geen document van een openbare "
+                  "instantie en geen expertise. Bewaar de referentie: ze verwijst altijd naar hetzelfde bestand.",
+    "mail.waiver": "Voor de betaling hebt u gevraagd om deze digitale inhoud meteen te leveren en erkend dat u uw herroepingsrecht verliest zodra ze geleverd is.",
+    "mail.help": "Een vraag of een probleem? Antwoord op dit bericht of schrijf naar",
+}

@@ -26,6 +26,10 @@ DEFAULT_PRICE_CENTS = 999
 # A market whose price differs when PRICE_CENTS_<CODE> is unset. Belgium: 14,99 € (no one sells this report for less
 # there; the private certificates start at 29 €, the RMI attestation is 62 € excl. VAT).
 MARKET_PRICE_CENTS = {"be": 1499}
+# The multi-day report (wxreport/multiday): one address, 1 to 31 days, the same price in every market and whatever the
+# number of days (29.99 in the market's currency). Each market charges it through its own creem product.
+MULTIDAY = "multiday"
+MULTIDAY_PRICE_CENTS = 2999
 DEFAULT_FROM = "Weather Evidence <report@weatherevidence.com>"   # a sender on the domain verified in Resend
 
 
@@ -58,19 +62,26 @@ class Settings:
     # US, CREEM_PRODUCT_ID_<CODE> and PRICE_CENTS_<CODE> for the others (CREEM_PRODUCT_ID_FR, PRICE_CENTS_FR).
     products: dict = field(default_factory=dict)
     prices: dict = field(default_factory=dict)
+    # The multi-day report, per market: CREEM_MULTIDAY_PRODUCT_ID (US), CREEM_MULTIDAY_PRODUCT_ID_<CODE> (others), and
+    # MULTIDAY_PRICE_CENTS(_<CODE>) when its price ever differs from MULTIDAY_PRICE_CENTS.
+    multiday_products: dict = field(default_factory=dict)
+    multiday_prices: dict = field(default_factory=dict)
     indexnow_key: str = ""          # IndexNow (Bing): served at /<key>.txt; empty: no IndexNow submissions
     ads_targets_key: str = ""       # secret for /api/fr/ads-targets.json (Google Ads Script); empty: endpoint off
     ads_conversion_name: str = "Purchase"   # the Google Ads conversion action that paid orders are imported into
 
-    def product_id(self, market: str) -> str:
-        return self.products.get(market, "")
+    def product_id(self, market: str, product: str = "") -> str:
+        """The creem product that charges a market's report ("") or its multi-day report (MULTIDAY)."""
+        return (self.multiday_products if product == MULTIDAY else self.products).get(market, "")
 
-    def price_cents(self, market: str) -> int:
+    def price_cents(self, market: str, product: str = "") -> int:
+        if product == MULTIDAY:
+            return self.multiday_prices.get(market, MULTIDAY_PRICE_CENTS)
         return self.prices.get(market, MARKET_PRICE_CENTS.get(market, DEFAULT_PRICE_CENTS))
 
-    def checkout_ready(self, market: str) -> bool:
+    def checkout_ready(self, market: str, product: str = "") -> bool:
         """creem can charge this market's report: the key, its product and the webhook secret are all set."""
-        return bool(self.creem_api_key and self.product_id(market) and self.creem_webhook_secret)
+        return bool(self.creem_api_key and self.product_id(market, product) and self.creem_webhook_secret)
 
     @property
     def email_ready(self) -> bool:
@@ -119,6 +130,8 @@ def load() -> Settings:
         umami_website_id=os.environ.get("UMAMI_WEBSITE_ID", "").strip(),
         products=per_market("CREEM_PRODUCT_ID"),
         prices={k: int(v) for k, v in per_market("PRICE_CENTS").items()},
+        multiday_products=per_market("CREEM_MULTIDAY_PRODUCT_ID"),
+        multiday_prices={k: int(v) for k, v in per_market("MULTIDAY_PRICE_CENTS").items()},
         indexnow_key=os.environ.get("INDEXNOW_KEY", "").strip(),
         ads_targets_key=os.environ.get("ADS_TARGETS_KEY", "").strip(),
         ads_conversion_name=os.environ.get("ADS_CONVERSION_NAME", "Purchase").strip() or "Purchase",
