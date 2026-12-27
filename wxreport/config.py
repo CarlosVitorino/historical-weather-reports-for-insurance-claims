@@ -23,6 +23,9 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
 
 
 DEFAULT_PRICE_CENTS = 999
+# A market whose price differs when PRICE_CENTS_<CODE> is unset. Belgium: 14,99 € (no one sells this report for less
+# there; the private certificates start at 29 €, the RMI attestation is 62 € excl. VAT).
+MARKET_PRICE_CENTS = {"be": 1499}
 DEFAULT_FROM = "Weather Evidence <report@weatherevidence.com>"   # a sender on the domain verified in Resend
 
 
@@ -63,7 +66,7 @@ class Settings:
         return self.products.get(market, "")
 
     def price_cents(self, market: str) -> int:
-        return self.prices.get(market, DEFAULT_PRICE_CENTS)
+        return self.prices.get(market, MARKET_PRICE_CENTS.get(market, DEFAULT_PRICE_CENTS))
 
     def checkout_ready(self, market: str) -> bool:
         """creem can charge this market's report: the key, its product and the webhook secret are all set."""

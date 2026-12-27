@@ -1,0 +1,459 @@
+"""Routes for the Belgian site (/be in French, /be/nl in Dutch, /be/en in English), registered by web.create_app.
+
+Public: the three home pages, the order form, the free check, the method page and the legal pages, each in the three
+languages (PATHS in __init__.py). Private (noindex): /be/commande/<id>/<token> (confirm + pay) and
+/be/commandes/<id>/<token> (status), in the order's language (?lang= switches it).
+API for the forms: /api/be/suggest, /api/be/geocode, /api/be/reverse (the regional address services, proxied).
+"""
+import shutil
+from datetime import date, datetime, timedelta, timezone
+from html import escape
+from urllib.parse import urlencode
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from ... import BRAND, check, orders, site
+from ...fulfil import order_dir
+from ...markets import home_alternates
+from ...orders import EMAIL
+from ...snapshot import Snapshot, SourceUnavailable
+from ...timewin import local_day
+from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
+               report_lang, tx)
+from . import check as be_check, site as be_site
+from .market import MARKET
+
+UPDATED = date(2026, 12, 24)
+LOCALE = {"fr": "fr_BE", "nl": "nl_BE", "en": "en_BE"}
+PUBLIC_ROLES = ("home", "order", "check", "method", "terms", "privacy", "legal")
+
+
+def alternates(base: str, role: str) -> list[tuple[str, str]]:
+    """hreflang between the three languages of one page (the home pages: between every market's homes)."""
+    if role == "home":
+        return home_alternates(base)
+    return [(HREFLANG[lang], f"{base}{PATHS[role][lang]}") for lang in LANGS]
+
+
+def crumbs(trail: list[tuple[str, str]], lang: str) -> str:
+    links = " / ".join(f'<a href="{p}">{escape(n)}</a>' for n, p in trail[:-1])
+    label = tx(lang)("Fil d'Ariane", "Kruimelpad", "Breadcrumb")
+    return f'<nav class="crumbs" aria-label="{label}">{links} / {escape(trail[-1][0])}</nav>'
+
+
+def register(app: FastAPI, ctx) -> None:
+    cfg, store, log_view = ctx.cfg, ctx.store, ctx.log_view
+    base = cfg.base_url
+    cents = cfg.price_cents("be")
+    prices = {lang: price_text(cents, lang) for lang in LANGS}
+    check_root = cfg.data_dir / "be_check"
+
+    def sitemap_part():
+        entries = [(PATHS[role][lang], UPDATED) for role in PUBLIC_ROLES if role != "check" for lang in LANGS]
+        entries += [(f"/static/be/exemple-{lang}.pdf", UPDATED) for lang in LANGS if be_site.has_sample()]
+        alts = {PATHS[role][lang]: alternates(base, role) for role in PUBLIC_ROLES if role != "check" for lang in LANGS}
+        return entries, alts
+    ctx.sitemap.append(sitemap_part)
+
+    def page(title, body, lang, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
+             alternates_=None, here=None):
+        t = tx(lang)
+        return HTMLResponse(site.layout(
+            title, body, refresh, lang=lang, locale=LOCALE[lang], url=url, index=index, jsonld=jsonld,
+            map_assets=map_assets, alternates=alternates_, home=path("home", lang),
+            og_image=f"/static/be/exemple-{lang}-p1.webp",
+            description=description or t(
+                "Rafales mesurées par l'IRM à la station la plus proche de votre adresse, le jour du sinistre : le "
+                f"relevé pour votre assurance, {prices['fr']}.",
+                "Windstoten gemeten door het KMI in het station het dichtst bij uw adres, op de dag van de schade: het "
+                f"rapport voor uw verzekering, {prices['nl']}.",
+                "Gusts measured by the RMI at the station nearest your address, on the day of the loss: the report for "
+                f"your insurance claim, {prices['en']}."),
+            nav=be_site.nav(prices[lang], lang, here), footer=be_site.footer(lang)))
+
+    def inner(title, heading, body, lang, eyebrow="", refresh=None, map_assets=False, here=None):
+        eb = f'<p class="eyebrow">{escape(eyebrow)}</p>' if eyebrow else ""
+        return page(title, site.inner(f"{eb}<h1>{escape(heading)}</h1>{body}"), lang, refresh=refresh,
+                    map_assets=map_assets, here=here)
+
+    def with_query(request: Request, role: str) -> dict:
+        q = f"?{request.url.query}" if request.url.query else ""
+        return {lang: PATHS[role][lang] + q for lang in LANGS}
+
+    # -- home ---------------------------------------------------------------------------------------------------
+    def home_page(lang: str):
+        t = tx(lang)
+        title = t(f"Rafale de 100 km/h à votre adresse ? Relevé météo IRM pour l'assurance — {prices['fr']}",
+                  f"Windstoot van 100 km/u op uw adres? KMI-weerrapport voor de verzekering — {prices['nl']}",
+                  f"Was it 100 km/h at your address? RMI weather report for Belgian insurance claims — {prices['en']}")
+        desc = t("La station de l'IRM la plus proche a-t-elle mesuré 100 km/h le jour du sinistre ? Vérifiez gratuitement, "
+                 f"puis obtenez le relevé PDF : station, distance, heure de la rafale, carte. {prices['fr']}, en une minute.",
+                 "Mat het dichtstbijzijnde KMI-station 100 km/u op de dag van de schade? Controleer gratis en krijg het "
+                 f"pdf-rapport: station, afstand, uur van de windstoot, kaart. {prices['nl']}, in een minuut.",
+                 "Did the nearest RMI station measure 100 km/h on the day of the loss? Check for free, then get the PDF "
+                 f"report: station, distance, time of the gust, map. {prices['en']}, in a minute.")
+        product = {"@context": "https://schema.org", "@type": "Product", "name": t(
+            "Relevé météo à l'adresse (Belgique)", "Weerrapport voor het adres (België)", "Weather report for an address "
+            "(Belgium)"), "brand": {"@type": "Brand", "name": BRAND}, "offers": {
+            "@type": "Offer", "price": f"{cents / 100:.2f}", "priceCurrency": "EUR", "availability":
+            "https://schema.org/InStock", "url": f"{base}{path('order', lang)}"}}
+
+        def view(request: Request):
+            log_view(request)
+            return page(title, be_site.landing(prices[lang], lang), lang, url=f"{base}{path('home', lang)}", index=True,
+                        map_assets=True, description=desc, alternates_=alternates(base, "home"), jsonld=[product])
+        return view
+
+    for lang in LANGS:
+        app.add_api_route(path("home", lang), home_page(lang), methods=["GET"], response_class=HTMLResponse)
+
+    # -- order form ---------------------------------------------------------------------------------------------
+    def order_view(lang: str):
+        t = tx(lang)
+
+        def view(request: Request):
+            log_view(request, "order_view")
+            prefill = {k: request.query_params.get(k) for k in ("address", "loss_date", "email", "lat", "lon",
+                                                                 "report_lang")}
+            return page(t("Commander un relevé météo à l'adresse — Belgique", "Een weerrapport bestellen — België",
+                          "Order a weather report for an address in Belgium") + f" — {BRAND}",
+                        be_site.order_page(be_site.order_form(prefill, lang=lang), prices[lang], lang), lang,
+                        url=f"{base}{path('order', lang)}", index=True, map_assets=True,
+                        here=with_query(request, "order"), alternates_=alternates(base, "order"),
+                        description=t(f"Indiquez l'adresse du bien en Belgique et la date du sinistre. Vérifiez "
+                                      f"l'emplacement avant de payer {prices['fr']} ; le PDF est prêt en une minute.",
+                                      f"Geef het adres van het pand in België en de datum van de schade. Controleer de "
+                                      f"locatie voor u {prices['nl']} betaalt; de pdf is klaar in een minuut.",
+                                      f"Enter the property's address in Belgium and the date of loss. Check the "
+                                      f"location before paying {prices['en']}; the PDF is ready in a minute."))
+        return view
+
+    def order_post(lang: str):
+        def view(request: Request, address: str = Form(""), loss_date: str = Form(""), email: str = Form(""),
+                 lat: str = Form(None), lon: str = Form(None), report_lang: str = Form("")):
+            return place_order(request, address, loss_date, email, lat, lon, report_lang, lang)
+        return view
+
+    for lang in LANGS:
+        app.add_api_route(path("order", lang), order_view(lang), methods=["GET"], response_class=HTMLResponse)
+        app.add_api_route(path("order", lang), order_post(lang), methods=["POST"], response_class=HTMLResponse)
+
+    def place_order(request, address, loss_date, email, lat, lon, rlang, lang):
+        t = tx(lang)
+        rlang = rlang if rlang in LANGS else lang
+        v = {"address": address.strip(), "loss_date": loss_date, "email": email.strip(), "lat": lat, "lon": lon,
+             "report_lang": rlang}
+        created: list[str] = []
+
+        def fail(reason: str, msg: str, ask_coords: bool = False):
+            for oid in created:
+                store.delete(oid)
+                shutil.rmtree(order_dir(cfg, oid), ignore_errors=True)
+            store.log("form_error", request.state.vid, reason=reason, market="be")
+            return page(t("Vérifiez vos informations", "Controleer uw gegevens", "Check your details"),
+                        be_site.order_page(be_site.order_form(v, msg, ask_coords, lang), prices[lang], lang), lang,
+                        map_assets=True)
+
+        if not EMAIL.match(v["email"]):
+            return fail("bad_email", t("Indiquez une adresse e-mail valide : le relevé y est envoyé.",
+                                       "Geef een geldig e-mailadres: het rapport wordt ernaartoe gestuurd.",
+                                       "Enter a valid email address: the report is sent there."))
+        try:
+            day = date.fromisoformat(loss_date)
+        except ValueError:
+            return fail("bad_date", t("Indiquez la date du sinistre.", "Geef de datum van de schade.",
+                                      "Enter the date of loss."))
+        if day < MIN_DATE:
+            return fail("date_too_old", t(f"Les relevés couvrent les dates à partir de {MIN_DATE.year}.",
+                                          f"De rapporten gaan over data vanaf {MIN_DATE.year}.",
+                                          f"Reports cover dates from {MIN_DATE.year}."))
+        try:
+            flat = float(lat) if lat not in (None, "") else None
+            flon = float(lon) if lon not in (None, "") else None
+        except ValueError:
+            return fail("bad_coords", t("La latitude et la longitude doivent être des nombres, ex. 51.05360 et 3.72240.",
+                                        "Breedte- en lengtegraad moeten getallen zijn, bv. 51.05360 en 3.72240.",
+                                        "Latitude and longitude must be numbers, e.g. 51.05360 and 3.72240."), True)
+        if (flat is None) != (flon is None):
+            return fail("bad_coords", t("Indiquez la latitude et la longitude, ou aucune des deux.",
+                                        "Geef breedte- en lengtegraad, of geen van beide.",
+                                        "Enter both latitude and longitude, or neither."), True)
+        if not v["address"]:
+            if flat is None:
+                return fail("no_address", t("Indiquez l'adresse du bien, ou placez un point sur la carte.",
+                                            "Geef het adres van het pand, of plaats een punt op de kaart.",
+                                            "Enter the property address, or place a pin on the map."))
+            v["address"] = t("Point sur la carte", "Punt op de kaart", "Map pin") + f" {flat:.5f}, {flon:.5f}"
+        if local_day(day, TZ).end_utc > datetime.now(timezone.utc):
+            return fail("date_not_over", t("Cette date n'est pas encore terminée. Les relevés portent sur des jours "
+                                           "passés.", "Die dag is nog niet voorbij. De rapporten gaan over voorbije "
+                                           "dagen.", "That day isn't over yet. Reports cover past days."))
+        rt = report_type(rlang)
+        o = store.create_order(market="be", visitor=request.state.vid, email=v["email"], address=v["address"],
+                               loss_date=day.isoformat(), lat=flat, lon=flon, report_type=rt, event_time=None,
+                               lang=lang)
+        created.append(o["id"])
+        req = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon, "report_type": rt,
+               "event_time": None}
+        snap = Snapshot.open(req, root=order_dir(cfg, o["id"]) / "snapshots")
+        try:
+            loc = geocode.locate(snap, v["address"], flat, flon)
+        except geocode.AddressNotFound:
+            return fail("address_not_found", t(
+                "Adresse introuvable en Belgique. Choisissez une suggestion, ajoutez le code postal et la commune, ou "
+                "placez un point sur la carte.",
+                "Adres niet gevonden in België. Kies een suggestie, voeg de postcode en gemeente toe, of plaats een "
+                "punt op de kaart.",
+                "Address not found in Belgium. Pick a suggestion, add the postcode and town, or place a pin on the "
+                "map."), True)
+        except SourceUnavailable:
+            return fail("geocoder_down", t(
+                "Le service d'adresses n'a pas répondu. Réessayez dans une minute, ou placez un point sur la carte.",
+                "De adresdienst antwoordde niet. Probeer het over een minuut opnieuw, of plaats een punt op de kaart.",
+                "The address service didn't answer. Try again in a minute, or place a pin on the map."), True)
+        store.update(o["id"], lat=loc.lat if flat is not None else None, lon=loc.lon if flon is not None else None,
+                     matched_address=loc.matched_address or v["address"], county=loc.commune or None,
+                     site_lat=loc.lat, site_lon=loc.lon)
+        store.log("form_submit", request.state.vid, o["id"], method=loc.method, market="be")
+        return RedirectResponse(MARKET.confirm_path(o["id"], o["token"]), status_code=303)
+
+    # -- free check ---------------------------------------------------------------------------------------------
+    def check_view(request: Request, lang: str, partial: bool = False):
+        t = tx(lang)
+        if not partial:
+            log_view(request, "check_view")
+        q = request.query_params
+        address = " ".join((q.get("address") or "").split())[:200]
+        date_ = q.get("date") or ""
+        yesterday = date.today() - timedelta(days=1)
+        title = t("Vérification gratuite : vent à votre adresse en Belgique", "Gratis controle: wind op uw adres in "
+                  "België", "Free check: wind at your address in Belgium") + f" — {BRAND}"
+        here = with_query(request, "check")
+        url = f"{base}{be_check.path(lang)}"
+
+        def ask(error: str = "", reason: str = ""):
+            if reason:
+                store.log("check_error", request.state.vid, reason=reason, market="be")
+            try:
+                d0 = date.fromisoformat(date_)
+            except ValueError:
+                d0 = None
+            body = check.ask_page(
+                t("Le vent a-t-il atteint 100 km/h chez vous ?", "Waaide het 100 km/u bij u?",
+                  "Did the wind reach 100 km/h at your address?"),
+                t("Entrez l'adresse et la date : on vous dit gratuitement ce que la station de l'IRM la plus proche a "
+                  f"mesuré. Le relevé complet est à {prices['fr']}.",
+                  "Geef het adres en de datum: we zeggen u gratis wat het dichtstbijzijnde KMI-station mat. Het "
+                  f"volledige rapport kost {prices['nl']}.",
+                  "Enter the address and the date: we tell you for free what the nearest RMI station measured. The "
+                  f"full report is {prices['en']}."),
+                be_check.plain(lang, address, d0), error, t("Vérification gratuite", "Gratis controle", "Free check"))
+            return page(title, body, lang, here=here, url=url)
+
+        if not address and not date_:
+            return ask()
+        try:
+            day = date.fromisoformat(date_)
+        except ValueError:
+            return ask(t("Indiquez la date du sinistre.", "Geef de datum van de schade.", "Enter the date of the loss."),
+                       "bad_date")
+        if day > yesterday:
+            return ask(t("Choisissez une date passée : la vérification porte sur des journées terminées.",
+                         "Kies een datum in het verleden: de controle gaat over voorbije dagen.",
+                         "Pick a past date: the check covers days that are over."), "future_date")
+        if day < MIN_DATE:
+            return ask(t(f"Les relevés couvrent les dates depuis {MIN_DATE.year}.",
+                         f"De rapporten gaan over data sinds {MIN_DATE.year}.",
+                         f"Reports cover dates from {MIN_DATE.year}."), "date_too_old")
+        try:
+            lat, lon = float(q.get("lat") or ""), float(q.get("lon") or "")
+        except ValueError:
+            lat = lon = None
+        label = address
+        if lat is None or lon is None or not geocode.in_belgium(lat, lon):
+            hit = geocode.find(address)
+            if hit is None:
+                return ask(t("Adresse introuvable. Choisissez-la dans les suggestions, ou ajoutez le code postal et la "
+                             "commune.", "Adres niet gevonden. Kies het uit de suggesties, of voeg de postcode en "
+                             "gemeente toe.", "We couldn't find that address. Pick it from the suggestions, or add the "
+                             "postcode and town."), "address_not_found")
+            lat, lon, label = hit["lat"], hit["lon"], hit["label"] or address
+        P = be_check.page(lang, prices[lang], day)
+
+        def answer(address_or_none):
+            sds = be_check.read(check_root, lat, lon, day)
+            r = be_check.result(sds, lat, lon, day, label, lang)
+            store.log("check", request.state.vid, market="be", level=r.level)
+            oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
+                  "report_lang": lang, "from": "check"}
+            return check.result_page(address_or_none, r, P, f"{path('order', lang)}?{urlencode(oq)}",
+                                     be_check.plain(lang, label, day), label=label)
+
+        if partial:
+            return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
+        pq = {"address": label, "date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}"}
+        body = check.loading_page(
+            label, P, be_check.part_path(lang) + "?" + urlencode(pq),
+            t("Lecture des mesures de l'IRM…", "KMI-metingen lezen…", "Reading the RMI's measurements…"),
+            [t("Recherche des stations autour de votre adresse", "Stations rond uw adres zoeken",
+               "Finding the stations around your address"),
+             t("Lecture des mesures de 10 minutes et horaires de l'IRM", "10-minuten- en uurmetingen van het KMI lezen",
+               "Reading the RMI's 10-minute and hourly readings"),
+             t("Veille, jour et lendemain", "Dag ervoor, dag zelf en dag erna", "The day before, the day and the day "
+               "after")],
+            t("La lecture des mesures a échoué. Réessayez dans quelques minutes.",
+              "Het lezen van de metingen is mislukt. Probeer het over enkele minuten opnieuw.",
+              "Reading the measurements failed. Please try again in a few minutes."))
+        return page(title, body, lang, here=here, url=url)
+
+    def check_route(lang: str, partial: bool):
+        def view(request: Request):
+            return check_view(request, lang, partial)
+        return view
+
+    for lang in LANGS:
+        app.add_api_route(be_check.path(lang), check_route(lang, False), methods=["GET"], response_class=HTMLResponse)
+        app.add_api_route(be_check.part_path(lang), check_route(lang, True), methods=["GET"],
+                          response_class=HTMLResponse)
+
+    # -- method and legal pages ---------------------------------------------------------------------------------
+    def text_page(role: str, lang: str, eyebrow: str, h1: str, body: str, title: str, description: str):
+        t = tx(lang)
+
+        def view(request: Request):
+            log_view(request)
+            html = (f'<article class="page page-text article">'
+                    f'{crumbs([(t("Accueil", "Home", "Home"), path("home", lang)), (h1, path(role, lang))], lang)}'
+                    f'<p class="eyebrow">{escape(eyebrow)}</p><h1>{escape(h1)}</h1>{body}</article>')
+            return page(title, html, lang, url=f"{base}{path(role, lang)}", index=True, description=description,
+                        alternates_=alternates(base, role), here=alt(role))
+        return view
+
+    for lang in LANGS:
+        t = tx(lang)
+        h1 = t("Comment le relevé est construit", "Hoe het rapport gemaakt wordt", "How the report is built")
+        app.add_api_route(path("method", lang), text_page(
+            "method", lang, t("Méthode", "Methode", "Method"), h1, be_site.method(lang, prices[lang]),
+            f"{h1} — {BRAND}", t("Les données de l'IRM utilisées, la station la plus proche, les seuils de 100 et "
+                                 "80 km/h, les mesures manquantes et ce que le relevé ne peut pas dire.",
+                                 "De gebruikte KMI-gegevens, het dichtstbijzijnde station, de drempels van 100 en "
+                                 "80 km/u, ontbrekende metingen en wat het rapport niet kan zeggen.",
+                                 "The RMI data used, the nearest station, the 100 and 80 km/h thresholds, missing "
+                                 "readings and what the report cannot say.")),
+            methods=["GET"], response_class=HTMLResponse)
+
+    def legal_view(page_path: str):
+        fn, lang = legal.PAGES[page_path]
+
+        def view(request: Request):
+            lp = fn(cfg, lang)
+            return text_page(legal.role_of(page_path), lang, lp.eyebrow, lp.h1, lp.body, lp.title,
+                             lp.description)(request)
+        return view
+
+    for page_path in legal.PAGES:
+        app.add_api_route(page_path, legal_view(page_path), methods=["GET"], response_class=HTMLResponse)
+
+    # -- order flow (shared steps, Belgian pages) ---------------------------------------------------------------
+    def order_lang(o: dict, request: Request | None = None) -> str:
+        asked = request.query_params.get("lang") if request else None
+        if asked in LANGS and asked != (o.get("lang") or "fr"):
+            store.update(o["id"], lang=asked)
+            o["lang"] = asked
+        return lang_of(o.get("lang"))
+
+    def back_link(o: dict) -> str:
+        q = {k: o[k] for k in ("address", "loss_date", "email") if o[k]} | {"report_lang": report_lang(o["report_type"])}
+        if o["lat"] is not None:
+            q |= {"lat": o["lat"], "lon": o["lon"]}
+        return f"{path('order', lang_of(o.get('lang')))}?" + urlencode(q)
+
+    def private_alt(p: str) -> dict:
+        return {lang: f"{p}?lang={lang}" for lang in LANGS}
+
+    def confirm_page(request: Request, o: dict, error: str = "") -> HTMLResponse:
+        oid, token = o["id"], o["token"]
+        ready = cfg.checkout_ready("be") or cfg.fake_payments
+        lang = order_lang(o, request)
+        t = tx(lang)
+        heading = t("Vérifiez votre commande", "Controleer uw bestelling", "Check your order")
+        return inner(heading, heading,
+                     be_site.confirm(o, prices[lang], back_link(o), ready, error, lang,
+                                     action=f"{MARKET.confirm_path(oid, token)}/paiement")
+                     + site.checkout_beacon(oid, "be"),
+                     lang, eyebrow=t("Étape 2 sur 3", "Stap 2 van 3", "Step 2 of 3"), map_assets=True,
+                     here=private_alt(MARKET.confirm_path(oid, token)))
+
+    def consent_error(o: dict) -> str:
+        return tx(lang_of(o.get("lang")))(
+            "Pour recevoir le relevé immédiatement, cochez la case : la fourniture immédiate met fin au droit de "
+            "rétractation.", "Vink het vakje aan om het rapport meteen te krijgen: de onmiddellijke levering beëindigt "
+            "het herroepingsrecht.", "To receive the report now, tick the box: immediate delivery ends the right of "
+            "withdrawal.")
+
+    def payment_unavailable(request: Request, o: dict) -> HTMLResponse:
+        lang = lang_of(o.get("lang"))
+        t = tx(lang)
+        return inner(t("Paiement indisponible", "Betalen niet beschikbaar", "Payment unavailable"),
+                     t("Le paiement est momentanément indisponible", "Betalen is momenteel niet mogelijk",
+                       "Payment is unavailable right now"),
+                     '<div class="panel"><p class="err">'
+                     + t("La page de paiement n'a pas pu s'ouvrir. Rien n'a été débité. Réessayez dans une minute.",
+                         "De betaalpagina kon niet openen. Er werd niets aangerekend. Probeer het over een minuut "
+                         "opnieuw.", "The payment page couldn't open. Nothing was charged. Try again in a minute.")
+                     + f'</p><div class="actions"><a class="btn btn-navy" href="{MARKET.confirm_path(o["id"], o["token"])}">'
+                     + t("Réessayer", "Opnieuw proberen", "Try again") + '</a></div></div>', lang)
+
+    def status_page(request: Request, o: dict, state: str, paid: str) -> HTMLResponse:
+        oid, token = o["id"], o["token"]
+        lang = order_lang(o, request)
+        t = tx(lang)
+        d = o["loss_date"]
+        where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
+                 f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
+
+        def show(title, kind, head, text, refresh=None):
+            return inner(title, t("Votre relevé météo", "Uw weerrapport", "Your weather report"),
+                         where + f'<div class="panel">{site.status_block(kind, head, text)}</div>{paid}', lang,
+                         refresh=refresh, eyebrow=t("Étape 3 sur 3", "Stap 3 van 3", "Step 3 of 3"),
+                         here=private_alt(MARKET.status_path(oid, token)))
+
+        email = escape(o["email"])
+        if state in ("wait_pay", "building"):
+            h, x = be_site.status_text(state, lang)
+            return show(h, "wait", h, x.format(email=email), refresh=5)
+        if state == "ready":
+            sent = {"sent": t(f" Une copie a été envoyée à {email}.", f" Een kopie werd verstuurd naar {email}.",
+                              f" A copy was sent to {email}."),
+                    None: t(f" Nous envoyons une copie à {email}.", f" We sturen een kopie naar {email}.",
+                            f" We are sending a copy to {email}.")}.get(o["email_status"], "")
+            ready = t("Votre relevé est prêt", "Uw rapport is klaar", "Your report is ready")
+            return show(ready, "ok", ready,
+                        f'<p>{t("Référence", "Referentie", "Reference")} <span class="rid">{o["report_id"]}</span></p>'
+                        f'<div class="actions"><a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">'
+                        f'{t("Télécharger le PDF", "Pdf downloaden", "Download the PDF")}</a></div>'
+                        f'<p class="fine">{t("Ajoutez cette page à vos favoris pour le retélécharger.", "Bewaar deze pagina bij uw favorieten om het opnieuw te downloaden.", "Bookmark this page to download it again.")}{sent}</p>')
+        h, x = be_site.status_text(state, lang)
+        return show(h, "bad", h, x.format(email=email))
+
+    orders.register(app, ctx, MARKET, orders.OrderPages(
+        confirm=confirm_page, status=status_page, unavailable=payment_unavailable, checkout_path="paiement",
+        consent_error=consent_error, consent_event=("consent_be", "VI.53 13° waiver accepted")))
+
+    # -- address API ----------------------------------------------------------------------------------------------
+    @app.get("/api/be/suggest")
+    def api_be_suggest(q: str = ""):
+        results, ok = geocode.suggest(q)
+        return {"results": results, "ok": ok}
+
+    @app.get("/api/be/geocode")
+    def api_be_geocode(q: str = ""):
+        hit = geocode.find(q)
+        return {"ok": hit is not None, **(hit or {})}
+
+    @app.get("/api/be/reverse")
+    def api_be_reverse(lat: float, lon: float):
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise HTTPException(400)
+        return geocode.reverse(lat, lon)

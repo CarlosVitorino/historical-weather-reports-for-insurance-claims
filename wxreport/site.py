@@ -1074,11 +1074,12 @@ def purchase_beacon(oid: str, amount_cents: int | None, currency: str | None, ma
 def layout(title: str, body: str, refresh: int | None = None, *, description: str, nav: str, footer: str,
            map_assets: bool = False, url: str = "", index: bool = False, jsonld: list | None = None, lang: str = "en",
            home: str = "/", alternates: list[tuple[str, str]] | None = None,
-           og_image: str = "/static/sample-p1.webp") -> str:
+           og_image: str = "/static/sample-p1.webp", locale: str = "") -> str:
     """The page shell every market shares; the market gives its header links (nav), footer and default description.
     url: the page's canonical absolute URL (public pages only). index=False marks the page noindex, which is the
     default so personal pages (orders, status) never reach a search index. Only public pages (with a url) carry the
-    analytics tracker: order and status pages hold the order token in their address."""
+    analytics tracker: order and status pages hold the order token in their address. locale: og:locale when the
+    language alone doesn't say the country (Belgium: fr_BE, nl_BE)."""
     meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
     if url:
         origin = url[:url.index("/", url.index("//") + 2)] if url.count("/") > 2 else url
@@ -1086,8 +1087,8 @@ def layout(title: str, body: str, refresh: int | None = None, *, description: st
                  f'content="{escape(url, quote=True)}"><meta property="og:image" content="{origin}{og_image}">')
     for hreflang, href in alternates or ():   # hreflang: only between pages that are true equivalents
         meta += f'<link rel="alternate" hreflang="{hreflang}" href="{escape(href, quote=True)}">'
-    if lang == "fr":
-        meta += '<meta property="og:locale" content="fr_FR">'
+    if locale or lang == "fr":
+        meta += f'<meta property="og:locale" content="{locale or "fr_FR"}">'
 
     meta += '<meta name="robots" content="index,follow">' if index else '<meta name="robots" content="noindex">'
     for block in jsonld or ():

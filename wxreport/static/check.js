@@ -30,6 +30,13 @@ window.weReadDay = function (text, locale) {
       future: "Les relevés d'une journée sont publiés le lendemain : choisissez une date jusqu'au {max}.",
       past: "Les relevés commencent le {min} : choisissez une date à partir de ce jour."
     },
+    nl: {
+      address: "Vul het adres van de schade in.",
+      date: "Kies de datum van de schade.",
+      format: "Datum niet herkend: schrijf ze als dd/mm/jjjj, bijvoorbeeld {ex}.",
+      future: "De metingen van een dag verschijnen de dag erna: kies een datum tot {max}.",
+      past: "De metingen beginnen op {min}: kies die dag of later."
+    },
     en: {
       address: "Enter the address of the loss.",
       date: "Choose the date of the loss.",
@@ -91,7 +98,7 @@ window.weReadDay = function (text, locale) {
       else if (e.key === "Escape") close();
     });
     input.addEventListener("blur", function () { setTimeout(close, 120); });
-    var loc = form.getAttribute("data-locale") || "en-US", words = MSG[loc === "fr" ? "fr" : "en"];
+    var loc = form.getAttribute("data-locale") || "en-US", words = MSG[loc.split("-")[0]] || MSG.en;
     var err = document.createElement("p");
     err.className = "qc-err"; err.setAttribute("role", "alert"); err.hidden = true;
     form.appendChild(err);                              // a full row under the fields and the button
@@ -220,6 +227,7 @@ window.weReadDay = function (text, locale) {
   function parseIso(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
   var T = {
     fr: { ph: "jj/mm/aaaa", prev: "Mois précédent", next: "Mois suivant", y: "Hier", ok: "OK", first: 1 },
+    nl: { ph: "dd/mm/jjjj", prev: "Vorige maand", next: "Volgende maand", y: "Gisteren", ok: "OK", first: 1 },
     "en-GB": { ph: "dd/mm/yyyy", prev: "Previous month", next: "Next month", y: "Yesterday", ok: "OK", first: 1 },
     "en-US": { ph: "mm/dd/yyyy", prev: "Previous month", next: "Next month", y: "Yesterday", ok: "OK", first: 0 }
   };
