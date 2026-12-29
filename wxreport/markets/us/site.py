@@ -120,10 +120,9 @@ def landing() -> str:
                     for f in SAMPLE_PAGE1["facts"])
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">Weather reports · any US address</p>
-<h1>What the weather did at the loss site.</h1>
-<p class="lede">Check for free whether hail, damaging wind or a tornado was reported or measured near your address
-on the date of loss. For your claim, the full report with the measured gusts, storm reports, warnings, radar hail and
-lightning, each with its distance from the property, is {PRICE}.</p>
+<h1>The weather at the property on the date of loss.</h1>
+<p class="lede">Check for free whether hail, strong wind or a tornado hit near your address that day. For the claim
+itself, the {PRICE} report shows what was measured and reported, and how far each record was from the property.</p>
 <div class="hero-check">{us_check.us_hero()}</div>
 <ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">
@@ -134,7 +133,7 @@ lightning, each with its distance from the property, is {PRICE}.</p>
 <li><i class="lg lg-warn"></i>Warning area</li><li><i class="lg lg-path"></i>Tornado path</li>
 <li><i class="lg lg-hail"></i>Radar hail</li><li><i class="lg lg-report"></i>Hail report</li></ul>
 <dl class="facts">{facts}</dl>
-<div class="rp-foot"><span>Real records, real report</span><a href="{s['pdf']}" target="_blank" rel="noopener">Open the
+<div class="rp-foot"><span>Page 1 of a real report</span><a href="{s['pdf']}" target="_blank" rel="noopener">Open the
 full sample →</a></div>
 </div></div>
 <div class="hero-strip"><div class="wrap"><span>Built on public records from</span><b>NOAA</b><b>National Weather
@@ -143,7 +142,7 @@ Service</b><b>NEXRAD radar</b><b>US Census Bureau</b></div></div>
 """
 
     questions = f"""<section id="report"><div class="wrap">
-<div class="section-head"><p class="eyebrow">What you get</p><h2>Answers to the three questions every weather claim asks.</h2></div>
+<div class="section-head"><p class="eyebrow">What the report answers</p><h2>What an adjuster wants to know.</h2></div>
 <div class="grid3">
 <article class="q"><div class="vis">{WIND_CHART}<div class="vis-cap">AIRPORT STATION KOMA · 4.2 MI FROM THE PROPERTY</div></div>
 <h3>How strong was the wind?</h3><p>Gusts, sustained wind, rain and temperature measured at the nearest weather
@@ -160,8 +159,7 @@ with the property's location checked against each warning's official area.</p></
 sorted by distance and direction from the property.</p></article>
 </div>
 <div class="also"><span>Also in every report:</span><span class="t">Lightning counts</span><span class="t">Full warning
-text</span><span class="t">Raw station reports</span><span class="t">Local times with time zone</span><span class="t">Source
-hashes for verification</span></div>
+text</span><span class="t">Raw station reports</span><span class="t">Local times</span></div>
 </div></section>"""
 
     rows = [
@@ -187,9 +185,9 @@ hashes for verification</span></div>
 
     cards = (card(1, "Free weather sites") + card(2, BRAND, us=True) + card(3, "Forensic meteorologist"))
     compare = f"""<section id="compare"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Compare</p><h2>Between a free weather site and an expert.</h2>
-<p class="lede">Detailed enough for a claim file, priced for every claim. If you later need an expert, the report
-gives them every source to start from.</p></div>
+<div class="section-head"><p class="eyebrow">Compare</p><h2>How it compares with free sites and experts.</h2>
+<p class="lede">Free sites show the weather for a city, not for your property. A forensic meteorologist charges by the
+hour. The report is detailed enough for a claim file, and if you later need an expert, it gives them every source.</p></div>
 <div><table class="compare"><thead><tr><th></th><th>Free weather sites</th><th class="us">{BRAND}</th>
 <th>Forensic meteorologist</th></tr></thead><tbody>{body}</tbody></table>
 <div class="cmp-cards">{cards}</div></div>
@@ -201,14 +199,14 @@ gives them every source to start from.</p></div>
                      f'<img loading="lazy" src="/static/sample-p{p}.webp" alt="Sample report page {p}: {t}" '
                      f'width="935" height="1210"></div><span>{t}</span>Page {p}</a>' for p, t in pages)
     sample = f"""<section class="alt" id="sample"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Sample report</p><h2>Read a real report before you buy.</h2>
-<p class="lede">The full {s['pages']}-page report for {s['place']} on {s['date']}, unedited.</p></div>
+<div class="section-head"><p class="eyebrow">Sample report</p><h2>See a real report before you buy.</h2>
+<p class="lede">The full {s['pages']}-page report for {s['place']} on {s['date']}, exactly as the buyer received it.</p></div>
 <div class="gallery">{thumbs}</div>
 <div class="actions-row"><a class="btn btn-navy" href="{s['pdf']}" target="_blank" rel="noopener">Open the sample PDF</a></div>
 </div></section>"""
 
-    how = """<section id="how"><div class="wrap">
-<div class="section-head"><p class="eyebrow">How it works</p><h2>Ordered in a minute, delivered in another.</h2></div>
+    how = """<section class="alt" id="how"><div class="wrap">
+<div class="section-head"><p class="eyebrow">How it works</p><h2>How to get your report.</h2></div>
 <ol class="steps">
 <li><div><b>Enter the address and date</b><span>Pick the address from the suggestions, or place a pin on the map
 for rural or new properties.</span></div></li>
@@ -248,12 +246,13 @@ email.</span></div></li></ol></div></section>"""
     cta = f"""<section class="cta cta-check"><div class="wrap"><h2>Was there a storm at your address?</h2>
 <p>Check for free. The full report is {PRICE}, for any US address.</p>
 {check.form(us_check.US_PATH, us_check.US_WORDS, "/api", variant="plain")}</div></section>"""
-    reports = f"""<section class="alt" id="reports"><div class="wrap">
-<div class="section-head"><p class="eyebrow">Not a property?</p><h2>A report for your situation.</h2>
-<p class="lede">Short reports that answer one question, from the same public records.</p></div>
+    reports = f"""<section id="reports"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Other situations</p><h2>Need a report for something else?</h2>
+<p class="lede">If the claim is about a car, a fall on ice or a frozen pipe, there is a shorter report built around
+that one question, from the same public records.</p></div>
 <div class="rt-grid">{REPORT_CARDS}</div>{credits()}
 <p class="rt-more"><a href="/reports">Compare all reports →</a></p></div></section>"""
-    return hero + questions + reports + compare + sample + how + faq_html + cta
+    return hero + questions + sample + compare + how + reports + faq_html + cta
 
 
 def order_page(form: str, kind: str | None = None) -> str:

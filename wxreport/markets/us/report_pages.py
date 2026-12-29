@@ -216,7 +216,7 @@ def _sample_card(s: "Spec") -> str:
 <b>{escape(a["place"])}</b><span>{escape(a["date"])}</span></div></div>
 <figure class="rp-chart">{a["chart"]}<figcaption class="vis-cap">{escape(a["caption"].upper())}</figcaption></figure>
 <dl class="facts">{facts}</dl>
-<div class="rp-foot"><span>Real records, real report</span><a href="{_pdf(s)}" target="_blank" rel="noopener">Open the
+<div class="rp-foot"><span>From a real report</span><a href="{_pdf(s)}" target="_blank" rel="noopener">Open the
 full sample →</a></div></div>"""
 
 
@@ -246,8 +246,8 @@ def _body(s: Spec) -> str:
 <p class="rh-up">Updated {UPDATED:%B} {UPDATED.day}, {UPDATED.year}</p></div>
 {_sample_card(s)}</div></section>
 <section class="rs"><div class="wrap rs-two"><div><p class="eyebrow">What it shows</p><h2>{escape(s.shows_title)}</h2>
-<ul class="rc-list">{shows}</ul><p class="rs-more">A short report on this question. Need every record for the date,
-including raw station reports and all warning text? See the <a href="/">Property damage report</a>.</p></div>
+<ul class="rc-list">{shows}</ul><p class="rs-more">This short report answers one question. For every record of the
+day, with raw station reports and the full warning text, order the <a href="/">property damage report</a>.</p></div>
 <div class="rs-pages"><a href="{_pdf(s)}#page=2" target="_blank" rel="noopener"><img loading="lazy" width="935" height="1210"
  src="/static/sample-{s.slug}-p2.webp" alt="Page 2 of the {escape(kind.name.lower())} sample"></a>
 <a href="{_pdf(s)}" target="_blank" rel="noopener"><img loading="lazy" width="935" height="1210"
@@ -255,17 +255,17 @@ including raw station reports and all warning text? See the <a href="/">Property
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Who uses it</p>
 <h2>Who orders this report, and why.</h2></div><ul class="rs-who">{who}</ul></div></section>
 <section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">What it doesn't show</p><h2>{escape(s.limits_title)}</h2>
-<p class="lede">A compilation of public records has limits. Here they are before you buy.</p></div>
+<p class="lede">The report only shows what public records hold. Read this before you buy.</p></div>
 <ul class="rs-limits">{limits}</ul></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">How it works</p>
-<h2>Ordered in a minute, delivered in another.</h2></div>{_steps(s)}</div></section>
+<h2>How to get your report.</h2></div>{_steps(s)}</div></section>
 <section class="rs"><div class="wrap"><div class="section-head center"><p class="eyebrow">Questions</p>
 <h2>Common questions.</h2></div><div class="faq">{faq}</div></div></section>
-<section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">More reports</p>
-<h2>Other reports.</h2></div><div class="rt-grid rt-three">{others}</div>{credits()}
+<section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Other situations</p>
+<h2>Need a different report?</h2></div><div class="rt-grid rt-three">{others}</div>{credits()}
 <div class="rs-guides"><h3>Related guides</h3><ul class="glist">{guides}</ul></div></div></section>
-<section class="cta cta-check"><div class="wrap"><h2>{escape(kind.name)}: the weather at the location that day.</h2>
-<p>Check for free first. The report is {PRICE} for one PDF, from public NOAA and NWS records.</p>
+<section class="cta cta-check"><div class="wrap"><h2>Check the location for free first.</h2>
+<p>In a few seconds you see whether storms were reported near it that day. The full report is {PRICE}.</p>
 {check.form(us_check.US_PATH, us_check.US_WORDS, "/api", kind=s.slug, variant="plain")}</div></section>"""
 
 
