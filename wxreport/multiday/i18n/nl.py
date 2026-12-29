@@ -109,6 +109,30 @@ MESSAGES = {
 
     "name": "Meerdere dagen",
     "menu": "Elke dag van de ene datum tot de andere, tot 31 dagen",
+    "hero.cta": "Kies uw data",
+    "hero.sample": "Bekijk een voorbeeld",
+    "hero.strip": "Gebouwd op de open data van",
+    "sample.k": "Voorbeeldrapport · {n} dagen",
+    "sample.legend_rain": "Neerslag per dag",
+    "sample.legend_gust": "Sterkste windstoot van de dag",
+    "fact.rain_days": "Dagen met {x} of meer",
+    "fact.rain_total": "Neerslag over de periode",
+    "fact.gust": "Sterkste windstoot",
+    "fact.gust_sub": "{day}, {station}",
+    "fact.wind_days": "Dagen met windstoten van {x} of meer",
+    'sample.open': "Open de pdf ({n} pagina's)",
+    "order.title": "Bestel uw rapport",
+    "order.lede": "Elke periode van 1 tot 31 dagen, voor dezelfde {price}.",
+    "order.steps": "Typ het adres en kies de eerste en de laatste dag|Controleer de plaats en de periode en betaal {price}|Ontvang de pdf per e-mail, meestal binnen enkele minuten",
+    "uses.title": "Voor wie",
+    "uses.lede": "Wanneer de vraag over een reeks dagen gaat in plaats van over één datum.",
+    'pages.title': "Alle pagina's van het voorbeeld",
+    "pages.lede": "{story}, {period}. Klik op een pagina om de volledige pdf te openen.",
+    "pages.page": "Pagina {n}",
+    "others.title": "Andere manieren om deze gegevens te krijgen",
+    "others.ours": "Dit rapport",
+    "others.ours_cost": "{price}, in enkele minuten",
+    "others.ours_text": "Elke dag van 1 tot 31 aan de dichtstbijzijnde stations, met hun afstand en richting, de dagen boven de drempels geteld en de bronnen vermeld.",
     "page.title": "Weerrapport over meerdere dagen voor een adres — {price}",
     "page.description": "Elke dag van de ene datum tot de andere, tot 31 dagen, in de weerstations het dichtst bij "
                         "een adres: temperatuur, neerslag, sterkste windstoot. {price} voor 1 tot 31 dagen.",
@@ -119,20 +143,11 @@ MESSAGES = {
                  "telt de dagen boven de gangbare drempels. {price} voor de hele periode, hoe lang ook.",
     "page.points": "Tot 31 dagen|Eén prijs, {price}|Pdf in enkele minuten",
     "page.form_title": "Adres en periode",
-    "page.uses_title": "Waarvoor het dient",
-    "page.uses": "Vertraging op een werf|Tel de dagen regen, vorst of wind die een aannemer inroept, of controleer "
-                 "ze, dag per dag in het dichtstbijzijnde station.##Schade die zich opbouwde|Een lek, vocht of een dak "
-                 "dat het begaf na een natte of vriezende periode: de hele periode, niet alleen de dag van de "
-                 "ontdekking.##Een storm over meerdere dagen|Windstoten en neerslag van de eerste tot de laatste "
-                 "dag.##Onzekere datum|De weken rond de schade, zodat de juiste dag zichtbaar wordt.",
     "page.inside_title": "Wat in het rapport staat",
     "page.inside": "Een overzicht van de periode: dagen met regen, vorst en zware windstoten, en de uitersten|Een "
                    "tabel dag per dag in de referentiestations, met afstand en richting van elk station|De dagen van "
                    "elk station in de buurt|Bronnen, licenties en grenzen",
     "page.inside_warnings": "De officiële waarschuwingen van de periode",
-    "page.preview_title": "Een tabel dag per dag, zoals deze",
-    "page.preview_note": "Voorbeeldrijen. Uw rapport geeft de gemeten waarden voor uw adres en data.",
-    "page.compare_title": "Eén dag of meerdere?",
     "page.compare": "Voor één schadedatum gaat het standaardrapport ({single}) uur per uur door de dag. Voor een "
                     "reeks dagen zet dit rapport elke dag naast elkaar.",
     "page.faq_title": "Vragen",

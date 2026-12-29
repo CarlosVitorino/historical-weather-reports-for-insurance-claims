@@ -111,6 +111,30 @@ MESSAGES = {
     # -- page -----------------------------------------------------------------------------------------------------
     "name": "Several days",
     "menu": "Every day from one date to another, up to 31 days",
+    "hero.cta": "Choose your dates",
+    "hero.sample": "See a sample report",
+    "hero.strip": "Built from the public data of",
+    "sample.k": "Sample report · {n} days",
+    "sample.legend_rain": "Rain per day",
+    "sample.legend_gust": "Strongest gust of the day",
+    "fact.rain_days": "Days with {x} or more",
+    "fact.rain_total": "Rain over the period",
+    "fact.gust": "Strongest gust",
+    "fact.gust_sub": "{day}, {station}",
+    "fact.wind_days": "Days with gusts of {x} or more",
+    "sample.open": "Open the PDF ({n} pages)",
+    "order.title": "Order your report",
+    "order.lede": "Any period from 1 to 31 days, for the same {price}.",
+    "order.steps": "Type the address and pick the first and the last day|Check the place and the period, then pay {price}|Get the PDF by email, usually within minutes",
+    "uses.title": "Who it is for",
+    "uses.lede": "When the question is about a stretch of days rather than one date.",
+    "pages.title": "Every page of the sample",
+    "pages.lede": "{story}, {period}. Click a page to open the whole PDF.",
+    "pages.page": "Page {n}",
+    "others.title": "Other ways to get this data",
+    "others.ours": "This report",
+    "others.ours_cost": "{price}, in minutes",
+    "others.ours_text": "Every day from 1 to 31 at the nearest stations, with their distance and direction, the days over the thresholds counted and the sources named.",
     "page.title": "Weather report over several days for an address — {price}",
     "page.description": "Every day from one date to another, up to 31 days, at the weather stations nearest an "
                         "address: low and high temperature, rain, highest gust. {price} for 1 to 31 days.",
@@ -121,20 +145,11 @@ MESSAGES = {
                  "thresholds. {price} for the whole period, whatever its length.",
     "page.points": "Up to 31 days|One price, {price}|PDF in a few minutes",
     "page.form_title": "Address and period",
-    "page.uses_title": "What people use it for",
-    "page.uses": "Delays on a building site|Count the days of rain, frost or wind a builder claims, or check them, "
-                 "day by day at the nearest station.##Damage that built up|A leak, damp or a roof that gave way after "
-                 "a wet or freezing spell: the whole spell, not just the day it was found.##A storm over several "
-                 "days|Gusts and rain from the first to the last day.##Unsure of the "
-                 "date|The weeks around the loss, so the right day shows in the record.",
     "page.inside_title": "What's in the report",
     "page.inside": "A summary of the period: days with rain, frost and strong gusts, and the extremes|A day-by-day "
                    "table at the reference stations, with each station's distance and direction|Every nearby "
                    "station's own days|Sources, licences and limits",
     "page.inside_warnings": "The official warnings of the period",
-    "page.preview_title": "A day-by-day table, like this",
-    "page.preview_note": "Example rows. Your report shows the measured values for your address and dates.",
-    "page.compare_title": "One day or several?",
     "page.compare": "For one date of loss, the standard report ({single}) goes into the day hour by hour. For a "
                     "stretch of days, this report lays every day side by side.",
     "page.faq_title": "Questions",

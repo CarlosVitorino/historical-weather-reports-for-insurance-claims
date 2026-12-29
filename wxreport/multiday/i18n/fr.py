@@ -111,6 +111,30 @@ MESSAGES = {
 
     "name": "Plusieurs jours",
     "menu": "Chaque jour d'une date à une autre, jusqu'à 31 jours",
+    "hero.cta": "Choisir mes dates",
+    "hero.sample": "Voir un exemple",
+    "hero.strip": "Construit à partir des données publiques de",
+    "sample.k": "Exemple de relevé · {n} jours",
+    "sample.legend_rain": "Pluie par jour",
+    "sample.legend_gust": "Rafale la plus forte du jour",
+    "fact.rain_days": "Jours avec {x} ou plus",
+    "fact.rain_total": "Pluie sur la période",
+    "fact.gust": "Rafale la plus forte",
+    "fact.gust_sub": "{day}, {station}",
+    "fact.wind_days": "Jours avec rafales de {x} ou plus",
+    "sample.open": "Ouvrir le PDF ({n} pages)",
+    "order.title": "Commander votre relevé",
+    "order.lede": "Toute période de 1 à 31 jours, au même prix de {price}.",
+    'order.steps': "Saisissez l'adresse, puis le premier et le dernier jour|Vérifiez le lieu et la période, puis payez {price}|Recevez le PDF par e-mail, en général en quelques minutes",
+    "uses.title": "Pour qui",
+    "uses.lede": "Quand la question porte sur une suite de jours plutôt que sur une seule date.",
+    'pages.title': "Toutes les pages de l'exemple",
+    "pages.lede": "{story}, {period}. Cliquez sur une page pour ouvrir le PDF complet.",
+    "pages.page": "Page {n}",
+    'others.title': "Les autres façons d'obtenir ces données",
+    "others.ours": "Ce relevé",
+    "others.ours_cost": "{price}, en quelques minutes",
+    "others.ours_text": "Chaque jour de 1 à 31 aux stations les plus proches, avec leur distance et leur direction, les jours au-dessus des seuils comptés et les sources citées.",
     "page.title": "Relevé météo sur plusieurs jours pour une adresse — {price}",
     "page.description": "Chaque jour d'une date à une autre, jusqu'à 31 jours, aux stations météo les plus proches "
                         "d'une adresse : températures, pluie, rafale max. {price} de 1 à 31 jours.",
@@ -122,21 +146,11 @@ MESSAGES = {
                  "soit sa durée.",
     "page.points": "Jusqu'à 31 jours|Un seul prix, {price}|PDF en quelques minutes",
     "page.form_title": "Adresse et période",
-    "page.uses_title": "À quoi il sert",
-    "page.uses": "Retards de chantier|Comptez les jours de pluie, de gel ou de vent qu'un constructeur invoque, ou "
-                 "vérifiez-les, jour par jour à la station la plus proche.##Dégâts qui se sont accumulés|Une fuite, de "
-                 "l'humidité ou une toiture qui a cédé après une période pluvieuse ou de gel : toute la période, pas "
-                 "seulement le jour de la découverte.##Une tempête sur plusieurs jours|Rafales et pluie du premier au "
-                 "dernier jour.##Date incertaine|Les semaines autour du sinistre, pour "
-                 "retrouver le bon jour.",
     "page.inside_title": "Ce que contient le relevé",
     "page.inside": "Un résumé de la période : jours de pluie, de gel et de fortes rafales, et les extrêmes|Un tableau "
                    "jour par jour aux stations de référence, avec la distance et la direction de chaque station|Les "
                    "jours de chaque station voisine|Sources, licences et limites",
     "page.inside_warnings": "Les vigilances et alertes de la période",
-    "page.preview_title": "Un tableau jour par jour, comme celui-ci",
-    "page.preview_note": "Lignes d'exemple. Votre relevé donne les valeurs mesurées pour votre adresse et vos dates.",
-    "page.compare_title": "Un jour ou plusieurs ?",
     "page.compare": "Pour une date de sinistre, le relevé standard ({single}) détaille la journée heure par heure. "
                     "Pour une suite de jours, ce relevé met chaque jour côte à côte.",
     "page.faq_title": "Questions",
