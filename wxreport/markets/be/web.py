@@ -242,12 +242,12 @@ def register(app: FastAPI, ctx) -> None:
             body = check.ask_page(
                 t("Le vent a-t-il atteint 100 km/h chez vous ?", "Waaide het 100 km/u bij u?",
                   "Did the wind reach 100 km/h at your address?"),
-                t("Entrez l'adresse et la date : on vous dit gratuitement ce que la station de l'IRM la plus proche a "
-                  f"mesuré. Le relevé complet est à {prices['fr']}.",
-                  "Geef het adres en de datum: we zeggen u gratis wat het dichtstbijzijnde KMI-station mat. Het "
-                  f"volledige rapport kost {prices['nl']}.",
-                  "Enter the address and the date: we tell you for free what the nearest RMI station measured. The "
-                  f"full report is {prices['en']}."),
+                t("Entrez l'adresse et la date : on vous dit gratuitement si la station de l'IRM la plus proche a "
+                  f"dépassé 100 km/h. La mesure, la station et sa distance sont dans le relevé à {prices['fr']}.",
+                  "Geef het adres en de datum: we zeggen u gratis of het dichtstbijzijnde KMI-station boven 100 km/u "
+                  f"kwam. De meting, het station en de afstand staan in het rapport van {prices['nl']}.",
+                  "Enter the address and the date: we tell you for free whether the nearest RMI station passed "
+                  f"100 km/h. The reading, the station and its distance are in the {prices['en']} report."),
                 be_check.plain(lang, address, d0), error, t("Vérification gratuite", "Gratis controle", "Free check"))
             return page(title, body, lang, here=here, url=url)
 

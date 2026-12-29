@@ -55,9 +55,9 @@ STORM = {("29075001", "2023-11-02"): 156, ("29190001", "2023-11-02"): 171, ("292
 def test_fr_storm_day(tmp_path):
     r = fr_check.result(fr_db(tmp_path), *BREST, date(2023, 11, 2), "10 rue de Siam, Brest", "29",
                         today=date(2026, 12, 1), sds=sds_for(STORM))
-    assert r.level == "storm" and "171 km/h" in r.text and "Lanveoc" in r.text and "Ciarán" in r.text
-    assert "2 stations sur 3" in r.text                         # the summit station (210) does not count
-    assert "Ce jour-là près de chez vous : de 8 à 13 °C, 14,4 mm de pluie" in r.text and "Vigilance rouge" in r.text
+    # The words are a verdict: the threshold, the storm's name and the warning, no figure, station or distance.
+    assert r.level == "storm" and r.title == "Oui : plus de 100 km/h ont été mesurés près de chez vous ce jour-là."
+    assert r.text == "Tempête Ciarán. Vigilance rouge en vigueur dans le département."
     tiles = dict((k, (v, s)) for k, v, s in r.tiles)
     assert tiles["Plus forte rafale"][0] == "171 km/h" and tiles["Températures"][0] == "8 / 13 °C"
     assert tiles["Observé"][0] == "Orage"                       # the daily flag from fr_wind.db
@@ -71,8 +71,8 @@ def test_fr_any_day_gets_the_weather():
     # A quiet day still answers: temperatures, rain, gust, in English too.
     calm = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", lang="en", today=date(2026, 12, 1),
                            sds=sds_for({("29075001", "2023-11-02"): 40}, rain=0.1, temp=12))
-    assert calm.level == "calm" and "That day near your address: 11 to 16 °C, 2.4 mm of rain, strongest gust 40 " \
-                                    "km/h." in calm.text
+    assert calm.level == "calm" and calm.text == "" and "40 km/h" in dict((k, v) for k, v, _ in calm.tiles)[
+        "Strongest gust"]
     assert dict((k, s) for k, _, s in calm.tiles)["Temperatures"] == "Summit · 1.5 km"
     # No database at all (a fresh install): the day is still read.
     nodb = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
@@ -81,10 +81,10 @@ def test_fr_any_day_gets_the_weather():
     assert dict((k, v) for k, v, _ in nodb.tiles)["Plus forte rafale"] == "—"
     rain = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
                            sds=sds_for({}, rain=2.0))
-    assert rain.title.startswith("De fortes pluies") and "48 mm" in rain.text and rain.kind == "eau"
+    assert rain.title.startswith("De fortes pluies") and "48 mm" not in rain.text and "radar" in rain.text and rain.kind == "eau"
     hail = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
                            sds=sds_for({}, ww={("29075001", 24 * 2 + 15): 90}))
-    assert hail.title.startswith("De la grêle") and "Brest-Guipavas" in hail.text and hail.kind == "grele"
+    assert hail.title.startswith("Oui : de la grêle") and "Brest-Guipavas" not in hail.text and hail.kind == "grele"
     # The day after today has no strip entry; yesterday's check works.
     recent = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2023, 11, 3), sds=sds_for({}))
     assert len(recent.days) == 2
@@ -118,14 +118,16 @@ def fr_client(tmp_path, monkeypatch):
 def test_fr_check_page(fr_client):
     r = fr_client.get("/fr/verifier", params={"address": "10 rue de siam brest", "date": "2023-11-02"})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
-    assert "Une tempête a été mesurée près de chez vous ce jour-là." in r.text
+    assert "Oui : plus de 100 km/h ont été mesurés près de chez vous ce jour-là." in r.text
+    for figure in ("171 km/h", "Lanveoc", "14,4 mm", "74 km/h"):                # in the report only
+        assert figure not in r.text, figure
     # The report button opens the order form already filled in.
     assert ('href="/fr/commande?address=10+Rue+de+Siam+29200+Brest&amp;loss_date=2023-11-02&amp;lat=48.390400&amp;'
             'lon=-4.486100&amp;type=tempete&amp;from=check"') in r.text
     # Nothing the report sells is in the page: no gust times, no other station's figures.
     assert "03h26" not in r.text and "156 km/h" not in r.text and "Brest-Guipavas" not in r.text
     en = fr_client.get("/fr/en/check", params={"address": "x", "date": "2023-11-02"})
-    assert "A storm was measured near your address that day." in en.text and 'href="/fr/en/order?' in en.text
+    assert "Yes: gusts above 100 km/h were measured near your address that day." in en.text and 'href="/fr/en/order?' in en.text
     empty = fr_client.get("/fr/verifier")
     assert empty.status_code == 200 and 'action="/fr/verifier"' in empty.text
     future = fr_client.get("/fr/verifier", params={"address": "x", "date": "2999-01-01"})
@@ -140,7 +142,7 @@ def test_fr_check_loads_on_demand(fr_client, monkeypatch):
     assert "/fr/verifier/resultat?" in r.text and "dep=29" in r.text
     part = fr_client.get("/fr/verifier/resultat", params={"address": "x", "date": "2023-11-02", "lat": BREST[0],
                                                          "lon": BREST[1], "dep": "29"})
-    assert part.status_code == 200 and "Une tempête a été mesurée" in part.text and "<html" not in part.text
+    assert part.status_code == 200 and "Oui : plus de 100 km/h" in part.text and "<html" not in part.text
     assert part.headers["x-robots-tag"] == "noindex, nofollow"
 
 
@@ -179,7 +181,7 @@ def test_us_weather_any_day():
     calm = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", today=date(2026, 12, 11),
                            sds=us_sds(date(2026, 11, 30)))
     assert calm.level == "calm" and calm.title == "Nothing remarkable near this address that day."
-    assert "That day near the address: 50 to 64 °F, no precipitation, strongest gust 20 mph." in calm.text
+    assert calm.text == ""
     tiles = dict((k, (v, s)) for k, v, s in calm.tiles)
     assert tiles["Temperatures"] == ("50 / 64 °F", "Dallas Addison Ap · 8.0 mi")
     assert tiles["Strongest gust"] == ("20 mph", "Mckinney Muni Ap · 12.8 mi")
@@ -187,9 +189,9 @@ def test_us_weather_any_day():
     assert [v for _, v, _, _ in calm.days] == ["20 mph · 0 in"] * 3
     assert calm.first_row[0] == "20 mph gust" and calm.more_rows == 1
     wind = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), gust_ms=27))
-    assert wind.level == "storm" and "60 mph at Mckinney Muni Ap, 12.8 mi NE" in wind.text
+    assert wind.level == "storm" and wind.title == "Yes: a gust above 58 mph was measured near this address that day." and "Mckinney" not in wind.text
     rain = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), rain_mm=2.0))
-    assert rain.title == "Heavy rain fell near this address that day." and "1.89 in" in rain.text
+    assert rain.title == "Heavy rain fell near this address that day." and "1.89 in" not in rain.text
     ts = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x",
                          sds=us_sds(date(2026, 11, 30), wx={("KADS", 24 + 20): ["+TSRA"]}))
     assert ts.title.startswith("A thunderstorm") and dict((k, v) for k, v, _ in ts.tiles)["Observed"] == "Thunderstorm"
@@ -212,8 +214,9 @@ def test_us_check(us_client, monkeypatch):
     r = client.get("/check", params={"address": "1 Main St, Plano, TX", "date": "2026-10-21", "lat": PLANO[0],
                                      "lon": PLANO[1]})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
-    assert "A severe storm was reported near this address that day." in r.text and "2.00 in" in r.text
-    assert "preliminary" in r.text and "That day near the address:" in r.text
+    assert "Yes: a severe storm was reported near this address that day." in r.text and "preliminary" in r.text
+    for figure in ("2.00 in", "That day near the address:", "Mckinney"):        # in the report only
+        assert figure not in r.text, figure
     assert 'href="/order?address=1+Main+St%2C+Plano%2C+TX&amp;loss_date=2026-10-21&amp;lat=33.070000' in r.text
     calm = client.get("/check", params={"address": "x", "date": "2025-01-05", "lat": PLANO[0], "lon": PLANO[1]})
     assert "Nothing remarkable near this address that day." in calm.text
@@ -228,7 +231,7 @@ def test_us_check_loads_on_demand(us_client, monkeypatch):
     r = us_client.get("/check", params=q)
     assert "data-load=" in r.text and "/check/result?" in r.text and "severe storm" not in r.text
     part = us_client.get("/check/result", params=q)
-    assert "A severe storm was reported" in part.text and "<html" not in part.text
+    assert "a severe storm was reported" in part.text and "<html" not in part.text
     assert part.headers["x-robots-tag"] == "noindex, nofollow"
 
 
@@ -249,7 +252,8 @@ def test_us_hooks(tmp_path):
 def test_form_never_holds_paid_rows():
     r = check.Result("storm", "t", "x", first_row=("2.00 in hail", "1.0 mi N of the address", "NWS"), more_rows=3)
     html = check.result_page("1 Main St", r, us_check.US_PAGE, "/order", "")
-    assert html.count('class="k-grey vr-blur"') == 3 and "Station name" in html     # placeholders, not data
+    assert html.count('class="k-grey vr-blur"') == 4 and "Station name" in html     # placeholders, not data
+    assert "2.00 in hail" not in html and "1.0 mi N" not in html                    # the strongest item is locked too
 
 
 def test_result_previews_the_report_and_keeps_a_bar_for_phones():
@@ -259,6 +263,7 @@ def test_result_previews_the_report_and_keeps_a_bar_for_phones():
     html = check.result_page(None, r, p, "/order?x=1", "", label="1 Main St, Springfield")
     doc = html[html.index('class="vr-doc"'):html.index("</article>")]
     assert "1 Main St, Springfield" in doc and "Thursday, December 10, 2026" in doc and "The nearest weather stations" in doc
-    assert "+ 2 more in the full report" in doc and doc.count("vr-blur") == 3        # one real row's time + 2 placeholders
+    assert "+ 2 more in the full report" in doc and doc.count("vr-blur") == 4        # the tile's value + 3 placeholder rows
+    assert "61 mph" not in html and "KDCA" not in html and "00 mph" in doc and "In the report" in doc
     assert html.count("data-check-order") == 2 and 'data-where="bar"' in html and '<div class="vr-sticky" hidden>' in html
     assert html.index('class="vr-buy') < html.index('class="vr-sticky"')        # check_result reads the first button

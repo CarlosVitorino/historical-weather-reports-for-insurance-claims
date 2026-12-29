@@ -140,6 +140,7 @@ def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address
         (t("Températures", "Temperaturen", "Temperatures"),
          f"{f.num(s['tmin'])} / {f.num(s['tmax'])} °C" if s["t_st"] else "—", _at(s["t_st"], f) if s["t_st"] else none),
     ]
+    # The free answer is a verdict (see check.Result): no measured value, station or distance in the words.
     if nst is None:
         level = "calm"
         title = t("Aucune rafale publiée par les stations proches ce jour-là.",
@@ -148,47 +149,40 @@ def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address
         lead = ""
     elif nk >= THRESHOLD_KMH:
         level = "storm"
-        title = t(f"La station de l'IRM la plus proche a mesuré {nk} {u} : au-delà des 100 km/h.",
-                  f"Het dichtstbijzijnde KMI-station mat {nk} {u}: boven de 100 km/u.",
-                  f"The nearest RMI station measured {nk} {u}: above 100 km/h.")
-        lead = t(f"{nst.name}, à {f.km(nst.distance_km)} de votre adresse. C'est le critère de la tempête dans les "
-                 f"contrats incendie belges (arrêté royal du 24 décembre 1992) ; votre contrat peut être plus "
-                 f"favorable.",
-                 f"{nst.name}, op {f.km(nst.distance_km)} van uw adres. Dat is het stormcriterium van de Belgische "
-                 f"brandpolissen (koninklijk besluit van 24 december 1992); uw polis kan gunstiger zijn.",
-                 f"{nst.name}, {f.km(nst.distance_km)} from your address. That is the storm test of Belgian fire "
-                 f"policies (Royal Decree of 24 December 1992); your policy may be more generous.")
+        title = t("Oui : la station de l'IRM la plus proche a mesuré plus de 100 km/h.",
+                  "Ja: het dichtstbijzijnde KMI-station mat meer dan 100 km/u.",
+                  "Yes: the nearest RMI station measured more than 100 km/h.")
+        lead = t("C'est le critère de la tempête dans les contrats incendie belges (arrêté royal du 24 décembre 1992) ; "
+                 "votre contrat peut être plus favorable.",
+                 "Dat is het stormcriterium van de Belgische brandpolissen (koninklijk besluit van 24 december 1992); "
+                 "uw polis kan gunstiger zijn.",
+                 "That is the storm test of Belgian fire policies (Royal Decree of 24 December 1992); your policy may "
+                 "be more generous.")
     elif tk >= THRESHOLD_KMH:
         level = "wind"
-        title = t(f"{tk} {u} près de chez vous, mais {nk} {u} à la station la plus proche.",
-                  f"{tk} {u} in uw buurt, maar {nk} {u} aan het dichtstbijzijnde station.",
-                  f"{tk} {u} near you, but {nk} {u} at the nearest station.")
-        lead = t(f"{top.name} ({f.km(top.distance_km)}) a dépassé 100 km/h ; {nst.name} ({f.km(nst.distance_km)}) "
-                 f"non. Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h ou sur d'autres preuves : le relevé "
-                 f"donne chaque station, avec l'heure de chaque rafale.",
-                 f"{top.name} ({f.km(top.distance_km)}) kwam boven 100 km/u; {nst.name} ({f.km(nst.distance_km)}) "
-                 f"niet. Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u of op ander bewijs: het rapport geeft "
-                 f"elk station, met het uur van elke windstoot.",
-                 f"{top.name} ({f.km(top.distance_km)}) passed 100 km/h; {nst.name} ({f.km(nst.distance_km)}) did "
-                 f"not. Many insurers pay from {LOWER_KMH} km/h or on other evidence: the report gives every "
-                 f"station, with the time of each gust.")
+        title = t("Plus de 100 km/h près de chez vous, mais pas à la station la plus proche.",
+                  "Meer dan 100 km/u in uw buurt, maar niet aan het dichtstbijzijnde station.",
+                  "More than 100 km/h near you, but not at the nearest station.")
+        lead = t(f"Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h ou sur d'autres preuves : le relevé donne "
+                 f"chaque station, avec l'heure de chaque rafale.",
+                 f"Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u of op ander bewijs: het rapport geeft elk "
+                 f"station, met het uur van elke windstoot.",
+                 f"Many insurers pay from {LOWER_KMH} km/h or on other evidence: the report gives every station, "
+                 f"with the time of each gust.")
     elif nk >= LOWER_KMH or tk >= LOWER_KMH:
         level = "wind"
         title = t("Un coup de vent a été mesuré près de chez vous, sous les 100 km/h.",
                   "Er werd een stevige wind gemeten in uw buurt, onder de 100 km/u.",
                   "Strong wind was measured near you, below 100 km/h.")
-        lead = t(f"Jusqu'à {max(nk, tk)} {u}. Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h : le relevé "
-                 f"compare chaque station aux deux seuils.",
-                 f"Tot {max(nk, tk)} {u}. Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u: het rapport legt "
-                 f"elk station naast beide drempels.",
-                 f"Up to {max(nk, tk)} {u}. Many insurers pay from {LOWER_KMH} km/h: the report compares every "
+        lead = t(f"Beaucoup d'assureurs indemnisent dès {LOWER_KMH} km/h : le relevé compare chaque station aux deux "
+                 f"seuils.", f"Veel verzekeraars vergoeden al vanaf {LOWER_KMH} km/u: het rapport legt elk station "
+                 f"naast beide drempels.", f"Many insurers pay from {LOWER_KMH} km/h: the report compares every "
                  f"station with both thresholds.")
     else:
         level = "calm"
         title = t("Pas de vent de tempête près de chez vous ce jour-là.",
                   "Geen stormwind in uw buurt die dag.", "No storm-force wind near your address that day.")
-        lead = t(f"Rafale la plus forte : {tk} {u} à {top.name}.", f"Hoogste windstoot: {tk} {u} in {top.name}.",
-                 f"Strongest gust: {tk} {u} at {top.name}.")
+        lead = ""
     first = None
     if top:
         first = (f"{tk} {u}", t(f"{top.name} · à {f.km(top.distance_km)}", f"{top.name} · op {f.km(top.distance_km)}",
@@ -260,4 +254,9 @@ def page(lang: str, price: str, day: date) -> Page:
                    "+ {n} more station{s} in the report, with the time of each gust"),
         doc_aria=t("Aperçu de votre relevé", "Voorbeeld van uw rapport", "Preview of your report"),
         bar_title=t("Votre relevé PDF", "Uw pdf-rapport", "Your PDF report"),
-        bar_button=t("L'obtenir", "Bestellen", "Get it"))
+        bar_button=t("L'obtenir", "Bestellen", "Get it"),
+        locked=t("Dans le relevé", "In het rapport", "In the report"),
+        locked_note=t("Les valeurs mesurées, les stations et leur distance de votre adresse sont dans le relevé.",
+                      "De gemeten waarden, de stations en hun afstand tot uw adres staan in het rapport.",
+                      "The measured values, the stations and their distance from your address are in the report."),
+        day_check=t("Vérifier ce jour", "Deze dag controleren", "Check this day"))

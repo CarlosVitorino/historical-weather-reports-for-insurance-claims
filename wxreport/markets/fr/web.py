@@ -279,10 +279,12 @@ def register(app: FastAPI, ctx) -> None:
                 d0 = None
             body = check.ask_page(
                 t("Que s'est-il passé chez vous ce jour-là ?", "What happened at your address that day?"),
-                t(f"Entrez l'adresse et la date : on vous dit gratuitement ce que les stations Météo-France les plus "
-                  f"proches ont mesuré. Le relevé complet est à {prices[lang]}.",
-                  f"Enter the address and the date: we tell you for free what the nearest Météo-France stations "
-                  f"measured. The full report is {prices[lang]}."),
+                t(f"Entrez l'adresse et la date : on vous dit gratuitement s'il y a eu tempête, coup de vent, grêle ou "
+                  f"fortes pluies près de chez vous. Les mesures, station par station, sont dans le relevé à "
+                  f"{prices[lang]}.",
+                  f"Enter the address and the date: we tell you for free whether there was a storm, strong wind, hail "
+                  f"or heavy rain near your address. The measurements, station by station, are in the "
+                  f"{prices[lang]} report."),
                 f(address=address, day=d0), error, t("Vérification gratuite", "Free check"))
             return page(title, body, lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
 

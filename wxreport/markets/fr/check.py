@@ -243,51 +243,34 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
            f"{fmt_km(seen[0][1].distance_km, lang)}") if seen else (t("sous 0 °C", "below 0 °C") if frost else
                                                                t("ni orage, ni grêle, ni neige",
                                                                  "no thunderstorm, hail or snow")))]
-    # The day in one sentence, whatever happened.
-    bits = []
-    if s["t_st"]:
-        bits.append(t(f"de {deg(s['tmin'], lang)} à {deg(s['tmax'], lang)} °C", f"{deg(s['tmin'], lang)} to "
-                      f"{deg(s['tmax'], lang)} °C"))
-    if s["rain_st"]:
-        bits.append(t(f"{mm(s['rain'], lang)} de pluie", f"{mm(s['rain'], lang)} of rain"))
-    if top:
-        bits.append(t(f"rafale maximale {kmh(gust)}", f"strongest gust {kmh(gust)}"))
-    day_line = (t("Ce jour-là près de chez vous : ", "That day near your address: ") + ", ".join(bits) + ".") if bits else ""
-    vig_line = (t(f" Vigilance {'rouge' if vig == 4 else 'orange'} en vigueur dans le département.",
-                  f" {'Red' if vig == 4 else 'Orange'} warning in force in the département.")
+    # The free answer is a verdict (see check.Result): no measured value, station or distance in the words.
+    vig_line = (t(f"Vigilance {'rouge' if vig == 4 else 'orange'} en vigueur dans le département.",
+                  f"{'Red' if vig == 4 else 'Orange'} warning in force in the département.")
                 if (vig or 0) >= 3 else "")
-    storm_name = f" ({t('tempête', 'storm')} {named[1]})" if named else ""
     rain = s["rain"] or 0
     if gust >= STORM_KMH - 1e-6:
-        level, title = "storm", t("Une tempête a été mesurée près de chez vous ce jour-là.",
-                                  "A storm was measured near your address that day.")
-        lead = t(f"{s['n_storm']} station{'s' if s['n_storm'] > 1 else ''} sur {s['n']} à moins de {RADIUS_KM} km "
-                 f"{'ont' if s['n_storm'] > 1 else 'a'} dépassé {STORM_KMH} km/h, jusqu'à {kmh(gust)} à {stn(top)}, "
-                 f"{fmt_km(top.distance_km, lang)} de votre adresse{storm_name}.",
-                 f"{s['n_storm']} of the {s['n']} stations within {RADIUS_KM} km passed {STORM_KMH} km/h, up to "
-                 f"{kmh(gust)} at {stn(top)}, {fmt_km(top.distance_km, lang)} from your address{storm_name}.")
+        level, title = "storm", t(f"Oui : plus de {STORM_KMH} km/h ont été mesurés près de chez vous ce jour-là.",
+                                  f"Yes: gusts above {STORM_KMH} km/h were measured near your address that day.")
+        lead = t(f"Tempête {named[1]}.", f"Storm {named[1]}.") if named else ""
     elif s["hail"]:
-        level, title = "storm", t("De la grêle a été observée près de chez vous ce jour-là.",
-                                  "Hail was observed near your address that day.")
-        lead = t(f"À {stn(s['hail'])}, {fmt_km(s['hail'].distance_km, lang)} de votre adresse.",
-                 f"At {stn(s['hail'])}, {fmt_km(s['hail'].distance_km, lang)} from your address.")
+        level, title = "storm", t("Oui : de la grêle a été observée près de chez vous ce jour-là.",
+                                  "Yes: hail was observed near your address that day.")
+        lead = ""
     elif gust >= WIND_KMH:
-        level, title = "wind", t("Un coup de vent a été mesuré près de chez vous ce jour-là.",
-                                 "Strong wind was measured near your address that day.")
-        lead = t(f"Jusqu'à {kmh(gust)} à {stn(top)}. Beaucoup de contrats retiennent 100 km/h, certains 80 km/h : le "
-                 f"relevé compare les mesures aux deux.", f"Up to {kmh(gust)} at {stn(top)}. Many French policies use "
-                 f"100 km/h, some 80 km/h: the report compares the measurements with both.")
+        level, title = "wind", t(f"Un coup de vent a été mesuré près de chez vous, sous les {STORM_KMH} km/h.",
+                                 f"Strong wind was measured near your address, below {STORM_KMH} km/h.")
+        lead = t(f"Beaucoup de contrats retiennent 100 km/h, certains {WIND_KMH} km/h : le relevé compare les mesures "
+                 f"aux deux.", f"Many French policies use 100 km/h, some {WIND_KMH} km/h: the report compares the "
+                 f"measurements with both.")
     elif rain >= HEAVY_RAIN_MM:
         level, title = "wind", t("De fortes pluies sont tombées près de chez vous ce jour-là.",
                                  "Heavy rain fell near your address that day.")
-        lead = t(f"{mm(rain, lang)} à {stn(s['rain_st'])}. Le relevé ajoute la pluie tombée sur votre adresse même, "
-                 f"heure par heure (lame d'eau radar).", f"{mm(rain, lang)} at {stn(s['rain_st'])}. The report adds the "
-                 f"rain that fell on your address itself, hour by hour (radar).")
+        lead = t("Le relevé ajoute la pluie tombée sur votre adresse même, heure par heure (lame d'eau radar).",
+                 "The report adds the rain that fell on your address itself, hour by hour (radar).")
     elif s["thunder"]:
         level, title = "wind", t("Un orage a été observé près de chez vous ce jour-là.",
                                  "A thunderstorm was observed near your address that day.")
-        lead = t(f"À {stn(s['thunder'])}, {fmt_km(s['thunder'].distance_km, lang)} de votre adresse.",
-                 f"At {stn(s['thunder'])}, {fmt_km(s['thunder'].distance_km, lang)} from your address.")
+        lead = ""
     elif s["snow"] or frost:
         level = "wind"
         title = (t("De la neige est tombée près de chez vous ce jour-là.", "Snow fell near your address that day.")
@@ -298,7 +281,7 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
         level, title = "calm", t("Pas de phénomène marquant près de chez vous ce jour-là.",
                                  "Nothing remarkable near your address that day.")
         lead = ""
-    text = " ".join(x for x in (lead, day_line) if x) + vig_line
+    text = " ".join(x for x in (lead, vig_line) if x)
     first = None
     if top:
         first = (kmh(gust), t(f"{stn(top)} · à {fmt_km(top.distance_km, lang)}", f"{stn(top)} · {fmt_km(top.distance_km, lang)} away"),
@@ -356,7 +339,11 @@ def page(lang: str, price: str, day: date) -> Page:
                    "+ {n} more station{s} in the report, with the time of each gust"),
         doc_aria=t("Aperçu de votre relevé", "Preview of your report"),
         bar_title=t("Votre relevé PDF", "Your PDF report"),
-        bar_button=t(f"Obtenir · {price}", f"Get it · {price}"))
+        bar_button=t(f"Obtenir · {price}", f"Get it · {price}"),
+        locked=t("Dans le relevé", "In the report"),
+        locked_note=t("Les valeurs mesurées, les stations et leur distance de votre adresse sont dans le relevé.",
+                      "The measured values, the stations and their distance from your address are in the report."),
+        day_check=t("Vérifier ce jour", "Check this day"))
 
 
 # -- the hooks: heroes, storm pages, guides ----------------------------------------------------------------------------
@@ -388,17 +375,17 @@ def box(lang: str, price: str, day: date | None = None, where: str = "", kind: s
         d = f"{'1er' if day.day == 1 else day.day} {MOIS[day.month - 1]} {day.year}" if lang != "en" else \
             f"{day.day} {day:%B %Y}"
         return check_box(t(f"Et chez vous, le {d}\u00a0?", f"And at your address, on {d}?"),
-                         t(f"Entrez votre adresse : on vous dit gratuitement ce que les stations les plus proches ont "
-                           f"mesuré ce jour-là. Le relevé complet est à {price}.",
-                           f"Enter your address: we tell you for free what the nearest stations measured that day. "
-                           f"The full report is {price}."), f,
+                         t(f"Entrez votre adresse : on vous dit gratuitement si la tempête l'a touchée. Les mesures, "
+                           f"station par station, sont dans le relevé à {price}.",
+                           f"Enter your address: we tell you for free whether the storm reached it. The measurements, "
+                           f"station by station, are in the {price} report."), f,
                          t(f"Et chez vous le {day.day} {MOIS_COURT[day.month - 1]} ?", f"Your address on {day.day} "
                            f"{day:%b}?") if sticky else "", t("Vérifier gratuitement", "Check for free"))
     return check_box(t(f"Vérifier une adresse{' à ' + where if where else ''} à une date",
                        f"Check an address{' in ' + where if where else ''} on a date"),
-                     t(f"Gratuit : ce que les stations Météo-France les plus proches ont mesuré ce jour-là (températures, "
-                       f"pluie, rafales, orage, grêle). Le relevé PDF complet est à {price}.",
-                       f"Free: what the nearest Météo-France stations measured that day (temperatures, "
-                       f"rain, gusts, thunderstorms, hail). The full PDF report is {price}."), f,
+                     t(f"Gratuit : s'il y a eu tempête, coup de vent, orage, grêle ou fortes pluies près de l'adresse ce "
+                       f"jour-là. Les mesures, station par station, sont dans le relevé PDF à {price}.",
+                       f"Free: whether there was a storm, strong wind, a thunderstorm, hail or heavy rain near the "
+                       f"address that day. The measurements, station by station, are in the {price} PDF report."), f,
                      t("Que s'est-il passé chez vous ?", "What happened at your address?") if sticky else "",
                      t("Vérifier gratuitement", "Check for free"))

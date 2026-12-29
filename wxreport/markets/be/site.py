@@ -291,9 +291,9 @@ def landing(price: str, lang: str = "fr") -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">{t("Relevé météo · toute adresse en Belgique", "Weerrapport · elk adres in België", "Weather report · any address in Belgium")}</p>
 <h1>{t("Le vent a-t-il atteint 100 km/h chez vous ?", "Waaide het 100 km/u bij u?", "Did the wind reach 100 km/h at your home?")}</h1>
-<p class="lede">{t(f"Vérifiez gratuitement ce que la station de l'IRM la plus proche a mesuré le jour du sinistre. Le relevé PDF complet (station, distance, heure de la rafale, toutes les stations voisines, mesures de 10 minutes) est à {price}, en une minute.",
-                   f"Controleer gratis wat het dichtstbijzijnde KMI-station mat op de dag van de schade. Het volledige pdf-rapport (station, afstand, uur van de windstoot, alle stations in de buurt, 10-minutenmetingen) kost {price}, klaar in een minuut.",
-                   f"Check for free what the nearest RMI station measured on the day of the loss. The full PDF report (station, distance, time of the gust, every nearby station, 10-minute readings) is {price}, ready in a minute.")}</p>
+<p class="lede">{t(f"Vérifiez gratuitement si la station de l'IRM la plus proche a dépassé 100 km/h le jour du sinistre. Le relevé PDF complet (la mesure, la station, la distance, l'heure de la rafale, toutes les stations voisines) est à {price}, en une minute.",
+                   f"Controleer gratis of het dichtstbijzijnde KMI-station boven 100 km/u kwam op de dag van de schade. Het volledige pdf-rapport (de meting, het station, de afstand, het uur van de windstoot, alle stations in de buurt) kost {price}, klaar in een minuut.",
+                   f"Check for free whether the nearest RMI station passed 100 km/h on the day of the loss. The full PDF report (the reading, the station, the distance, the time of the gust, every nearby station) is {price}, ready in a minute.")}</p>
 <div class="hero-check">{be_check.hero(lang, order_href=order)}</div>
 <ul class="assure"><li>{t("Flandre, Bruxelles, Wallonie", "Vlaanderen, Brussel, Wallonië", "Flanders, Brussels, Wallonia")}</li><li>{t("En français, néerlandais ou anglais", "In het Nederlands, Frans of Engels", "In French, Dutch or English")}</li><li>{t(f"Toute date depuis {MIN_DATE.year}", f"Elke datum sinds {MIN_DATE.year}", f"Any date since {MIN_DATE.year}")}</li></ul></div>
 {_sample_card(lang)}</div>
