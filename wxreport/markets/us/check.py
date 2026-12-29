@@ -140,7 +140,7 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     """The answer for one address and day: the weather the nearest stations measured (GHCNh, read on demand when
     sds is not given) and the storm reports near it (storms.db)."""
     from . import checkdata
-    from .storm_pages import hail_name, what   # storm_pages imports site: keep start-up light
+    from .storm_pages import what   # storm_pages imports site: keep start-up light
     today = today or date.today()
     full = ("The full report reads the NOAA and NWS records directly: it covers any date from 2000 to yesterday.")
     if day < checkdata.FREE_FROM:
@@ -188,51 +188,34 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
         ("Strongest gust", f"{gust:.0f} mph" if gst else "—",
          f"{_st(gst)} · {gst.distance_mi:.1f} mi" if gst else "no gust reported"),
         rep_tile]
-    bits = []
-    if w["t_st"]:
-        bits.append(f'{w["tmin"]:.0f} to {w["tmax"]:.0f} °F')
-    if w["p_st"]:
-        bits.append(f"{_inch(w)} of precipitation" if _inch(w) != "0 in" else "no precipitation")
-    if gst:
-        bits.append(f"strongest gust {gust:.0f} mph")
-    day_line = ("That day near the address: " + ", ".join(bits) + ".") if bits else ""
+    # The free answer is a verdict (see check.Result): no measured value, station or distance in the words.
     prelim = (" These are preliminary reports; the reviewed NOAA record follows a few months later."
               if s["n"] and not s["reviewed"] else "")
     severe_report = s["tornado"] or (bh and (bh["magnitude"] or 0) >= 1.0) or (bw and bw["magnitude"] >= 58)
     if severe_report:
-        level, title = "storm", "A severe storm was reported near this address that day."
-        rb = []
-        if bh and bh["magnitude"]:
-            n = hail_name(bh["magnitude"])
-            rb.append(f'hail up to {bh["magnitude"]:.2f} in{" (" + n + ")" if n else ""} '
-                      f'{bh["mi"]:.1f} mi from the address')
-        if bw:
-            rb.append(f'a {bw["magnitude"]:.0f} mph gust {bw["mi"]:.1f} mi away')
-        if s["tornado"]:
-            rb.append(f'{len(s["tornado"])} tornado report{"s" if len(s["tornado"]) > 1 else ""}')
-        lead = f"Storm reports within {US_RADIUS_MI} miles include " + _and(rb) + "." + prelim
+        level, title = "storm", "Yes: a severe storm was reported near this address that day."
+        lead = ("The report lists every storm report with its size, time, distance and direction from the address."
+                + prelim)
     elif gust >= SEVERE_GUST_MPH or w["hail"]:
         level = "storm"
         if gust >= SEVERE_GUST_MPH:
-            title = "A damaging wind gust was measured near this address that day."
-            lead = (f"{gust:.0f} mph at {_st(gst)}, {_mi(gst)} of the address. The National Weather Service "
-                    f"counts {SEVERE_GUST_MPH} mph as severe.")
+            title = f"Yes: a gust above {SEVERE_GUST_MPH} mph was measured near this address that day."
+            lead = f"The National Weather Service counts {SEVERE_GUST_MPH} mph as severe."
         else:
-            title = "Hail was reported at a station near this address that day."
-            lead = f"At {_st(w['hail'])}, {_mi(w['hail'])} of the address."
+            title = "Yes: hail was reported at a station near this address that day."
+            lead = ""
     elif s["n"]:
         level, title = "wind", "Storm reports near this address that day."
-        lead = (f"{s['n']} report{'s' if s['n'] > 1 else ''} within {US_RADIUS_MI} miles, below the severe "
-                f"thresholds (1 in hail, 58 mph wind).{prelim}")
+        lead = f"Below the severe thresholds (1 in hail, {SEVERE_GUST_MPH} mph wind).{prelim}"
     elif gust >= WIND_MPH:
         level, title = "wind", "Strong wind was measured near this address that day."
-        lead = f"Up to {gust:.0f} mph at {_st(gst)}, {_mi(gst)} of the address."
+        lead = ""
     elif precip >= HEAVY_PRECIP_IN:
         level, title = "wind", "Heavy rain fell near this address that day."
-        lead = f"{_inch(w)} at {_st(w['p_st'])}. The full report adds the hour-by-hour amounts."
+        lead = "The full report gives the amounts hour by hour."
     elif w["thunder"]:
         level, title = "wind", "A thunderstorm was reported near this address that day."
-        lead = f"At {_st(w['thunder'])}, {_mi(w['thunder'])} of the address."
+        lead = ""
     elif w["ice"] or w["snow"] or frost:
         level = "wind"
         title = ("Freezing rain fell near this address that day." if w["ice"] else
@@ -242,7 +225,7 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     else:
         level, title = "calm", "Nothing remarkable near this address that day."
         lead = ("" if not have_reports else f"No hail, wind or tornado reports within {US_RADIUS_MI} miles.")
-    text = " ".join(x for x in (lead, day_line) if x)
+    text = lead
     first = None
     if s["n"]:
         top = (min(s["tornado"], key=lambda r: r["mi"]) if s["tornado"] else
@@ -255,10 +238,6 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
                  f"Station {gst.icao or gst.id}")
     more = (s["n"] + len(w["stations"]) - 1) if first else 0
     return Result(level, title, text, tiles, days, first, more)
-
-
-def _and(xs: list[str]) -> str:
-    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
 US_PAGE = Page(
@@ -288,9 +267,9 @@ def us_box(price: str, day: date | None = None, where: str = "", kind: str = "",
              address_label="Your address" if day else "", address_ph="Your address")
     if day:
         return box("Was your property in this storm?",
-                   f"Enter your address: we check the wind measured near it on {day:%B} {day.day}, {day.year}, and the "
-                   f"storm reports, for free. The full report is {price}.", f, f"Your address on {day:%b} {day.day}?" if sticky else "", "Check for free")
+                   f"Enter your address: we tell you for free whether this storm reached it on {day:%B} {day.day}, "
+                   f"{day.year}. The measurements and storm reports, with their distance, are in the {price} report.", f, f"Your address on {day:%b} {day.day}?" if sticky else "", "Check for free")
     return box(f"Check one address{' in ' + where if where else ''} on one date",
-               f"Free: the temperatures, rain and wind the nearest stations measured that day, and the storm "
-               f"reports near it. The full report, hour by hour with warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky
+               f"Free: whether hail, damaging wind or a storm was reported or measured near it that day. The "
+               f"full report, hour by hour with warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky
                else "", "Check for free")

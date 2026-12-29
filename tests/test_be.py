@@ -49,7 +49,8 @@ def test_free_check_reads_the_same_stations():
     ctx = ctx_for("fr")
     r = be_check.result(ctx.stations, ctx.loc.lat, ctx.loc.lon, date(2022, 2, 18), ADDRESS, "nl",
                         today=date(2026, 12, 24))
-    assert r.level == "storm" and "112 km/u" in r.title
+    assert r.level == "storm" and r.title == "Ja: het dichtstbijzijnde KMI-station mat meer dan 100 km/u."
+    assert "112" not in r.title + r.text
     assert [d[0] for d in r.days] == ["do 17 feb.", "vr 18 feb.", "za 19 feb."] and r.days[1][3]
     assert be_check.result([], 51.0, 3.7, date(2022, 2, 18), ADDRESS, "fr").level == "none"
 
@@ -104,7 +105,8 @@ def test_free_check_answers_in_the_page_language(env):
     _, client = env
     q = {"address": ADDRESS, "date": DAY, "lat": "51.0536", "lon": "3.7224"}
     r = client.get("/be/en/check/result", params=q)
-    assert r.status_code == 200 and "The nearest RMI station measured 112 km/h" in r.text
+    assert r.status_code == 200 and "Yes: the nearest RMI station measured more than 100 km/h" in r.text
+    assert "112 km/h" not in r.text and "Semmerzake" not in r.text
     assert "report_lang=en" in r.text
     assert client.get("/be/verifier", params=q).status_code == 200
 

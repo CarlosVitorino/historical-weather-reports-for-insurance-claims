@@ -121,8 +121,9 @@ def landing() -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">Weather reports · any US address</p>
 <h1>What the weather did at the loss site.</h1>
-<p class="lede">Check for free what the nearest weather stations measured on the date of loss, and whether hail,
-damaging wind or a tornado was reported near your address. If it helps your claim, the full report with measured gusts, warnings, radar hail and lightning is {PRICE}.</p>
+<p class="lede">Check for free whether hail, damaging wind or a tornado was reported or measured near your address
+on the date of loss. For your claim, the full report with the measured gusts, storm reports, warnings, radar hail and
+lightning, each with its distance from the property, is {PRICE}.</p>
 <div class="hero-check">{us_check.us_hero()}</div>
 <ul class="assure"><li>Any US address</li><li>Free check in seconds</li><li>Report delivered in about a minute</li></ul></div>
 <div class="rp">

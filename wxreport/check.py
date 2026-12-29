@@ -10,6 +10,7 @@ the hour-by-hour log, warnings, radar hail, lightning and the PDF itself.
 This module holds the look shared by both markets (the form, the result page) and the US numbers.
 wxreport/markets/fr/check.py holds the French numbers and words.
 """
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from html import escape
@@ -72,11 +73,14 @@ def box(title: str, text: str, form_html: str, sticky: str = "", sticky_button: 
 # -- the result page -----------------------------------------------------------------------------------------------
 @dataclass
 class Result:
-    """What the result page shows. Numbers only for what is free; `rows` are the first line of what the report
-    lists (the rest of the list is drawn blurred from placeholder text, so nothing paid is in the page)."""
+    """What the result page shows. The free answer is a verdict: the title says what happened (a threshold such as
+    "above 100 km/h" is fine) and the text adds context, but neither carries a measured value, a station name or a
+    distance: those are what goes into a claim, so they stay in the paid report. The tiles, the strongest item and
+    the neighbouring days are passed whole, and result_page draws them locked (labels only, values blurred), so every
+    market, present or future, gets the same rule without having to remember it."""
     level: str                      # storm | wind | calm | none (no data for that date)
-    title: str                      # the verdict, one sentence
-    text: str                       # one or two sentences under it
+    title: str                      # the verdict, one sentence, without measured values
+    text: str                       # context without measured values ("" → Page.locked_note); level none: why
     tiles: list[tuple[str, str, str]] = field(default_factory=list)
     days: list[tuple[str, str, str, bool]] = field(default_factory=list)   # (label, value, href, current)
     first_row: tuple[str, str, str] | None = None   # (headline, where, meta) of the strongest item, time withheld
@@ -108,15 +112,18 @@ class Page:
     doc_aria: str = "Preview of your report"
     bar_title: str = "Your PDF report"   # the bar at the bottom of a phone screen while the report button is out of view
     bar_button: str = "Get it"
+    locked: str = "In the report"   # under each tile, in place of the station and distance
+    locked_note: str = "The measured values, the stations and their distance from the address are in the report."
+    day_check: str = "Check this day"   # a neighbouring day's link, in place of its figures
 
 
 PLACEHOLDER_ROWS = [("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m"),
                     ("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m")]
 
 
-def _bits(v: str) -> str:
-    """'34 km/h · 2 mm' with each figure kept whole: on a phone they stack instead of breaking mid-figure."""
-    return '<i aria-hidden="true"> · </i>'.join(f"<span>{escape(x)}</span>" for x in v.split(" · "))
+def _zeros(v: str) -> str:
+    """'193 km/h' → '000 km/h': the shape of a figure, for a blurred stand-in, without the figure."""
+    return re.sub(r"\d", "0", v)
 
 
 def result_page(address: str | None, r: Result, p: Page, order_href: str, again_form: str, label: str = "") -> str:
@@ -124,20 +131,20 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
     address the answer is for, printed on the preview of the report (address may be None, label is still known)."""
     label = label or address or ""
     href = escape(order_href, quote=True)
-    tiles = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
-                    for k, v, s in r.tiles)
+    def tile(k: str, v: str, s: str) -> str:
+        if v.strip() in ("", "—"):   # nothing measured: nothing to hold back
+            return f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
+        return (f'<div><dt>{escape(k)}</dt><dd><b class="vr-blur" aria-hidden="true">{escape(_zeros(v))}</b>'
+                f'<span>{escape(p.locked)}</span></dd></div>')
+    tiles = "".join(tile(k, v, s) for k, v, s in r.tiles)
     tiles = f'<dl class="sr-tiles">{tiles}</dl>' if tiles else ""
-    cur_attr = ' aria-current="true"'
-    days = "".join(f'<a href="{escape(h, quote=True)}"{cur_attr if cur else ""}><span>{escape(lbl)}'
-                   f'</span><b>{_bits(v)}</b></a>' for lbl, v, h, cur in r.days)
+    days = "".join(f'<a href="{escape(h, quote=True)}"><span>{escape(lbl)}'
+                   f'</span><b>{escape(p.day_check)}</b></a>' for lbl, v, h, cur in r.days if not cur)
     days = (f'<nav class="vr-days-w" aria-labelledby="vr-days-h"><h2 id="vr-days-h">{escape(p.days_label)}</h2>'
             f'<div class="vr-days">{days}</div></nav>' if days else "")
     rows = ""
-    if r.first_row:
-        head, where, meta = r.first_row
-        rows = (f'<li class="k-wind"><span class="sr-t vr-blur" aria-hidden="true">00h00</span><div><b>{escape(head)}</b>'
-                f'<span class="sr-pl">{escape(where)}</span><span class="sr-ml">{escape(meta)}</span></div></li>')
-    for head, where, meta in PLACEHOLDER_ROWS[:min(r.more_rows, len(PLACEHOLDER_ROWS))]:
+    n_rows = (r.more_rows + 1) if r.first_row else 0   # the strongest item is locked like the rest
+    for head, where, meta in PLACEHOLDER_ROWS[:min(n_rows, len(PLACEHOLDER_ROWS))]:
         rows += (f'<li class="k-grey vr-blur" aria-hidden="true"><span class="sr-t">00h00</span><div><b>{head}</b>'
                  f'<span class="sr-pl">{where}</span><span class="sr-ml">{meta}</span></div></li>')
     more = (f'<p class="vr-more">{escape(p.doc_more.format(n=r.more_rows, s="s" if r.more_rows > 1 else ""))}</p>' if r.more_rows else "")
@@ -162,7 +169,8 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
            f'<a class="btn btn-amber" href="{href}" data-check-order data-level="{r.level}" data-where="bar">'
            f'{escape(p.bar_button)}</a></div>')
     grid = f'<div class="vr-grid">{card}{buy}</div>' if card else buy
-    body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(r.text)}</span></div></div>
+    text = r.text or ("" if r.level == "none" else p.locked_note)
+    body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(text)}</span></div></div>
 {grid}{days}
 <details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>{bar}"""
     return body if address is None else _head(address, p) + f'<div class="vr-body">{body}</div></div>'
