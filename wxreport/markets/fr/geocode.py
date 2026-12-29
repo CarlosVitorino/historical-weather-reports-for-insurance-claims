@@ -53,14 +53,18 @@ def _feature(f: dict) -> dict:
             "type": p.get("type"), "exact": p.get("type") == "housenumber"}
 
 
-def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None) -> Location:
-    """The report's location: the confirmed map pin if there is one, else the best address match."""
+def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None,
+           timeout: float | None = None) -> Location:
+    """The report's location: the confirmed map pin if there is one, else the best address match.
+    timeout: one attempt of at most that many seconds, for a buyer waiting on the order step (a pin's town is only a
+    label there; the report retries what failed, in the same snapshot)."""
+    quick = {"timeout": timeout, "retry": False} if timeout else {}
     if lat is not None and lon is not None:
         if not in_metropole(lat, lon):
             raise AddressNotFound("Ce point n'est pas en France métropolitaine.")
         try:
             data = snap.fetch_json("ban_reverse", f"{GEOPF}/reverse",
-                                   {"lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "index": "address", "limit": 1})
+                                   {"lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "index": "address", "limit": 1}, **quick)
             feats = data.get("features") or []
             near = _feature(feats[0]) if feats else {}
         except (SourceUnavailable, KeyError, ValueError):
@@ -68,7 +72,7 @@ def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | 
         code = near.get("citycode")
         return Location(address, None, lat, lon, code, near.get("city"), near.get("postcode"),
                         from_citycode(code), "pin")
-    data = snap.fetch_json("ban_search", f"{GEOPF}/search", {"q": address, "index": "address", "limit": 1})
+    data = snap.fetch_json("ban_search", f"{GEOPF}/search", {"q": address, "index": "address", "limit": 1}, **quick)
     feats = data.get("features") or []
     if not feats:
         raise AddressNotFound(f"Adresse introuvable : {address!r}.")

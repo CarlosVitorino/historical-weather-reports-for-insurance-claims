@@ -180,7 +180,7 @@ def confirm(spec, o: dict, lang: str, price: str, back: str, action: str, ready:
     cfg = f' data-cfg="{spec.map_cfg(lang)}"' if spec.map_cfg else ""
     cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}"{cfg} role="img" '
             f'aria-label="{escape(t("confirm.map"), quote=True)}"></div>') if lat is not None else ""
-    area = f'<br><span class="fine">{escape(o["county"] or "")} · {how}</span>'
+    area = f'<br><span class="fine">{escape(o["county"] + " · ") if o["county"] else ""}{how}</span>'
     rl = report_lang(o, spec.report_langs[0])
     lang_row = (f'<dt>{t("confirm.lang")}</dt><dd>{LANG_LABEL.get(rl, rl)}</dd>' if len(spec.report_langs) > 1 else "")
     vat = f' {t("confirm.vat")}' if spec.eu else ""

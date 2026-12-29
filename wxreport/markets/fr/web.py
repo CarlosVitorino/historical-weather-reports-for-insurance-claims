@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 
 from ... import adclicks, check, seo, site, warnings_page
 from ...fulfil import order_dir
-from ...snapshot import Snapshot, SourceUnavailable
+from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, content_en, geocode, home, kind_of, lang_of,
                legal, link, order_path, pair, price_label, price_text, releves, storm_pages, storms, tr, wind)
 from . import check as fr_check, checkdata, site as fr_site
@@ -720,7 +720,7 @@ def register(app: FastAPI, ctx) -> None:
                "report_type": f"fr-{kind}", "event_time": None}
         snap = Snapshot.open(req, root=order_dir(cfg, o["id"]) / "snapshots")
         try:
-            loc = geocode.locate(snap, v["address"], flat, flon)
+            loc = geocode.locate(snap, v["address"], flat, flon, timeout=ORDER_TIMEOUT)
         except geocode.AddressNotFound:
             return fail("address_not_found", t(
                 "Adresse introuvable en France métropolitaine. Choisissez une suggestion, ajoutez le code postal et la "

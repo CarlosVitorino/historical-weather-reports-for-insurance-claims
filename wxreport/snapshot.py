@@ -28,20 +28,22 @@ def _now() -> str:
 
 
 RETRY_DELAYS = (2, 6)   # seconds between attempts on timeouts, connection errors and 5xx/429
+ORDER_TIMEOUT = 6       # seconds an address service gets, in one attempt, while a buyer waits on the order step
 
 
-def _get(url: str, params: dict | None, timeout: float) -> requests.Response:
-    for attempt in range(len(RETRY_DELAYS) + 1):
+def _get(url: str, params: dict | None, timeout: float, retry: bool = True) -> requests.Response:
+    delays = RETRY_DELAYS if retry else ()
+    for attempt in range(len(delays) + 1):
         try:
             r = requests.get(url, params=params, timeout=timeout, headers={"User-Agent": USER_AGENT})
             if r.status_code < 500 and r.status_code != 429:
                 return r
-            if attempt == len(RETRY_DELAYS):
+            if attempt == len(delays):
                 return r
         except (requests.ConnectionError, requests.Timeout):
-            if attempt == len(RETRY_DELAYS):
+            if attempt == len(delays):
                 raise
-        time.sleep(RETRY_DELAYS[attempt])
+        time.sleep(delays[attempt])
     raise AssertionError("unreachable")
 
 
@@ -79,8 +81,9 @@ class Snapshot:
 
     # -- retrieval ---------------------------------------------------------------------------
     def fetch(self, name: str, url: str, params: dict | None = None, timeout: float = 120,
-              missing_ok: bool = False) -> bytes | None:
-        """Return the stored bytes for `name`, retrieving them first if this snapshot doesn't have them."""
+              missing_ok: bool = False, retry: bool = True) -> bytes | None:
+        """Return the stored bytes for `name`, retrieving them first if this snapshot doesn't have them.
+        retry=False makes one attempt only (a buyer is waiting on the answer)."""
         entry = self.sources.get(name)
         if entry is not None and entry["status"] == "ok":
             return self._read(entry)
@@ -92,7 +95,7 @@ class Snapshot:
                                     f"{name} is not part of this snapshot")
         retrieved_at = _now()
         try:
-            r = _get(url, params, timeout)
+            r = _get(url, params, timeout, retry)
             retrieved_at = _now()
             final_url = r.url
             if missing_ok and r.status_code == 404:

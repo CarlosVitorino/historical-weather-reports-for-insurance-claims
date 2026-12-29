@@ -12,7 +12,7 @@ from ...multiday.model import Period, StationDays
 from ...multiday.spec import AddressNotFound as MDNotFound, AddressServiceDown, Located, Spec
 from ...report.model import Hour, Place, SourceNote
 from ...report.sections import METRIC
-from ...snapshot import Snapshot, SourceUnavailable, report_id
+from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable, report_id
 from ...timewin import LocalDay, local_day
 from . import HREFLANG, ID_PREFIX, LANGS, MIN_DATE, PATHS, TZ, geocode, path, price_text, rmi
 from . import site as be_site
@@ -36,7 +36,7 @@ def request_of(address: str, start: str, end: str, lat, lon) -> dict:
 def locate(root: Path, address: str, lat: float | None, lon: float | None) -> Located:
     snap = Snapshot.open(request_of(address, "locate", "", lat, lon), root=root)
     try:
-        loc = geocode.locate(snap, address, lat, lon)
+        loc = geocode.locate(snap, address, lat, lon, timeout=ORDER_TIMEOUT)
     except geocode.AddressNotFound as e:
         raise MDNotFound(address) from e
     except SourceUnavailable as e:

@@ -22,7 +22,8 @@ FONT_FACES = """
   font-style:normal;font-display:swap}
 """
 FONTS = '<link rel="preload" href="/static/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>'
-MAP_ASSETS = ('<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">'
+MAP_ASSETS = ('<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>'   # map tiles start sooner
+              '<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">'
               '<script defer src="/static/vendor/leaflet/leaflet.js"></script>'
               f'<script defer src="{asset("order.js")}"></script><script defer src="{asset("hero.js")}"></script>'
               f'<script defer src="{asset("storms.js")}"></script>')
@@ -248,6 +249,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .btn-ghost{background:#fff;color:var(--navy-800);border:1px solid #c6d0db}.btn-ghost:hover{border-color:var(--navy-700)}
 .top .btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:var(--r-sm);font-size:.88rem;line-height:1}   /* the height of the region menu */
 .btn-block{width:100%}
+.btn[aria-busy=true]{opacity:.7;cursor:progress}
 .linkbtn{background:none;border:0;padding:0;font:500 .88rem var(--sans);color:var(--sky);cursor:pointer;
   display:inline-flex;align-items:center;gap:6px}
 .linkbtn:hover{text-decoration:underline}
@@ -378,6 +380,11 @@ form select:focus{outline:none;border-color:var(--navy-700);box-shadow:0 0 0 3px
 #map-wrap{margin-top:4px}
 #map{height:260px;border-radius:var(--r-md);border:1px solid var(--rule);background:#e8eef5}
 .leaflet-container{font-family:var(--sans)}
+.map-loading,.map-loading.leaflet-container{background:linear-gradient(100deg,#e8eef5 40%,#f4f7fa 50%,#e8eef5 60%) 0 0/200% 100%;
+  animation:shimmer 1.2s linear infinite}
+.map-loading .leaflet-tile-pane{opacity:0}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.map-loading{animation:none}}
 .pin{width:22px;height:22px;border-radius:50% 50% 50% 0;background:var(--amber);border:3px solid var(--navy-900);
   transform:rotate(-45deg);box-shadow:0 4px 10px rgba(0,0,0,.35)}
 

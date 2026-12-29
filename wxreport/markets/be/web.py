@@ -17,7 +17,7 @@ from ... import BRAND, check, orders, site
 from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
-from ...snapshot import Snapshot, SourceUnavailable
+from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)
@@ -198,7 +198,7 @@ def register(app: FastAPI, ctx) -> None:
                "event_time": None}
         snap = Snapshot.open(req, root=order_dir(cfg, o["id"]) / "snapshots")
         try:
-            loc = geocode.locate(snap, v["address"], flat, flon)
+            loc = geocode.locate(snap, v["address"], flat, flon, timeout=ORDER_TIMEOUT)
         except geocode.AddressNotFound:
             return fail("address_not_found", t(
                 "Adresse introuvable en Belgique. Choisissez une suggestion, ajoutez le code postal et la commune, ou "

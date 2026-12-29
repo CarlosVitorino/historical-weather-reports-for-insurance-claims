@@ -119,13 +119,52 @@
   function pinIcon() {
     return L.divIcon({ className: "", html: '<div class="pin"></div>', iconSize: [22, 22], iconAnchor: [11, 26] });
   }
+  /* Skeleton: the map box shimmers until its first tiles are in (or after 8 s, whatever happens). */
+  function loading(el, layer) {
+    if (!el) return;
+    el.classList.add("map-loading");
+    var done = function () { el.classList.remove("map-loading"); };
+    layer.once("load", done);
+    setTimeout(done, 8000);
+  }
   function getJSON(url) { return fetch(url).then(function (r) { return r.json(); }); }
+
+  /* ---------- busy buttons: the next step can take a few seconds (address check, payment page) ---------- */
+  var LANG = (document.documentElement.lang || "en").slice(0, 2);
+  var BUSY = {
+    en: ["Preparing your order…", "Opening secure payment…"],
+    fr: ["Préparation de votre commande…", "Ouverture du paiement sécurisé…"],
+    nl: ["Uw bestelling wordt voorbereid…", "Beveiligde betaling wordt geopend…"]
+  }[LANG] || ["Preparing your order…", "Opening secure payment…"];
+  function markBusy(f) {
+    var b = f.querySelector("button[type=submit]");
+    if (!b || b.disabled) return;
+    b.dataset.label = b.textContent;
+    b.textContent = f.id === "order-form" ? BUSY[0] : BUSY[1];
+    b.disabled = true;
+    b.setAttribute("aria-busy", "true");
+  }
+  /* A submit that a form's own handler holds back (the order form resolving a typed address) marks itself busy
+     when it really sends. Only POST forms: the free check (GET) has its own loading view. */
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!e.defaultPrevented && (f.getAttribute("method") || "").toLowerCase() === "post") markBusy(f);
+  });
+  window.addEventListener("pageshow", function (e) {   // back from the payment page: the button works again
+    if (!e.persisted) return;
+    Array.prototype.forEach.call(document.querySelectorAll("button[aria-busy=true]"), function (b) {
+      b.textContent = b.dataset.label || b.textContent;
+      b.disabled = false;
+      b.removeAttribute("aria-busy");
+    });
+  });
 
   /* ---------- confirm page: show where the report will be centred ---------- */
   var cm = document.getElementById("confirm-map");
   if (cm && window.L) {
     var c = [parseFloat(cm.dataset.lat), parseFloat(cm.dataset.lon)];
     var cls = layers();
+    loading(cm, cls[T.map]);
     var m0 = L.map(cm, { scrollWheelZoom: false, layers: [cls[T.map]] }).setView(c, 17);
     viewToggle(m0, cls);
     L.marker(c, { icon: pinIcon(), interactive: false }).addTo(m0);
@@ -148,6 +187,7 @@
   wrap.hidden = false;
 
   var ls = layers();
+  loading(document.getElementById("map"), ls[T.map]);
   map = L.map("map", { layers: [ls[T.map]], scrollWheelZoom: false }).setView(START, START_ZOOM);
   viewToggle(map, ls);
   map.on("click", function (e) { movePin(e.latlng, true); });
@@ -285,7 +325,7 @@
       input.focus();
       return;
     }
-    locateText().then(function (ok) { if (ok) form.submit(); else input.focus(); });
+    locateText().then(function (ok) { if (ok) { markBusy(form); form.submit(); } else input.focus(); });
   });
 
   if (lat.value && lon.value) {                  // returning with an error: restore the pin

@@ -67,7 +67,7 @@ def env(tmp_path, monkeypatch):
                   resend_api_key="", admin_password="pw", fake_payments=True)
     monkeypatch.setattr(requests, "post", lambda *a, **k: pytest.fail("no network in tests"))
     loc = ctx_for("fr").loc
-    monkeypatch.setattr(geocode, "locate", lambda snap, address, lat=None, lon=None: loc)
+    monkeypatch.setattr(geocode, "locate", lambda snap, address, lat=None, lon=None, **kw: loc)
     monkeypatch.setattr(geocode, "find", lambda q: {"label": ADDRESS, "lat": loc.lat, "lon": loc.lon})
     monkeypatch.setattr(be_check, "read", lambda root, lat, lon, day: ctx_for("fr").stations)
     real = be_report.gather
