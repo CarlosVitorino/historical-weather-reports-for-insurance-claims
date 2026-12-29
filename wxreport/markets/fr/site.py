@@ -281,20 +281,20 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
                       for x, c in art["rows" + sfx])
         what = f"""<section id="contenu"><div class="wrap">
 <div class="section-head"><p class="eyebrow">{t("Ce que vous obtenez", "What you get")}</p><h2>{t("Les réponses aux trois questions de tout sinistre météo.", "Answers to the three questions every weather claim asks.")}</h2></div>
-<div class="grid3">
-<article class="q"><div class="vis">{art["wind" + sfx]}<div class="vis-cap">{escape(art["wind_cap" + sfx])}</div></div>
+<div class="grid3" data-tabs>
+<article class="q" data-tab="{t("Vent", "Wind")}"><div class="vis">{art["wind" + sfx]}<div class="vis-cap">{escape(art["wind_cap" + sfx])}</div></div>
 <h3>{t("Quelle était la force du vent ?", "How strong was the wind?")}</h3><p>{t(
     "Rafales, vent moyen, pluie et température mesurés heure par heure aux stations Météo-France les plus proches. "
     "Chaque mesure nomme sa station, sa distance et sa direction.",
     "Gusts, mean wind, rain and temperature measured hour by hour at the nearest Météo-France stations. Each reading "
     "names its station, its distance and its direction.")}</p></article>
-<article class="q"><div class="vis">{art["rain" + sfx]}<div class="vis-cap">{escape(art["rain_cap" + sfx])}</div></div>
+<article class="q" data-tab="{t("Pluie", "Rain")}"><div class="vis">{art["rain" + sfx]}<div class="vis-cap">{escape(art["rain_cap" + sfx])}</div></div>
 <h3>{t("Combien de pluie chez vous ?", "How much rain fell at your home?")}</h3><p>{t(
     "La pluie tombée sur votre adresse même, heure par heure, d'après la réanalyse radar et pluviomètres de "
     "Météo-France (maille de 1 km), avec les pluviomètres proches.",
     "The rain that fell on your address itself, hour by hour, from Météo-France's radar and rain-gauge reanalysis "
     "(1 km grid), with the nearby gauges.")}</p></article>
-<article class="q"><div class="vis"><div class="rows">{obs}</div></div>
+<article class="q" data-tab="{t("Signalé", "Reported")}"><div class="vis"><div class="rows">{obs}</div></div>
 <h3>{t("Qu'a signalé Météo-France ?", "What did Météo-France report?")}</h3><p>{t(
     "Les vigilances en vigueur dans le département, la grêle, les orages, le verglas et le brouillard observés par les "
     "stations principales, et les arrêtés de catastrophe naturelle.",

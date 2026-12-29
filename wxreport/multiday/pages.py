@@ -77,7 +77,6 @@ STYLE = """<style>
 @media (max-width:1040px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
   .md-order .md-inside{margin-top:0}}
-@media (max-width:640px){.md-uses,.md-others{grid-template-columns:minmax(0,1fr)}.md-pages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>"""
 
 # Keeps the "n days" pill and the last day's limits in step with the first day (31 days at most). The server checks

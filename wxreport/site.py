@@ -876,14 +876,6 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qc-sticky .btn{margin-left:auto;padding:10px 14px;font-size:.88rem}
 .qc-sticky[hidden]{display:none}
 @media (min-width:761px){.qc-sticky{display:none!important}}
-/* Phones: a row of cards scrolls sideways instead of stacking into a long page (the next card peeks in). */
-@media (max-width:700px){
-  .grid3,.rt-grid:not(.rt-compact),.cmp-cards,.rs-who,.rs-guides .glist{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
-    margin-left:calc(-1 * var(--gutter));margin-right:calc(-1 * var(--gutter));padding:4px var(--gutter) 14px;scroll-padding:0 var(--gutter);scrollbar-width:none;
-    -webkit-overflow-scrolling:touch}
-  .grid3::-webkit-scrollbar,.rt-grid::-webkit-scrollbar,.cmp-cards::-webkit-scrollbar,.rs-who::-webkit-scrollbar,.rs-guides .glist::-webkit-scrollbar{display:none}
-  .grid3>*,.rt-grid:not(.rt-compact)>*,.cmp-cards>*,.rs-who>*,.rs-guides .glist>*{flex:0 0 84%;min-width:0;scroll-snap-align:start}
-}
 .vr-head h1{margin:6px 0 4px}
 .vr-head>p:last-child{margin:0;color:var(--muted);max-width:var(--measure)}
 .vr-verdict{display:flex;gap:14px;align-items:flex-start;margin:22px 0 16px;padding:18px 20px;border-radius:var(--r-lg);
@@ -1012,6 +1004,136 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .vr-again .qcw{padding:0 12px}
 }
 }
+/* ===== Phone base (docs/mobile-guide.md). Two breakpoints only: phone <=640px, tablet <=960px. =====
+   Every phone rule for a shared component lives here, after the component's own rules, so a page never writes
+   its own phone CSS. The JavaScript half (static/phone.js) builds the tabs, the compare switch, "show all", the
+   picture-strip counter and the action bar; without it every block still shows, stacked. */
+.m-seg,.m-count,.m-showall,.m-bar,.m-jump{display:none}
+@media (max-width:640px){
+  :root{--section:40px;--section-head:16px}
+  body{font-size:16px}
+  h2{font-size:1.45rem;line-height:1.14}
+  .eyebrow{font-size:.72rem}
+  /* sections: 40px apart, title 16px above its content */
+  section,.rs{padding:var(--section) 0}
+  .section-head,.rs .section-head{margin-bottom:var(--section-head);gap:8px}
+  .section-head .lede{font-size:.98rem}
+  /* hero: one screen. Eyebrow, title, the lede's first sentence, the form, one trust line. */
+  .hero-main{padding-top:24px;padding-bottom:28px;gap:24px}
+  .hero h1{font-size:2.05rem;line-height:1.05;margin:10px 0 12px}
+  .hero .lede{font-size:1rem;margin:0}
+  .lede-more,.hero .assure,.hero-strip,.rh-up,.qc-under a.qc-direct{display:none}
+  .hero-check{margin-top:18px}
+  .qc-under{margin-top:12px}
+  /* proof card: the sample, compact */
+  #hero-map{height:200px}
+  .mc-legend{display:none}
+  .facts div:nth-child(n+3){display:none}
+  .facts dt{font-size:.68rem}
+  .rp-chart svg{max-height:150px}
+  /* tabs (.m-tabs, built by phone.js from [data-tabs]) */
+  .m-seg{display:flex;gap:3px;padding:3px;margin:0 0 12px;background:var(--navy-100);border-radius:var(--r-sm)}
+  .m-seg button{flex:1 1 0;min-width:0;min-height:40px;margin:0;padding:4px 6px;border:0;border-radius:var(--r-xs);background:none;
+    font:500 .86rem/1.2 var(--sans);color:var(--muted);cursor:pointer}
+  .m-seg button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(7,17,31,.12)}
+  .m-tabs>:not(.m-on){display:none}
+  .grid3{gap:0}.q{padding:16px;gap:12px}.q .vis{padding:12px}
+  .also{display:block;margin-top:14px;font-size:.88rem;line-height:1.5}
+  .also span.t{display:inline;padding:0;border:0;background:none;font-size:inherit;color:var(--body)}
+  .also span.t+span.t:before{content:" · ";color:var(--faint)}
+  .also>span:first-child{margin-right:4px}
+  /* row list: report cards, who uses it, related guides */
+  .rt-grid,.rt-three,.rt-compact{display:grid;grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--rule);
+    border-radius:var(--r-lg);overflow:hidden}
+  .rt-card{display:grid;grid-template-columns:56px minmax(0,1fr) 16px;grid-template-rows:auto auto;column-gap:12px;align-items:center;
+    padding:10px 12px;min-height:72px;border:0;border-radius:0;background:none;box-shadow:none;transform:none!important;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238a96a5' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") right 12px center no-repeat}
+  .rt-card+.rt-card{border-top:1px solid var(--rule)}
+  .rt-card:hover{box-shadow:none;background-color:var(--paper)}
+  .rt-ph{display:contents}
+  .rt-ph:after{content:none}
+  .rt-ph img{grid-column:1;grid-row:1/3;width:56px;height:56px;border-radius:var(--r-sm);transform:none!important}
+  .rt-ph b,.rt-compact .rt-ph b{position:static;grid-column:2;grid-row:1;align-self:end;color:var(--ink);font-size:.98rem;line-height:1.3}
+  .rt-body,.rt-compact .rt-body{grid-column:2;grid-row:2;align-self:start;display:block;padding:0;font-size:.86rem}
+  .rt-text,.rt-compact .rt-text{display:block;min-height:0;color:var(--muted);font-weight:400;line-height:1.35}
+  .rt-when,.rt-link{display:none}
+  .rt-credit{margin-top:10px}
+  .rs-who,.glist,.rs-guides .glist,.article .glist{display:grid;grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--rule);
+    border-radius:var(--r-lg);overflow:hidden}
+  .rs-who li{padding:12px 14px;border:0;border-radius:0;background:none}
+  .rs-who li+li,.glist li+li{border-top:1px solid var(--rule)}
+  .rs-who h3{font-size:.98rem;margin:0}
+  .rs-who p{margin:2px 0 0;font-size:.88rem;line-height:1.45}
+  .glist a,.rs-guides .glist a{padding:12px 36px 12px 14px;border:0;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238a96a5' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") right 12px center no-repeat}
+  .glist b{font-size:.98rem;margin:0 0 2px}
+  .glist span{display:block;font-size:.86rem;line-height:1.4;color:var(--muted)}
+  .rs-guides{margin-top:28px;padding-top:20px}
+  /* compare: one table; phone.js shows our column and one other at a time (.m-off hides the rest) */
+  .compare{display:table;font-size:.86rem}
+  .compare th,.compare td{padding:10px 8px;vertical-align:top}
+  .compare td:first-child{width:auto;padding-left:12px}
+  .compare thead th{font-size:.78rem;line-height:1.25}
+  .compare .m-off{display:none}
+  .compare .yes:before,.compare .no:before{width:16px;height:16px;background-size:16px}
+  .cmp-cards{display:none!important}
+  /* steps, lists */
+  .steps{gap:14px}.steps li:before{width:26px;height:26px;font-size:.8rem}
+  .rc-list{margin-top:14px;gap:8px}
+  .rs-pages{max-width:300px}
+  .rs-limits{padding:2px 16px}.rs-limits li{padding:11px 0 11px 22px}
+  /* fold and show all */
+  .faq details{padding:14px 0}
+  .m-hide{display:none!important}
+  .m-showall{display:inline-flex;align-items:center;min-height:44px;margin:14px 0 0;padding:0 18px;border:1px solid var(--rule);
+    border-radius:var(--r-pill);background:#fff;font:500 .9rem var(--sans);color:var(--ink);cursor:pointer}
+  /* picture strip: the only sideways scroller */
+  .gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px var(--gutter) 6px;scrollbar-width:none;
+    margin:0 calc(-1 * var(--gutter));scroll-padding:0 var(--gutter)}
+  .gallery::-webkit-scrollbar{display:none}
+  .gallery a{flex:0 0 46%;scroll-snap-align:start}
+  .rs .md-pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px var(--gutter) 6px;scrollbar-width:none;
+    margin:0 calc(-1 * var(--gutter));scroll-padding:0 var(--gutter)}
+  .rs .md-pages::-webkit-scrollbar{display:none}
+  .rs .md-pages a{flex:0 0 42%;scroll-snap-align:start}
+  .m-count{display:flex;align-items:center;justify-content:space-between;margin:8px 0 0;font-size:.86rem;color:var(--muted)}
+  .m-count span{display:flex;gap:8px}
+  .m-count button{width:40px;height:40px;margin:0;padding:0;border:1px solid var(--rule);border-radius:50%;background:#fff;color:var(--ink);
+    font-size:1.1rem;cursor:pointer}
+  .actions-row{margin-top:16px}
+  /* closing band: a line and one button back to the hero form (when the page has one) */
+  .cta{padding:var(--section) 0}
+  .cta p{margin-bottom:18px}
+  .m-hero-form .cta-check .qcw{display:none}
+  .m-hero-form .cta-check .m-jump{display:flex;width:100%;max-width:420px;margin:0 auto}
+  /* action bar */
+  .m-bar{display:flex;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:900;align-items:center;
+    gap:10px;padding:10px 10px 10px 14px;border-radius:var(--r-md);background:var(--navy-900);color:#e4ebf3;font-size:.86rem;line-height:1.3;
+    box-shadow:0 8px 28px rgba(7,17,31,.35);transition:transform .2s,opacity .2s}
+  .m-bar b{display:block;color:#fff;font-size:.92rem}
+  .m-bar .btn{flex:none;margin-left:auto;padding:11px 16px;font-size:.92rem}
+  .m-bar[data-off]{transform:translateY(130%);opacity:0;pointer-events:none}
+  /* day list: the multi-day table as rows (no sideways scroll); .md-tbl-wrap outranks the page's own table rules */
+  .md-tbl-wrap{overflow:visible}
+  .md-tbl-wrap .md-tbl{min-width:0;font-size:.86rem}
+  .md-tbl-wrap .md-tbl tr{display:grid;grid-template-columns:4.9rem repeat(4,minmax(0,1fr));column-gap:4px;padding:8px 12px;border-bottom:1px solid var(--rule)}
+  .md-tbl-wrap .md-tbl tbody tr:last-child{border-bottom:0}
+  .md-tbl-wrap .md-tbl th,.md-tbl-wrap .md-tbl td{padding:0;border:0;white-space:normal}
+  .md-tbl-wrap .md-tbl thead th{font-size:.64rem;padding:0}
+  .md-tbl-wrap .md-tbl th:last-child{display:none}
+  .md-tbl-wrap .md-tbl td:first-child{color:var(--ink);font-weight:600}
+  .md-tbl-wrap .md-tbl td:last-child{grid-column:1/-1;padding-top:4px}
+  .md-tbl-wrap .md-tbl td:last-child:empty{display:none}
+  /* cards that explain who a report is for, or the alternatives: compact, one column */
+  .rs .md-uses,.rs .md-others{grid-template-columns:minmax(0,1fr);gap:10px}
+  .rs .md-uses li,.rs .md-others div{padding:14px 16px}
+  .rs .md-uses p,.rs .md-others p{font-size:.9rem;line-height:1.5}
+  /* footer: compact */
+  footer{padding:28px 0 32px;font-size:.84rem}
+  footer .wrap{gap:14px}
+  footer .links{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+  footer .links a{display:flex;align-items:center;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce){.m-bar{transition:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
 """
 
@@ -1112,7 +1234,30 @@ def layout(title: str, body: str, refresh: int | None = None, *, description: st
 {MAP_ASSETS if map_assets else ""}{ANALYTICS if url else ""}<style>{CSS}</style></head><body>
 <header class="top"><div class="wrap"><a class="brand" href="{home}">{LOGO}<span>{BRAND}</span></a>
 <nav>{nav}</nav></div></header>
-<main>{body}</main>{footer}</body></html>"""
+<main>{_phone_lede(body)}</main>{footer}<script defer src="{asset("phone.js")}"></script></body></html>"""
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9«\"(])")
+
+
+def _phone_lede(body: str) -> str:
+    """The hero's lede on a phone: its first sentence only (docs/mobile-guide.md). The rest is wrapped in
+    .lede-more, which the phone CSS hides, so every dark hero fits one screen without a second copy of the text."""
+    at = body.find('<section class="hero')
+    if at < 0:
+        return body
+    m = re.compile(r'<p class="lede">(.*?)</p>', re.S).search(body, at, at + 4000)
+    if not m:
+        return body
+    text = m.group(1)
+    cut = _SENTENCE_END.search(text)
+    if not cut:
+        return body
+    head, rest = text[:cut.start()], text[cut.end():]
+    if head.count("<") != head.count(">") or head.count("<a") != head.count("</a>"):   # never split inside a tag or link
+        return body
+    lede = f'<p class="lede">{head} <span class="lede-more">{rest}</span></p>'
+    return body[:m.start()] + lede + body[m.end():]
 
 
 CHEVRON = ('<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" '
