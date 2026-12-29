@@ -248,6 +248,7 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .btn-ghost{background:#fff;color:var(--navy-800);border:1px solid #c6d0db}.btn-ghost:hover{border-color:var(--navy-700)}
 .top .btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:var(--r-sm);font-size:.88rem;line-height:1}   /* the height of the region menu */
 .btn-block{width:100%}
+.btn[aria-busy=true]{opacity:.7;cursor:progress}
 .linkbtn{background:none;border:0;padding:0;font:500 .88rem var(--sans);color:var(--sky);cursor:pointer;
   display:inline-flex;align-items:center;gap:6px}
 .linkbtn:hover{text-decoration:underline}

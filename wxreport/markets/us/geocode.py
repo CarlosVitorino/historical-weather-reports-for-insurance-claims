@@ -19,6 +19,21 @@ STATE_FIPS = {
 }
 
 
+# IANA zones used inside the US (states, DC and Puerto Rico): an offline first test that a point is in the US, so the
+# order step needn't wait for the Census county lookup. Canada, Mexico and the sea have other zones.
+US_TIMEZONES = frozenset({
+    "America/New_York", "America/Detroit", "America/Kentucky/Louisville", "America/Kentucky/Monticello",
+    "America/Indiana/Indianapolis", "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Indiana/Marengo",
+    "America/Indiana/Petersburg", "America/Indiana/Vevay", "America/Indiana/Tell_City", "America/Indiana/Knox",
+    "America/Chicago", "America/Menominee", "America/North_Dakota/Center", "America/North_Dakota/New_Salem",
+    "America/North_Dakota/Beulah", "America/Denver", "America/Boise", "America/Phoenix", "America/Los_Angeles",
+    "America/Anchorage", "America/Juneau", "America/Sitka", "America/Metlakatla", "America/Yakutat", "America/Nome",
+    "America/Adak", "Pacific/Honolulu", "America/Puerto_Rico",
+})
+
+ORDER_TIMEOUT = 6   # seconds the order step waits for a Census address match, in one attempt
+
+
 class AddressNotFound(Exception):
     pass
 
@@ -44,19 +59,33 @@ def _county(geos: dict) -> tuple[str | None, str | None, str | None]:
     return c.get("NAME"), STATE_FIPS.get(c.get("STATE")), c.get("GEOID")
 
 
-def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None) -> Location:
+def in_us_zone(lat: float, lon: float) -> bool:
+    try:
+        return timezone_for(lat, lon) in US_TIMEZONES
+    except ValueError:
+        return False
+
+
+def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None,
+           with_county: bool = True, timeout: float | None = None) -> Location:
+    """with_county=False: for given coordinates, skip the Census county lookup (the report does it later, in the same
+    snapshot). timeout: one attempt of at most that many seconds instead of the patient default, for a buyer waiting
+    on the order step."""
     params = {"benchmark": BENCHMARK, "vintage": VINTAGE, "layers": "Counties", "format": "json"}
+    quick = {"timeout": timeout, "retry": False} if timeout else {}
     if lat is not None and lon is not None:
+        if not with_county:
+            return Location(address, None, lat, lon, timezone_for(lat, lon), None, None, None, "operator")
         try:
             data = snap.fetch_json("census_coordinates", f"{CENSUS}/geographies/coordinates",
-                                   {**params, "x": f"{lon:.6f}", "y": f"{lat:.6f}"})
+                                   {**params, "x": f"{lon:.6f}", "y": f"{lat:.6f}"}, **quick)
             county, state, fips = _county(data["result"].get("geographies"))
         except (SourceUnavailable, KeyError, ValueError):
             county = state = fips = None
         return Location(address, None, lat, lon, timezone_for(lat, lon), county, state, fips, "operator")
 
     data = snap.fetch_json("census_address", f"{CENSUS}/geographies/onelineaddress",
-                           {**params, "address": address})
+                           {**params, "address": address}, **quick)
     matches = data.get("result", {}).get("addressMatches") or []
     if not matches:
         raise AddressNotFound(

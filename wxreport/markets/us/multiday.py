@@ -16,7 +16,7 @@ from ...snapshot import Snapshot, SourceUnavailable, report_id
 from ...timewin import LocalDay, local_day
 from . import ID_PREFIX, MULTIDAY_PATH
 from . import site as us_site
-from .geocode import AddressNotFound, locate as us_locate
+from .geocode import ORDER_TIMEOUT, AddressNotFound, in_us_zone, locate as us_locate
 from .report import MIN_DATE
 from .sources import ghcnh, nws
 from .standard import PUBLIC_DOMAIN
@@ -39,14 +39,18 @@ def request_of(address: str, start: str, end: str, lat, lon) -> dict:
 def locate(root: Path, address: str, lat: float | None, lon: float | None) -> Located:
     snap = Snapshot.open(request_of(address, "locate", "", lat, lon), root=root)
     try:
-        loc = us_locate(snap, address, lat, lon)
+        if lat is not None and lon is not None and not in_us_zone(lat, lon):
+            raise OutsideMarket(f"{lat}, {lon}")
+        # No waiting on the Census county lookup for a point: the report does it (see the one-day order step).
+        loc = us_locate(snap, address, lat, lon, with_county=False, timeout=ORDER_TIMEOUT)
     except AddressNotFound as e:
         raise MDNotFound(address) from e
     except SourceUnavailable as e:
         raise AddressServiceDown(str(e)) from e
-    if loc.county is None:
+    if loc.method == "census" and loc.county is None:
         raise OutsideMarket(f"{loc.lat}, {loc.lon}")
-    return Located(loc.lat, loc.lon, loc.matched_address or address, f"{loc.county}, {loc.state}", loc.tz, loc.method)
+    return Located(loc.lat, loc.lon, loc.matched_address or address,
+                   f"{loc.county}, {loc.state}" if loc.county else "", loc.tz, loc.method)
 
 
 def warnings(snap: Snapshot, lat: float, lon: float, window: LocalDay) -> tuple[list[Warning], str | None]:

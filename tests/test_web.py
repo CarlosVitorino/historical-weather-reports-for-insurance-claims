@@ -45,7 +45,7 @@ def env(tmp_path, monkeypatch):
         return FakeResp(200, {"id": "email_1"})
 
     monkeypatch.setattr(requests, "post", fake_post)
-    monkeypatch.setattr(us_web, "locate", lambda snap, address, lat=None, lon=None: LOC)
+    monkeypatch.setattr(us_web, "locate", lambda snap, address, lat=None, lon=None, **kw: LOC)
     monkeypatch.setattr(us_report, "gather", lambda *a, **k: gather(ADDR, DAY, root=FIXTURES, offline=True))
     app = web.create_app(cfg)
     yield app, TestClient(app), posts
@@ -164,14 +164,15 @@ def test_pin_only_order(env, monkeypatch):
     app, client, _ = env
     seen = {}
 
-    def fake_locate(snap, address, lat=None, lon=None):
-        seen.update(address=address, lat=lat, lon=lon)
+    def fake_locate(snap, address, lat=None, lon=None, **kw):
+        seen.update(address=address, lat=lat, lon=lon, **kw)
         return Location(address, None, lat, lon, "America/Indiana/Indianapolis", "Monroe County", "IN", "18105",
                         "operator")
     monkeypatch.setattr(us_web, "locate", fake_locate)
     r = client.post("/order", data={"address": "", "lat": "39.17", "lon": "-86.53", "loss_date": DAY,
                                     "email": "a@b.co"}, follow_redirects=False)
     assert r.status_code == 303 and seen["lat"] == 39.17
+    assert seen["with_county"] is False and seen["timeout"]   # the buyer doesn't wait for the county lookup
     oid = r.headers["location"].split("/")[2]
     o = app.state.store.get(oid)
     assert o["address"].startswith("Map pin at 39.17") and o["site_lat"] == 39.17
@@ -340,3 +341,32 @@ def test_no_directory_badges(env):
         for site_ in ("startuptrusted.com", "findly.tools", "saasgrow.app"):
             assert site_ not in page, (path, site_)
     assert client.get("/press").status_code == 404
+
+
+def test_pin_order_skips_county_lookup_and_rejects_points_outside_the_us(env, monkeypatch):
+    """The order step answers without the Census county lookup (3-5 s, more when Census is slow): the county is left
+    to the report, and an offline time-zone test keeps out points outside the US."""
+    from wxreport.markets.us import geocode as us_geocode
+    app, client, _ = env
+    monkeypatch.setattr(us_web, "locate", us_geocode.locate)
+
+    def no_network(*a, **k):
+        raise AssertionError("the order step must not call Census for a point")
+    monkeypatch.setattr(requests, "get", no_network)
+    r = client.post("/order", data={"address": "Plano, TX", "lat": "33.039760", "lon": "-96.645293",
+                                    "loss_date": DAY, "email": "a@b.co"}, follow_redirects=False)
+    assert r.status_code == 303
+    o = app.state.store.get(r.headers["location"].split("/")[2])
+    assert o["county"] is None and o["site_lat"] == 33.03976
+    page = client.get(r.headers["location"]).text
+    assert "None" not in page and "map pin at 33.03976, -96.64529" in page
+
+    r = client.post("/order", data={"address": "Toronto", "lat": "43.65", "lon": "-79.38", "loss_date": DAY,
+                                    "email": "a@b.co"})
+    assert "in the US. Reports cover US locations only" in r.text
+
+
+def test_us_zone_test():
+    from wxreport.markets.us.geocode import in_us_zone
+    assert in_us_zone(33.04, -96.65) and in_us_zone(21.3, -157.8) and in_us_zone(18.4, -66.1)
+    assert not in_us_zone(43.65, -79.38) and not in_us_zone(32.5, -117.0) and not in_us_zone(30, -60)

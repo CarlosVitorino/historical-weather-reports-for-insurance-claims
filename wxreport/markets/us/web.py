@@ -20,6 +20,7 @@ from ...snapshot import Snapshot, SourceUnavailable
 from ...timewin import local_day, timezone_for
 from . import check as us_check, checkdata, content as us_content, legal as us_legal, report_pages, reporttypes
 from . import seo as us_seo, site as us_site, storm_pages, storms
+from . import geocode as us_geocode
 from .geocode import AddressNotFound, find, locate, where
 from .report import MIN_DATE
 from .suggest import reverse, suggest
@@ -415,22 +416,26 @@ def register(app: FastAPI, ctx) -> None:
         request_ = {"address": v["address"], "date": day.isoformat(), "lat": flat, "lon": flon}
         snap = Snapshot.open(request_, root=order_dir(cfg, o["id"]) / "snapshots")
         try:
-            loc = locate(snap, v["address"], flat, flon)
+            # With a point (the form's pin, or the free check's), the buyer doesn't wait for the Census county
+            # lookup: an offline time-zone test keeps out points outside the US, and the report looks the county up
+            # in this same snapshot. A typed address without a point still needs Census, in one short attempt.
+            if flat is not None and not us_geocode.in_us_zone(flat, flon):
+                return fail("outside_us", "Those coordinates aren't in the US. Reports cover US locations only.", True)
+            loc = locate(snap, v["address"], flat, flon, with_county=False, timeout=us_geocode.ORDER_TIMEOUT)
         except AddressNotFound:
             return fail("address_not_found", "We couldn't match that address in the US Census address file. Pick "
                         "it from the suggestions, add the city, state and ZIP code, or place a pin on the map.", True)
         except SourceUnavailable:
             return fail("geocoder_down", "The US Census address service didn't respond. Please try again in a "
                         "minute, or enter the property's coordinates below.", True)
-        if loc.county is None:
-            return fail("outside_us", "Those coordinates aren't inside a US county. Reports cover US locations only.",
-                        True)
+        if loc.method == "census" and loc.county is None:
+            return fail("outside_us", "That address isn't inside a US county. Reports cover US locations only.", True)
         if local_day(day, loc.tz).end_utc > datetime.now(timezone.utc):
             return fail("date_not_over", "That date hasn't ended yet at that address. Reports cover completed "
                         "past days only.")
         store.update(o["id"], lat=loc.lat if flat is not None else None, lon=loc.lon if flon is not None else None,
                      matched_address=loc.matched_address or v["address"],
-                     county=f"{loc.county}, {loc.state}", site_lat=loc.lat, site_lon=loc.lon)
+                     county=f"{loc.county}, {loc.state}" if loc.county else None, site_lat=loc.lat, site_lon=loc.lon)
         store.log("form_submit", request.state.vid, o["id"], method=loc.method)
         return RedirectResponse(US.confirm_path(o["id"], o["token"]), status_code=303)
 
@@ -452,7 +457,7 @@ def register(app: FastAPI, ctx) -> None:
         cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}" role="img" '
                 f'aria-label="Map of the report location"></div>') if lat is not None else ""
         return inner_page("Confirm your report", "Confirm your report", f"""<div class="panel">{cmap}<dl>
-<dt>Location</dt><dd><b>{escape(o['matched_address'])}</b><br><span class="fine">{escape(o['county'] or '')} · {how}</span></dd>
+<dt>Location</dt><dd><b>{escape(o['matched_address'])}</b><br><span class="fine">{escape(o['county'] + ' · ') if o['county'] else ''}{how}</span></dd>
 <dt>Report</dt><dd>{escape(kind.name)}</dd>
 <dt>{escape(kind.date_label)}</dt><dd>{d:%B} {d.day}, {d.year}{at}</dd><dt>Deliver to</dt><dd>{escape(o['email'])}</dd>
 <dt>Price</dt><dd><b>{price}</b> · one report, no subscription</dd></dl>{unavailable}
