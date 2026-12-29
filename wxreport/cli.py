@@ -196,31 +196,35 @@ def fr_wind_cmd(action: str, deps: list[str] | None) -> int:
     return 0
 
 
-def _check_market(cfg, m, mode: str) -> tuple[list[str], list[str]]:
-    """The creem product that charges a market's report: set, one-time, in the market's currency, at the shown price."""
-    env = f"CREEM_PRODUCT_ID{m.env_suffix}"
-    if not cfg.product_id(m.code):
-        if m.primary:
+def _check_market(cfg, m, mode: str, product: str = "") -> tuple[list[str], list[str]]:
+    """The creem product that charges a market's report (or its multi-day report): set, one-time, in the market's
+    currency, at the shown price."""
+    md = product == config.MULTIDAY
+    env = f"CREEM_{'MULTIDAY_' if md else ''}PRODUCT_ID{m.env_suffix}"
+    price_env = f"{'MULTIDAY_' if md else ''}PRICE_CENTS{m.env_suffix}"
+    what = f"{m.name} multi-day" if md else m.name
+    if not cfg.product_id(m.code, product):
+        if m.primary and not md:
             return [f"{env} must be set"], []
-        return [], [f"{m.name} ({m.prefix}): {env} not set, its orders cannot be paid"]
+        return [], [f"{what}{f' ({m.prefix})' if m.prefix else ''}: {env} not set, its orders cannot be paid"]
     if not (cfg.creem_api_key and cfg.creem_webhook_secret):
         return [], []
     problems = []
     try:
-        prod = payments.get_product(cfg, cfg.product_id(m.code))
+        prod = payments.get_product(cfg, cfg.product_id(m.code, product))
     except payments.PaymentError as e:
-        return [f"creem {mode} {m.name}: {e}"], []
-    note = (f"creem {mode} {m.name}: product {prod.get('name')!r} {prod.get('price')} {prod.get('currency')} "
+        return [f"creem {mode} {what}: {e}"], []
+    note = (f"creem {mode} {what}: product {prod.get('name')!r} {prod.get('price')} {prod.get('currency')} "
             f"({prod.get('billing_type')}, tax {prod.get('tax_mode')}, {prod.get('status')})")
     if str(prod.get("currency") or m.currency).upper() != m.currency:
-        problems.append(f"the {m.name} creem product is in {prod.get('currency')}, not {m.currency}")
-    if prod.get("price") != cfg.price_cents(m.code):
-        problems.append(f"the {m.name} creem product costs {prod.get('price')} but the site shows "
-                        f"PRICE_CENTS{m.env_suffix}={cfg.price_cents(m.code)}")
+        problems.append(f"the {what} creem product is in {prod.get('currency')}, not {m.currency}")
+    if prod.get("price") != cfg.price_cents(m.code, product):
+        problems.append(f"the {what} creem product costs {prod.get('price')} but the site shows "
+                        f"{price_env}={cfg.price_cents(m.code, product)}")
     if prod.get("billing_type") not in (None, "onetime"):
-        problems.append(f"the {m.name} creem product is {prod.get('billing_type')}, not a one-time payment")
+        problems.append(f"the {what} creem product is {prod.get('billing_type')}, not a one-time payment")
     if m.prices_include_tax and prod.get("tax_mode") not in (None, "inclusive"):
-        problems.append(f"the {m.name} creem product adds tax on top of the price the pages show: set its tax to "
+        problems.append(f"the {what} creem product adds tax on top of the price the pages show: set its tax to "
                         "included in the price")
     return problems, [note]
 
@@ -237,9 +241,10 @@ def check(email_to: str | None) -> int:
     if not (cfg.creem_api_key and cfg.creem_webhook_secret):
         problems.append("CREEM_API_KEY and CREEM_WEBHOOK_SECRET must both be set")
     for m in MARKETS.values():
-        p, n = _check_market(cfg, m, mode)
-        problems += p
-        notes += n
+        for product in ("", config.MULTIDAY):
+            p, n = _check_market(cfg, m, mode, product)
+            problems += p
+            notes += n
     if not cfg.email_ready:
         problems.append("RESEND_API_KEY is not set: reports and alerts are not emailed")
     else:

@@ -189,7 +189,7 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         if etype == "checkout.completed" and oid and store.get(oid):
             order = obj.get("order") or {}
             product = order.get("product") or (obj.get("product") or {}).get("id")
-            if product and product not in cfg.products.values():   # another creem product
+            if product and product not in {*cfg.products.values(), *cfg.multiday_products.values()}:  # not ours
                 store.log("webhook_ignored", order_id=oid, event=etype, product=product)
                 return {"ok": True, "ignored": "other product"}
             amount = order.get("amount_paid", order.get("amount"))

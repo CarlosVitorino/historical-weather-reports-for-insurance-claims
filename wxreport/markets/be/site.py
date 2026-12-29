@@ -23,26 +23,45 @@ SAMPLE_MAP = STATIC / "be" / "site-map.json"
 LANG_LABEL = {"fr": "Français", "nl": "Nederlands", "en": "English"}
 # The RMI's own paid document, as its price list states it (www.meteo.be, "Produits et services", read 24/12/2026).
 RMI_PRICE_EUR = 62
-RMI_PRICE_UNTIL = date(2026, 12, 31)
+# When the price was last read on the RMI's page (it said "valid until 31 December 2026"; no 2027 price yet on
+# 27/12/2026). The card names the month it was read, not the validity date, so it doesn't go stale on 1 January.
+RMI_PRICE_SEEN, RMI_PRICE_SEEN_NL, RMI_PRICE_SEEN_EN = "décembre 2026", "december 2026", "December 2026"
 RMI_PHONE_END = date(2026, 10, 1)
+
+# Small line icons for the 2026 card (24px grid, drawn at 15-18px, colour from the text).
+_SVG = ('<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>')
+PHONE_OFF = _SVG.format(s=16, d='<path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 '
+                               '1 1.7 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7c.1.9.3 '
+                               '1.8.6 2.6a2 2 0 0 1-.5 2.1L8.9 10.7"/><path d="M22 2 2 22"/>')
+MAIL_ICON = _SVG.format(s=15, d='<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>')
+BOLT_ICON = _SVG.format(s=15, d='<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>')
+INFO_ICON = _SVG.format(s=14, d='<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>')
 
 # Extras for the Belgian landing page. Tokens only (docs/design-guide.md).
 CSS = """
 .be-law{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:40px;align-items:start}
-.be-law .lede{margin-bottom:18px}
-.be-law ol{margin:0 0 18px;padding-left:1.2em;color:var(--body)}
-.be-law ol li{margin:0 0 8px}
-.be-law blockquote{margin:0 0 18px;padding:14px 18px;border-left:3px solid var(--amber);background:var(--paper);
-  border-radius:0 var(--r-md) var(--r-md) 0;color:var(--ink);font-size:1.02rem}
-.be-law blockquote small{display:block;margin-top:6px;color:var(--muted);font-size:.82rem}
-.be-news{background:#fff;border:1px solid var(--rule);border-radius:var(--r-lg);padding:24px;box-shadow:var(--shadow)}
-.be-news .k{font:500 .72rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 10px}
-.be-news h3{margin:0 0 14px;font-size:1.15rem}
-.be-news ul{list-style:none;margin:0 0 18px;padding:0}
-.be-news li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--rule);font-size:.95rem;color:var(--body)}
-.be-news li:first-child{border-top:0;padding-top:0}
-.be-news li b{flex:0 0 74px;font:600 1.05rem/1.3 var(--sans);color:var(--ink)}
-.be-news .fine{margin:0}
+.be-law blockquote{margin:22px 0 18px;padding:18px 22px;border-left:3px solid var(--amber);background:#fff;
+  border-radius:0 var(--r-md) var(--r-md) 0;color:var(--ink);font-size:1.2rem;line-height:1.45;font-weight:500}
+.be-law blockquote small{display:block;margin-top:8px;color:var(--faint);font-size:.8rem;font-weight:400}
+.be-law-end{margin:0;color:var(--muted)}
+.be-news{background:#fff;border:1px solid var(--rule);border-radius:var(--r-lg);padding:26px;box-shadow:var(--shadow)}
+.be-tag{display:inline-flex;align-items:center;gap:8px;background:#fbeceb;color:var(--red);border-radius:var(--r-pill);
+  padding:6px 12px 6px 10px;font:600 .78rem/1 var(--sans);margin:0 0 14px}
+.be-news h3{margin:0 0 20px;font-size:1.25rem;line-height:1.25;letter-spacing:-.01em}
+.be-duel{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);column-gap:12px;margin:0 0 18px}
+.be-tile{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;align-content:start;border-radius:var(--r-md);padding:16px;border:1px solid var(--rule);background:var(--paper)}
+.be-tile .l{display:block;font:500 .72rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 10px}
+.be-tile b{display:block;font:650 2rem/1 var(--sans);letter-spacing:-.02em;color:var(--muted);white-space:nowrap}
+.be-tile small{display:block;margin:4px 0 12px;color:var(--faint);font-size:.8rem}
+.be-tile .w{display:flex;align-items:center;align-self:end;gap:6px;color:var(--muted);font-size:.85rem}
+.be-tile .w svg{flex:0 0 auto}
+.be-tile.us{background:var(--amber-50);border:1.5px solid var(--amber)}
+.be-tile.us .l{color:var(--amber-ink)}
+.be-tile.us b,.be-tile.us .w{color:var(--ink)}
+.be-foot{display:flex;gap:8px;margin:0;color:var(--faint);font-size:.78rem;line-height:1.5}
+.be-foot svg{flex:0 0 auto;margin-top:2px}
+@media (max-width:400px){.be-news{padding:20px}.be-tile{padding:13px}.be-tile b{font-size:1.6rem}}
 .q .vis.be-pic{padding:0;overflow:hidden;background:#fff}
 .q .vis.be-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .q .vis.be-fit{padding:10px}
@@ -285,27 +304,18 @@ def landing(price: str, lang: str = "fr") -> str:
     law = f"""<section id="loi"><div class="wrap be-law">
 <div><p class="eyebrow">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</p>
 <h2>{t("En Belgique, une tempête se prouve à la station la plus proche.", "In België bewijst u storm aan het dichtstbijzijnde station.", "In Belgium, a storm is proven at the nearest station.")}</h2>
-<p class="lede">{t("Pour une habitation, la garantie tempête de l'assurance incendie suit un arrêté royal. Sa règle est simple, et c'est elle que l'expert regarde en premier.",
-                   "Voor een woning volgt de stormdekking van de brandverzekering een koninklijk besluit. De regel is eenvoudig, en de expert kijkt er eerst naar.",
-                   "For a home, the storm cover of the fire policy follows a Royal Decree. Its rule is simple, and it is what the loss adjuster looks at first.")}</p>
 <blockquote>{t(f"«\u00a0… une pointe de vent d'au moins {THRESHOLD_KMH} km/h à la station de l'IRM la plus proche\u00a0…\u00a0»",
-                f"„… een windstoot van minstens {THRESHOLD_KMH} km/u in het dichtstbijzijnde station van het KMI …”",
-                f"“… a peak gust of at least {THRESHOLD_KMH} km/h at the nearest RMI station …”")}
-<small>{t("Arrêté royal du 24 décembre 1992 (risques simples), tel que repris dans les conditions des contrats. Votre contrat peut être plus favorable.",
-          "Koninklijk besluit van 24 december 1992 (eenvoudige risico's), zoals overgenomen in de polisvoorwaarden. Uw polis kan gunstiger zijn.",
-          "Royal Decree of 24 December 1992 (simple risks), as policy conditions quote it. Your policy may be more generous.")}</small></blockquote>
-<ol><li>{t("Quelle est la station de l'IRM la plus proche de l'adresse ?", "Welk KMI-station ligt het dichtst bij het adres?", "Which RMI station is nearest to the address?")}</li>
-<li>{t("Quelle a été sa plus forte rafale ce jour-là, et à quelle heure ?", "Wat was die dag de hoogste windstoot, en om hoe laat?", "What was its strongest gust that day, and when?")}</li>
-<li>{t(f"Atteint-elle {THRESHOLD_KMH} km/h ? Sinon, une station voisine l'a-t-elle atteint ?", f"Haalt die {THRESHOLD_KMH} km/u? Zo niet, haalde een station in de buurt het wel?", f"Does it reach {THRESHOLD_KMH} km/h? If not, did a nearby station?")}</li></ol>
-<p>{t("Le relevé répond aux trois en première page, avec la carte des stations.", "Het rapport beantwoordt alle drie op de eerste pagina, met de kaart van de stations.", "The report answers all three on page 1, with the station map.")}</p></div>
-<aside class="be-news"><p class="k">{t("Ce qui a changé en 2026", "Wat veranderde in 2026", "What changed in 2026")}</p>
+                f"„… een windstoot van minstens {THRESHOLD_KMH} km/u in het dichtstbijzijnde station van het KMI\u00a0…”",
+                f"“… a peak gust of at least {THRESHOLD_KMH} km/h at the nearest RMI station\u00a0…”")}
+<small>{t("Arrêté royal du 24/12/1992, repris dans les contrats d'assurance incendie.", "Koninklijk besluit van 24/12/1992, overgenomen in de brandpolissen.", "Royal Decree of 24/12/1992, as fire policies quote it.")}</small></blockquote>
+<p class="be-law-end">{t("Le relevé vous dit en première page si c'est le cas, avec la carte des stations.", "Het rapport zegt u op de eerste pagina of dat zo is, met de kaart van de stations.", "The report tells you on page 1 whether it did, with the station map.")}</p></div>
+<aside class="be-news"><p class="be-tag">{PHONE_OFF}{t("Depuis le 1er octobre 2026", "Sinds 1 oktober 2026", "Since 1 October 2026")}</p>
 <h3>{t("L'IRM ne donne plus ces chiffres par téléphone.", "Het KMI geeft deze cijfers niet meer telefonisch.", "The RMI no longer gives these figures by phone.")}</h3>
-<ul><li><b>{t("1/10/2026", "1/10/2026", "1 Oct 2026")}</b><span>{t("Fin de l'information gratuite sur le vent maximal par téléphone.", "Einde van de gratis telefonische info over de maximale wind.", "End of the free phone information on maximum wind.")}</span></li>
-<li><b>{rmi_price}</b><span>{t("L'attestation vent de l'IRM, par e-mail ou par courrier.", "Het windattest van het KMI, per e-mail of post.", "The RMI's wind attestation, by email or post.")}</span></li>
-<li><b>{price}</b><span>{t("Ce relevé, à partir des données ouvertes de l'IRM, en une minute. Ce n'est pas l'attestation de l'IRM.", "Dit rapport, op basis van de open data van het KMI, in een minuut. Het is niet het attest van het KMI.", "This report, from the RMI's open data, in a minute. It is not the RMI's attestation.")}</span></li></ul>
-<p class="fine">{t(f"Tarifs de l'IRM selon sa page « Produits et services », valables jusqu'au {RMI_PRICE_UNTIL:%d/%m/%Y}. Le relevé n'est pas l'attestation de l'IRM : si votre assureur exige celle-ci, demandez-la à l'IRM.",
-                   f"Tarieven van het KMI volgens zijn pagina 'Producten en diensten', geldig tot {RMI_PRICE_UNTIL:%d/%m/%Y}. Het rapport is niet het attest van het KMI: eist uw verzekeraar dat attest, vraag het dan aan het KMI.",
-                   f"RMI prices as listed on its 'Products and services' page, valid until {RMI_PRICE_UNTIL:%d/%m/%Y}. The report is not the RMI's attestation: if your insurer requires that one, ask the RMI.")}</p></aside>
+<div class="be-duel"><div class="be-tile"><span class="l">{t("Attestation de l'IRM", "Attest van het KMI", "RMI attestation")}</span><b>{t(f"{RMI_PRICE_EUR} €", f"€ {RMI_PRICE_EUR}", f"€{RMI_PRICE_EUR}")}</b><small>{t("HTVA", "excl. btw", "excl. VAT")}</small><span class="w">{MAIL_ICON}{t("Par e-mail ou courrier", "Per e-mail of post", "By email or post")}</span></div>
+<div class="be-tile us"><span class="l">{t("Ce relevé", "Dit rapport", "This report")}</span><b>{price}</b><small>{t("TVA comprise", "incl. btw", "incl. VAT")}</small><span class="w">{BOLT_ICON}{t("PDF en une minute", "Pdf in een minuut", "PDF in a minute")}</span></div></div>
+<p class="be-foot">{INFO_ICON}<span>{t(f"Prix affiché sur le site de l'IRM en {RMI_PRICE_SEEN}. Ce relevé n'est pas l'attestation de l'IRM.",
+                   f"Prijs vermeld op de website van het KMI in {RMI_PRICE_SEEN_NL}. Dit rapport is niet het attest van het KMI.",
+                   f"Price shown on the RMI's website in {RMI_PRICE_SEEN_EN}. This report is not the RMI's attestation.")}</span></p></aside>
 </div></section>"""
 
     pic = lambda name, alt_text: (f'<div class="vis be-pic{" be-fit" if name == "chart" else ""}"><img loading="lazy" src="{asset(f"be/part-{name}-{lang}.webp")}" '  # noqa: E731
