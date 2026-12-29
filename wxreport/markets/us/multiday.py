@@ -116,10 +116,37 @@ def price_text(cents: int, lang: str) -> str:
     return f"${cents // 100}.{cents % 100:02d}"
 
 
+USES = {"en": (
+    ("Weather delays on a job site", "Contractors, owners, construction attorneys",
+     "AIA A201 asks a contractor to show the weather was abnormal, and public specs often count days with 0.10 in of "
+     "rain or more. Get each day at the nearest NOAA stations, with those days counted for you."),
+    ("Which storm damaged the roof?", "Homeowners, roofers, public adjusters",
+     "When nobody knows the date, read the weeks before the damage was found: the gusts and the storm warnings of "
+     "every day, so the claim can name the right one."),
+    ("Water damage that built up", "Property managers, landlords, tenants",
+     "A leak or water coming in after a wet spell: the rain of every day of the spell, not only the day the damage "
+     "was found."),
+    ("Freezing nights during the work", "Concrete and roofing contractors, owners",
+     "Nights below 32 °F during a pour or a roofing job, for a warranty question or a dispute over who pays for the "
+     "repair."),
+)}
+
+OTHERS = {"en": (
+    ("NOAA's free records", "Free, your time",
+     "Raw tables station by station: you find the right stations, read the codes and count the days yourself."),
+    ("Storm-history services", "Per report or by subscription",
+     "Mostly hail and storm events for roofers; rarely every day of a period at the nearest stations."),
+    ("A forensic meteorologist", "Much more, days or weeks",
+     "An expert's opinion and testimony, for a case that goes to court."),
+)}
+
+STORY = {"en": "Spring storms in Omaha, with the April 26, 2024 tornadoes"}
+
 SPEC = Spec(market="us", langs=("en",), paths={"en": PATH}, min_date=MIN_DATE, units=IMPERIAL, locate=locate,
             gather=gather, shell=shell, price_text=price_text, report_langs=("en",), warnings=True,
             terms={"en": "/terms"}, single={"en": "/"},
             single_price=lambda cfg, lang: price_text(cfg.price_cents("us"), lang),
             sources="NOAA GHCNh station records and National Weather Service warnings, public domain",
-            lat_ph="39.16955", lon_ph="-86.53493")
+            lat_ph="39.16955", lon_ph="-86.53493", uses=USES, others=OTHERS, story=STORY,
+            source_names="NOAA · National Weather Service")
 

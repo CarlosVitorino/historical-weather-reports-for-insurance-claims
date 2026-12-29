@@ -130,6 +130,10 @@ def test_every_page_shows_the_price_and_the_form(env, code):
         assert r.status_code == 200, path
         assert "29.99" in r.text or "29,99" in r.text, path
         assert 'name="end_date"' in r.text and 'name="loss_date"' in r.text, path
+        assert '<section class="hero md-hero">' in r.text and 'href="#order"' in r.text, path   # one window high
+        pdf = re.search(rf'href="(/static/multiday/{code}-\w\w\.pdf[^"]*)"', r.text)
+        assert pdf and client.get(pdf.group(1)).content.startswith(b"%PDF"), path   # the sample opens
+        assert 'class="md-uses"' in r.text and 'class="md-others"' in r.text, path
 
 
 @pytest.mark.parametrize("home,page", [("/", "/reports/multi-day"), ("/fr", "/fr/releves/plusieurs-jours"),

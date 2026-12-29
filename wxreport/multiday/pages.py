@@ -4,46 +4,70 @@ Every string comes from i18n/<lang>.py; every number goes through pdf.Format, so
 date style of the market's report. The page follows docs/design-guide.md: a dark band (.rx) with .wrap, then
 .rs bands; the confirm and status steps sit in .page.page-form.
 """
+import json
 from datetime import date, timedelta
+from functools import lru_cache
 from html import escape
 
 from .. import SUPPORT_EMAIL, adclicks, site
+from ..assets import STATIC, asset
+from ..brand import mark_svg
 from ..mailer import attachment, esc
 from . import MAX_DAYS, days_between, report_lang
 from .pdf import WORDS, Format, thresholds
 
 LANG_LABEL = {"en": "English", "fr": "Français", "nl": "Nederlands"}
 
-# Scoped to the page (.md-*); radii, widths and colours from the tokens in site.CSS.
+# Scoped to the page (.md-*); the hero is the shared .hero (one window high on desktop), with the shared report card
+# (.rp) showing the public sample. Radii, widths and colours from the tokens in site.CSS.
 STYLE = """<style>
-.md-hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,460px);gap:clamp(28px,5vw,64px);align-items:start}
-.md-hero h1{font-size:clamp(2rem,4.4vw,3.2rem);line-height:1.08;letter-spacing:-.035em}
-.md-hero .lede{max-width:var(--measure)}
-.md-points{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 0;padding:0;list-style:none}
-.md-points li{padding:7px 14px;border:1px solid rgba(255,255,255,.18);border-radius:var(--r-pill);color:#e4ebf3;font-size:.88rem}
-.md-hero .form-card h2{font-size:1.25rem;margin:0 0 14px;color:var(--ink)}
+.md-hero .lede{max-width:34rem}
+.md-hero .assure{color:#a9b8c9}
+.md-story{margin:0;padding:12px 16px 0;color:var(--ink);font-weight:600;font-size:.86rem;letter-spacing:-.01em}
+.md-chart{display:flex;flex-direction:column;padding:6px 12px 4px}
+.md-chart svg{width:100%;height:auto;max-height:clamp(150px,30vh,250px)}
+.md-chart .ax{font:500 10.5px var(--mono);fill:var(--faint)}
+.md-legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:6px 0 4px;list-style:none;font-size:.72rem;color:var(--muted)}
+.md-legend li{display:flex;align-items:center;gap:6px}
+.md-legend i{display:inline-block;width:10px;height:10px;border-radius:var(--r-xs);background:var(--navy-700)}
+.md-legend i.g{border-radius:50%;background:var(--amber)}
+.md-order{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,480px);grid-template-areas:"intro form" "extra form";
+  column-gap:clamp(32px,5vw,72px);align-items:start}
+.md-order>.intro{grid-area:intro}.md-order>.extra{grid-area:extra}.md-order>.form-card{grid-area:form}
+.md-order .form-card{box-shadow:var(--shadow)}
+.md-order .form-card h2{font-size:1.25rem;margin:0 0 14px;color:var(--ink)}
+.md-order .form-card .err{margin:0 0 16px}
+.md-steps{list-style:none;counter-reset:s;margin:28px 0 0;padding:0;display:grid;gap:16px}
+.md-steps li{counter-increment:s;position:relative;padding-left:46px;color:var(--ink);line-height:1.5}
+.md-steps li:before{content:counter(s);position:absolute;left:0;top:-2px;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;background:var(--navy-900);color:#fff;font:600 .85rem/1 var(--sans)}
+.md-inside{list-style:none;margin:32px 0 0;padding:24px 0 0;border-top:1px solid var(--rule);display:grid;gap:10px}
+.md-inside li{position:relative;padding-left:28px;color:var(--body)}
+.md-inside li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
 .md-span{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
 .md-count{flex:none;padding:3px 10px;border-radius:var(--r-pill);background:var(--navy-100);color:var(--navy-800);font:500 .78rem/1.4 var(--mono)}
 .md-count.over{background:var(--amber-50);color:var(--amber-ink)}
-.md-uses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.md-uses li{padding:20px;background:#fff;border:1px solid var(--rule);border-top:3px solid var(--amber);border-radius:var(--r-md)}
-.md-uses b{color:var(--ink)}.md-uses p{margin:6px 0 0;color:var(--muted);font-size:.93rem;line-height:1.55}
-.md-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(28px,5vw,64px);align-items:start}
-.md-tbl-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r-lg);background:#fff;box-shadow:var(--shadow)}
-.md-tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;min-width:520px}
-.md-tbl th,.md-tbl td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
-.md-tbl thead th{font:500 .68rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--paper)}
-.md-tbl tbody tr:last-child td{border-bottom:0}
-.md-tag{display:inline-block;margin:0 4px 0 0;padding:2px 8px;border-radius:var(--r-pill);font-size:.74rem;background:var(--navy-100);color:var(--navy-800)}
-.md-tag.hot{background:var(--amber-50);color:var(--amber-ink)}
-.md-inside{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.md-inside li{position:relative;padding-left:28px;color:var(--ink)}
-.md-inside li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
-.md-compare{margin-top:28px;padding:20px 22px;background:var(--paper);border:1px solid var(--rule);border-radius:var(--r-md);color:var(--body)}
-.md-compare b{color:var(--ink)}
-@media (max-width:1040px){.md-uses{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:900px){.md-hero .wrap,.md-two{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.md-uses{grid-template-columns:minmax(0,1fr)}.md-points li{font-size:.82rem}}
+.md-uses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.md-uses li{padding:24px;background:#fff;border:1px solid var(--rule);border-radius:var(--r-md)}
+.md-uses .who{display:block;margin:0 0 8px;font:500 .7rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-ink)}
+.md-uses b{display:block;color:var(--ink);font-size:1.08rem;letter-spacing:-.015em}
+.md-uses p{margin:8px 0 0;color:var(--muted);line-height:1.6}
+.md-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.md-pages a{display:block;text-decoration:none;color:var(--muted);font-size:.8rem;text-align:center}
+.md-pages img{display:block;width:100%;height:auto;aspect-ratio:1/1.414;object-fit:cover;object-position:top;
+  border:1px solid var(--rule);border-radius:var(--r-sm);background:#fff;box-shadow:var(--shadow);margin-bottom:8px;transition:transform .15s}
+.md-pages a:hover img{transform:translateY(-3px)}
+.md-others{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.md-others div{padding:22px;background:#fff;border:1px solid var(--rule);border-radius:var(--r-md)}
+.md-others div.ours{background:var(--navy-900);border-color:var(--navy-900);color:#c9d5e3}
+.md-others b{display:block;color:var(--ink);letter-spacing:-.01em}.md-others .ours b{color:#fff}
+.md-others .cost{display:block;margin:6px 0 10px;font:500 .78rem/1.4 var(--mono);color:var(--amber-ink)}
+.md-others .ours .cost{color:var(--amber)}
+.md-others p{margin:0;font-size:.92rem;line-height:1.55;color:var(--muted)}.md-others .ours p{color:#c9d5e3}
+@media (max-width:1040px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
+  .md-order .md-inside{margin-top:0}}
+@media (max-width:640px){.md-uses,.md-others{grid-template-columns:minmax(0,1fr)}.md-pages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>"""
 
 # Keeps the "n days" pill and the last day's limits in step with the first day (31 days at most). The server checks
@@ -86,8 +110,8 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
     email = (f'<label>{t("form.email")}<input type="email" name="email" required autocomplete="email" '
              f'value="{g("email")}" placeholder="{t("form.email_ph")}"></label>')
     last_row = f'<div class="row2">{langs}{email}</div>' if langs else email
-    return f"""<div class="form-card" id="order"{cfg}>{err}<h2>{t("page.form_title")}</h2>
-<form method="post" action="{spec.paths[lang]}" id="order-form" novalidate>
+    return f"""<div class="form-card" id="order"{cfg}><h2>{t("page.form_title")}</h2>{err}
+<form method="post" action="{spec.paths[lang]}#order" id="order-form" novalidate>
 <label for="address" style="margin-top:0">{t("form.address")}</label>
 <div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
  aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="{t("form.address_ph")}">
@@ -111,60 +135,155 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
 </form></div>{SPAN_SCRIPT}"""
 
 
-def _preview(spec, lang: str) -> str:
-    """A few illustrative rows in the market's units: what the day-by-day table looks like."""
-    t, f = _t(lang), Format(lang, spec.units, "UTC")
-    th = thresholds(spec.units)
-    rows = [(date(2025, 3, 3), 4.1, 9.8, 12.4, 72 / 3.6), (date(2025, 3, 4), 1.2, 7.5, 3.0, 48 / 3.6),
-            (date(2025, 3, 5), -2.3, 5.1, 0.0, 31 / 3.6), (date(2025, 3, 6), -0.6, 6.8, 0.2, 39 / 3.6),
-            (date(2025, 3, 7), 5.4, 11.2, 21.6, 104 / 3.6)]
-    body = ""
-    for d, lo, hi, rain, gust in rows:
-        tags = []
-        if rain >= th.rain_high:
-            tags.append(("hot", t("mark.heavy")))
-        elif rain >= th.rain_low:
-            tags.append(("", t("mark.rain")))
-        if lo < th.frost:
-            tags.append(("", t("mark.frost")))
-        if gust >= th.gust_high:
-            tags.append(("hot", t("mark.storm")))
-        elif gust >= th.gust_low:
-            tags.append(("", t("mark.wind")))
-        marks = "".join(f'<span class="md-tag {c}">{escape(x)}</span>' for c, x in tags)
-        body += (f"<tr><td>{f.weekday(d)} {f.short(d)}</td><td>{f.temp(lo)}</td><td>{f.temp(hi)}</td>"
-                 f"<td>{f.precip(rain)}</td><td>{f.speed(gust)}</td><td>{marks}</td></tr>")
-    head = "".join(f'<th scope="col">{t(k)}</th>' for k in ("daily.col.date", "daily.col.low", "daily.col.high",
-                                                             "daily.col.precip", "daily.col.gust", "daily.col.marks"))
-    return (f'<div class="md-tbl-wrap"><table class="md-tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody>'
-            f'</table></div><p class="fine">{t("page.preview_note")}</p>')
+@lru_cache(maxsize=1)
+def _samples() -> dict:
+    """The public samples' places, periods and figures (scripts/multiday_sample.py)."""
+    path = STATIC / "multiday" / "samples.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def sample_of(spec, lang: str) -> dict | None:
+    """The market's sample in the page's language, or the first language it was printed in."""
+    s = _samples().get(spec.market)
+    if not s or not s.get("pages"):
+        return None
+    rl = lang if lang in s["pages"] else next(iter(s["pages"]))
+    return s | {"lang": rl, "pdf": asset(f"multiday/{spec.market}-{rl}.pdf"), "n_pages": s["pages"][rl]}
+
+
+def _chart(spec, lang: str, s: dict) -> str:
+    """The sample's period as an inline SVG: rain per day as bars, each day's strongest gust as a dot."""
+    f, th = Format(lang, spec.units, "UTC"), thresholds(spec.units)
+    days = s["facts"].get("daily") or []
+    if not days:
+        return ""
+    w, h, left, right, top, bottom = 560, 240, 50, 58, 14, 26
+    n = len(days)
+    step = (w - left - right) / n
+    rain_max = max([d[1] or 0 for d in days] + [th.rain_high * 1.2])
+    gust_max = max([d[2] or 0 for d in days] + [th.gust_high * 1.1])
+    y_r = lambda v: top + (h - top - bottom) * (1 - v / rain_max)  # noqa: E731
+    y_g = lambda v: top + (h - top - bottom) * (1 - v / gust_max)  # noqa: E731
+    out = [f'<line x1="{left}" y1="{h - bottom}" x2="{w - right}" y2="{h - bottom}" stroke="#d8dee6"/>']
+    gy = y_g(th.gust_high)
+    out.append(f'<line x1="{left}" y1="{gy:.1f}" x2="{w - right}" y2="{gy:.1f}" stroke="#f2a93b" stroke-dasharray="4 4"/>'
+               f'<text class="ax" x="{w - right + 4}" y="{gy + 3:.1f}">{escape(f.speed(th.gust_high))}</text>')
+    out.append(f'<text class="ax" x="{left - 4}" y="{top + 8}" text-anchor="end">{escape(f.precip(rain_max))}</text>')
+    for i, (day, rain, gust, _lo, _hi) in enumerate(days):
+        x = left + i * step
+        if rain:
+            y = y_r(rain)
+            out.append(f'<rect x="{x + step * .18:.1f}" y="{y:.1f}" width="{step * .64:.1f}" '
+                       f'height="{h - bottom - y:.1f}" rx="2" fill="{"#123a63" if rain >= th.rain_high else "#7d97b3"}"/>')
+        d = date.fromisoformat(day)
+        if i == 0 or i == n - 1 or i % 7 == 0:
+            out.append(f'<text class="ax" x="{x + step / 2:.1f}" y="{h - 8}" text-anchor="middle">'
+                       f'{escape(f.short(d))}</text>')
+    pts = [(left + i * step + step / 2, y_g(d[2])) for i, d in enumerate(days) if d[2] is not None]
+    if pts:
+        out.append('<polyline fill="none" stroke="#f2a93b" stroke-width="1.5" stroke-opacity=".55" points="'
+                   + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts) + '"/>')
+    for (x, y), d in zip(pts, [d for d in days if d[2] is not None]):
+        hot = d[2] >= th.gust_high
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{4.2 if hot else 3}" fill="{"#e0861a" if hot else "#f2a93b"}"'
+                   f' stroke="#fff" stroke-width="1.2"><title>{escape(f.short(date.fromisoformat(d[0])))}: '
+                   f'{escape(f.speed(d[2]))}</title></circle>')
+    t = _t(lang)
+    return (f'<div class="md-chart"><svg viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid meet" role="img" '
+            f'aria-label="{escape(t("sample.legend_rain"), quote=True)}">{"".join(out)}</svg>'
+            f'<ul class="md-legend"><li><i></i>{t("sample.legend_rain")}</li>'
+            f'<li><i class="g"></i>{t("sample.legend_gust")}</li></ul></div>')
+
+
+def _sample_card(spec, lang: str, s: dict) -> str:
+    t, f, th = _t(lang), Format(lang, spec.units, "UTC"), thresholds(spec.units)
+    fx = s["facts"]
+    start, end = date.fromisoformat(s["start"]), date.fromisoformat(s["end"])
+    facts = []
+    if "rain_days" in fx:
+        facts.append((t("fact.rain_days", x=f.precip(th.rain_low)), str(fx["rain_days"]),
+                      "/ " + t("days", n=fx["days"])))
+        facts.append((t("fact.rain_total"), f.precip(fx["rain_total_mm"]), fx.get("rain_station", "")))
+    if "gust_ms" in fx:
+        facts.append((t("fact.gust"), f.speed(fx["gust_ms"]),
+                      t("fact.gust_sub", day=f.short(date.fromisoformat(fx["gust_day"])), station=fx["gust_station"])))
+        facts.append((t("fact.wind_days", x=f.speed(th.gust_low)), str(fx["wind_days"]),
+                      "/ " + t("days", n=fx["days"])))
+    dl = "".join(f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b>{escape(sub)}</dd></div>" for k, v, sub in facts)
+    story = spec.story.get(lang, "")
+    return f"""<div class="rp rp-auto" aria-label="{escape(t("sample.k", n=fx["days"]), quote=True)}">
+<div class="rp-head">{mark_svg(26)}<div><span class="k">{escape(t("sample.k", n=fx["days"]))}</span>
+<b>{escape(s["address"])}</b><span>{escape(f.period(start, end))}</span></div></div>
+{f'<p class="md-story">{escape(story)}</p>' if story else ""}
+{_chart(spec, lang, s)}<dl class="facts">{dl}</dl>
+<div class="rp-foot"><span>{escape(spec.source_names)}</span><a href="{s["pdf"]}" target="_blank" rel="noopener">
+{escape(t("sample.open", n=s["n_pages"]))} →</a></div></div>"""
 
 
 def landing(spec, lang: str, price: str, single_price: str, form_html: str) -> str:
     t = _t(lang)
+    price, single_price = price.replace(" ", "\u00a0"), single_price.replace(" ", "\u00a0")   # never "€" alone on a line
+    s = sample_of(spec, lang)
+    sample_link = (f'<a class="btn btn-ghost-dark" href="{s["pdf"]}" target="_blank" rel="noopener">'
+                   f'{t("hero.sample")}</a>') if s else ""
     points = "".join(f"<li>{escape(p)}</li>" for p in t("page.points", price=price).split("|"))
-    uses = "".join(f"<li><b>{escape(a)}</b><p>{escape(b)}</p></li>" for a, b in _pairs(t("page.uses")))
+    visual = _sample_card(spec, lang, s) if s else ""
+    hero = f"""<section class="hero md-hero"><div class="wrap hero-main"><div>
+<p class="eyebrow">{t("page.eyebrow")}</p><h1>{t("page.h1")}</h1>
+<p class="lede">{escape(t("page.lede", price=price))}</p>
+<div class="cta-row"><a class="btn btn-amber" href="#order">{t("hero.cta")}</a>{sample_link}</div>
+<ul class="assure">{points}</ul></div>
+<div>{visual}</div></div>
+<div class="hero-strip"><div class="wrap"><span>{t("hero.strip")}</span><b>{escape(spec.source_names)}</b></div></div>
+</section>"""
+
+    steps = "".join(f"<li>{escape(x)}</li>" for x in t("order.steps", price=price).split("|"))
     inside_items = t("page.inside").split("|")
     if spec.warnings:
         inside_items.insert(-1, t("page.inside_warnings"))
     inside = "".join(f"<li>{escape(x)}</li>" for x in inside_items)
-    faq = "".join(f"<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>"
-                  for q, a in _pairs(t("page.faq", price=price, min_year=spec.min_date.year)))
     single = spec.single.get(lang, "")
     compare = escape(t("page.compare", single=single_price)).replace(
         escape(single_price), f'<a href="{single}"><b>{escape(single_price)}</b></a>' if single else escape(single_price))
-    return f"""{STYLE}<section class="rx md-hero"><div class="wrap"><div>
-<p class="eyebrow">{t("page.eyebrow")}</p><h1>{t("page.h1")}</h1>
-<p class="lede">{escape(t("page.lede", price=price))}</p><ul class="md-points">{points}</ul></div>
-{form_html}</div></section>
-<section class="rs"><div class="wrap"><div class="section-head"><h2>{t("page.uses_title")}</h2></div>
-<ul class="md-uses">{uses}</ul></div></section>
-<section class="rs alt"><div class="wrap md-two"><div><div class="section-head" style="margin-bottom:24px">
-<h2>{t("page.preview_title")}</h2></div>{_preview(spec, lang)}</div>
-<div><h2 style="margin:0 0 20px">{t("page.inside_title")}</h2><ul class="md-inside">{inside}</ul>
-<div class="md-compare"><b>{t("page.compare_title")}</b><p style="margin:6px 0 0">{compare}</p></div></div></div></section>
-<section class="rs"><div class="wrap"><div class="section-head center"><h2>{t("page.faq_title")}</h2></div>
+    order = f"""<section class="rs" id="order-section"><div class="wrap md-order"><div class="intro">
+<div class="section-head" style="margin-bottom:0"><h2>{t("order.title")}</h2>
+<p>{escape(t("order.lede", price=price))}</p></div>
+<ol class="md-steps">{steps}</ol></div>
+{form_html}
+<div class="extra"><ul class="md-inside">{inside}</ul>
+<p class="fine" style="margin-top:22px">{compare}</p></div></div></section>"""
+
+    uses = "".join(f'<li><span class="who">{escape(who)}</span><b>{escape(a)}</b><p>{escape(b)}</p></li>'
+                   for a, who, b in spec.uses.get(lang, ()))
+    uses_html = (f"""<section class="rs alt"><div class="wrap"><div class="section-head"><h2>{t("uses.title")}</h2>
+<p>{t("uses.lede")}</p></div><ul class="md-uses">{uses}</ul></div></section>""" if uses else "")
+
+    pages_html = ""
+    if s:
+        f = Format(lang, spec.units, "UTC")
+        start, end = date.fromisoformat(s["start"]), date.fromisoformat(s["end"])
+        thumbs = "".join(
+            f'<a href="{s["pdf"]}#page={i}" target="_blank" rel="noopener"><img loading="lazy" width="220" height="311" '
+            f'src="{asset(f"multiday/{spec.market}-{s["lang"]}-p{i}.webp")}" alt="{t("pages.page", n=i)}">'
+            f'{t("pages.page", n=i)}</a>' for i in range(1, s["n_pages"] + 1))
+        lede = t("pages.lede", story=spec.story.get(lang, s["address"]), period=f.period(start, end))
+        pages_html = f"""<section class="rs"><div class="wrap"><div class="section-head"><h2>{t("pages.title")}</h2>
+<p>{escape(lede)}</p></div><div class="md-pages">{thumbs}</div></div></section>"""
+
+    others = "".join(f'<div><b>{escape(a)}</b><span class="cost">{escape(c)}</span><p>{escape(b)}</p></div>'
+                     for a, c, b in spec.others.get(lang, ()))
+    others_html = ""
+    if others:
+        others += (f'<div class="ours"><b>{t("others.ours")}</b><span class="cost">'
+                   f'{escape(t("others.ours_cost", price=price))}</span><p>{escape(t("others.ours_text"))}</p></div>')
+        others_html = f"""<section class="rs alt"><div class="wrap"><div class="section-head"><h2>{t("others.title")}</h2>
+</div><div class="md-others">{others}</div></div></section>"""
+
+    faq = "".join(f"<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>"
+                  for q, a in _pairs(t("page.faq", price=price, min_year=spec.min_date.year)))
+    faq_html = f"""<section class="rs"><div class="wrap"><div class="section-head center"><h2>{t("page.faq_title")}</h2></div>
 <div class="faq">{faq}</div></div></section>"""
+    return STYLE + hero + order + uses_html + pages_html + others_html + faq_html
 
 
 def period_text(spec, lang: str, start: date, end: date) -> str:

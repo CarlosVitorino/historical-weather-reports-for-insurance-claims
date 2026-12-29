@@ -149,9 +149,81 @@ CONSENT_ERROR = {
     "en": "To receive the report now, tick the box: immediate delivery ends the right of withdrawal.",
 }
 
+USES = {
+    "fr": (
+        ("Retard de chantier", "Entrepreneurs, maîtres d'ouvrage",
+         "Comptez les jours de pluie, de gel ou de vent qu'un entrepreneur invoque, ou vérifiez-les, jour par jour aux "
+         "stations de l'IRM les plus proches."),
+        ("Tempêtes en série", "Assurés, experts, courtiers",
+         "Dudley, Eunice puis Franklin en février 2022 : la rafale la plus forte de chaque jour, face aux 100 km/h que "
+         "retiennent la plupart des polices habitation."),
+        ("Humidité, infiltration", "Propriétaires, locataires, syndics",
+         "Une infiltration après une période pluvieuse : la pluie de chaque jour de la période, pas seulement celle du "
+         "jour de la découverte."),
+        ("Date du sinistre incertaine", "Assurés, experts",
+         "Les semaines autour de la découverte des dégâts, pour retrouver le bon jour."),
+    ),
+    "nl": (
+        ("Vertraging op de werf", "Aannemers, bouwheren",
+         "Tel de dagen regen, vorst of wind die een aannemer inroept, of controleer ze, dag per dag aan de dichtstbijzijnde "
+         "KMI-stations."),
+        ("Stormen na elkaar", "Verzekerden, experts, makelaars",
+         "Dudley, Eunice en Franklin in februari 2022: de sterkste windstoot van elke dag, naast de 100 km/u die de "
+         "meeste woningpolissen hanteren."),
+        ("Vocht, insijpeling", "Eigenaars, huurders, syndici",
+         "Insijpeling na een natte periode: de neerslag van elke dag van de periode, niet alleen van de dag van de "
+         "ontdekking."),
+        ("Onzekere schadedatum", "Verzekerden, experts",
+         "De weken rond de ontdekking van de schade, om de juiste dag terug te vinden."),
+    ),
+    "en": (
+        ("Building site delays", "Contractors, project owners",
+         "Count the days of rain, frost or wind a contractor claims, or check them, day by day at the nearest RMI "
+         "stations."),
+        ("Storms one after another", "Policyholders, loss adjusters, brokers",
+         "Dudley, Eunice then Franklin in February 2022: each day's strongest gust, against the 100 km/h most home "
+         "policies use."),
+        ("Damp, water coming in", "Owners, tenants, building managers",
+         "Water coming in after a wet spell: the rain of every day of the spell, not only the day it was found."),
+        ("Unsure of the date of loss", "Policyholders, loss adjusters",
+         "The weeks around the day the damage was found, to find the right day."),
+    ),
+}
+
+OTHERS = {
+    "fr": (
+        ("Les données ouvertes de l'IRM", "Gratuit, votre temps",
+         "Des tableaux bruts par station : à vous de trouver la bonne station et de compter les jours."),
+        ("Une attestation de l'IRM", "62 € HTVA",
+         "Le document officiel de l'Institut, sur demande, pour une date et un lieu."),
+        ("Les certificats privés", "À partir de 29 €",
+         "Des attestations en ligne, en général pour un seul jour."),
+    ),
+    "nl": (
+        ("De open data van het KMI", "Gratis, uw tijd",
+         "Ruwe tabellen per station: u zoekt zelf het juiste station en telt zelf de dagen."),
+        ("Een attest van het KMI", "62 € excl. btw",
+         "Het officiële document van het Instituut, op aanvraag, voor één datum en één plaats."),
+        ("Private attesten", "Vanaf 29 €",
+         "Attesten online, meestal voor één dag."),
+    ),
+    "en": (
+        ("The RMI's open data", "Free, your time",
+         "Raw tables station by station: you find the right station and count the days yourself."),
+        ("An RMI certificate", "€62 excl. VAT",
+         "The Institute's official document, on request, for one date and one place."),
+        ("Private certificates", "From €29",
+         "Online certificates, usually for a single day."),
+    ),
+}
+
+STORY = {"fr": "Les tempêtes Dudley, Eunice et Franklin à Gand", "nl": "De stormen Dudley, Eunice en Franklin in Gent",
+         "en": "Storms Dudley, Eunice and Franklin in Ghent"}
+
 SPEC = Spec(market="be", langs=LANGS, paths=PAGE, min_date=MIN_DATE, units=METRIC, locate=locate, gather=gather,
             shell=shell, price_text=price_text, report_langs=LANGS, warnings=False, eu=True, consent=CONSENT,
             consent_error=CONSENT_ERROR, consent_event=("consent_be", "VI.53 13° waiver accepted"),
             terms=dict(PATHS["terms"]), checkout_path="paiement", map_cfg=be_site.map_cfg,
             single=dict(PATHS["home"]), single_price=lambda cfg, lang: price_text(cfg.price_cents("be"), lang),
-            sources="RMI / KMI / IRM open data, CC BY 4.0", lat_ph="51.05360", lon_ph="3.72240")
+            sources="RMI / KMI / IRM open data, CC BY 4.0", lat_ph="51.05360", lon_ph="3.72240", uses=USES,
+            others=OTHERS, story=STORY, source_names="IRM · KMI")

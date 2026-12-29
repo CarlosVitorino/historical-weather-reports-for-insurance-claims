@@ -155,11 +155,65 @@ CONSENT_ERROR = {
     "en": "To receive the report now, tick the box: immediate delivery ends the right of withdrawal.",
 }
 
+USES = {
+    "fr": (
+        ("Retard de chantier pour intempéries", "Entreprises du bâtiment, maîtres d'ouvrage",
+         "Le CCAG-Travaux (article 19) prolonge le délai pour les jours d'intempéries au-delà de ceux prévus au marché. "
+         "Comptez-les jour par jour aux stations Météo-France les plus proches."),
+        ("Maison en construction (CCMI)", "Particuliers face à leur constructeur",
+         "Votre constructeur justifie un retard par des intempéries ? Vérifiez chaque jour qu'il annonce avec les "
+         "mesures officielles."),
+        ("Dégât des eaux, infiltration", "Propriétaires, locataires, syndics",
+         "Une fuite ou une infiltration après une période pluvieuse : la pluie de chaque jour de la période, pas "
+         "seulement celle du jour de la découverte."),
+        ("Tempêtes à répétition", "Assurés, experts, gestionnaires de sinistres",
+         "Ciarán puis Domingos en novembre 2023 : quand les coups de vent se suivent, toute la période, avec les "
+         "vigilances en vigueur."),
+    ),
+    "en": (
+        ("Building delays caused by bad weather", "Builders, project owners",
+         "France's public works terms (CCAG-Travaux, article 19) extend the deadline for bad-weather days beyond those "
+         "the contract allows. Count them day by day at the nearest Météo-France stations."),
+        ("A house under construction (CCMI)", "Homeowners and their builder",
+         "Your builder blames the weather for a delay? Check every day they claim against the official measurements."),
+        ("Water damage, leaks", "Owners, tenants, building managers",
+         "A leak or water coming in after a wet spell: the rain of every day of the spell, not only the day the damage "
+         "was found."),
+        ("Storms one after another", "Policyholders, loss adjusters",
+         "Ciarán then Domingos in November 2023: when storms follow each other, the whole period, with the weather "
+         "warnings in force."),
+    ),
+}
+
+OTHERS = {
+    "fr": (
+        ("Les données publiques de Météo-France", "Gratuit, votre temps",
+         "Des fichiers bruts par station et par département : à vous de trouver la bonne station et de compter les "
+         "jours."),
+        ("Les certificats d'intempéries en ligne", "Environ 40 € HT le mois",
+         "Un mois de données à la station choisie par le prestataire, livré sous un jour ouvré."),
+        ("Une expertise météo", "Sur devis, plusieurs jours",
+         "L'avis d'un expert, pour un litige qui va jusqu'au tribunal."),
+    ),
+    "en": (
+        ("Météo-France's public data", "Free, your time",
+         "Raw files by station and by département: you find the right station and count the days yourself."),
+        ("Online bad-weather certificates", "About €40 excl. VAT a month",
+         "One month of data at a station the provider picks, delivered within a business day."),
+        ("A weather expert", "On quote, several days",
+         "An expert's opinion, for a dispute that goes to court."),
+    ),
+}
+
+STORY = {"fr": "La tempête Ciarán à Brest, et les semaines pluvieuses autour",
+         "en": "Storm Ciarán in Brest, and the wet weeks around it"}
+
 SPEC = Spec(market="fr", langs=("fr", "en"), paths=PATHS, min_date=MIN_DATE, units=METRIC, locate=locate,
             gather=gather, shell=shell, price_text=price_text, report_langs=("fr", "en"), warnings=True, eu=True,
             consent=CONSENT, consent_error=CONSENT_ERROR, consent_event=("consent_fr", "L221-28 13° waiver accepted"),
             terms={"fr": f"{PREFIX}/cgv", "en": f"{EN_PREFIX}/terms"}, checkout_path="paiement",
             single={"fr": PREFIX, "en": EN_PREFIX},
             single_price=lambda cfg, lang: price_text(cfg.price_cents("fr"), lang),
-            sources="Météo-France, Licence Ouverte / Etalab 2.0", lat_ph="48.39040", lon_ph="-4.48610")
+            sources="Météo-France, Licence Ouverte / Etalab 2.0", lat_ph="48.39040", lon_ph="-4.48610", uses=USES,
+            others=OTHERS, story=STORY, source_names="Météo-France")
 
