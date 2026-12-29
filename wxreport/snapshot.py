@@ -28,6 +28,7 @@ def _now() -> str:
 
 
 RETRY_DELAYS = (2, 6)   # seconds between attempts on timeouts, connection errors and 5xx/429
+ORDER_TIMEOUT = 6       # seconds an address service gets, in one attempt, while a buyer waits on the order step
 
 
 def _get(url: str, params: dict | None, timeout: float, retry: bool = True) -> requests.Response:

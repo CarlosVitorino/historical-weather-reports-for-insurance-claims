@@ -1,7 +1,7 @@
 """Loss-site location via the US Census Geocoder (free, government, no key), or operator-supplied coordinates."""
 from dataclasses import dataclass
 
-from ...snapshot import Snapshot, SourceUnavailable
+from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable  # noqa: F401 (ORDER_TIMEOUT: used by callers)
 from ...timewin import timezone_for
 
 CENSUS = "https://geocoding.geo.census.gov/geocoder"
@@ -30,8 +30,6 @@ US_TIMEZONES = frozenset({
     "America/Anchorage", "America/Juneau", "America/Sitka", "America/Metlakatla", "America/Yakutat", "America/Nome",
     "America/Adak", "Pacific/Honolulu", "America/Puerto_Rico",
 })
-
-ORDER_TIMEOUT = 6   # seconds the order step waits for a Census address match, in one attempt
 
 
 class AddressNotFound(Exception):

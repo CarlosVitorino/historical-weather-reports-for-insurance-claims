@@ -22,7 +22,7 @@ def env(tmp_path, monkeypatch):
     cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, creem_api_key="",
                   resend_api_key="", admin_password="pw", fake_payments=True)
     monkeypatch.setattr(requests, "post", lambda *a, **k: pytest.fail("no network in tests"))
-    monkeypatch.setattr(geocode, "locate", lambda snap, address, lat=None, lon=None: LOC)
+    monkeypatch.setattr(geocode, "locate", lambda snap, address, lat=None, lon=None, **kw: LOC)
     req = {"address": ADDRESS, "date": DAY, "lat": None, "lon": None, "report_type": "fr-tempete", "event_time": None}
     make_snapshot(tmp_path / "fixture", req)
     real = fr_report.gather

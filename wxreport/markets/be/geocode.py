@@ -161,21 +161,26 @@ def _best(hits: list[dict]) -> dict | None:
     return next((h for h in hits if h["exact"]), hits[0] if hits else None)
 
 
-def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None) -> Location:
-    """The report's location: the confirmed map pin if there is one, else the best address match."""
+def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | None = None,
+           timeout: float | None = None) -> Location:
+    """The report's location: the confirmed map pin if there is one, else the best address match.
+    timeout: one attempt per service of at most that many seconds, for a buyer waiting on the order step (a pin's
+    town is only a label there; the report retries what failed, in the same snapshot)."""
+    quick = {"timeout": timeout, "retry": False} if timeout else {}
     if lat is not None and lon is not None:
         if not in_belgium(lat, lon):
             raise AddressNotFound("not in Belgium")
         near: dict = {}
         try:
-            near = (_vl(snap.fetch_json("vl_reverse", f"{VL}/Location", {"latlon": f"{lat:.6f},{lon:.6f}", "c": 1}))
+            near = (_vl(snap.fetch_json("vl_reverse", f"{VL}/Location", {"latlon": f"{lat:.6f},{lon:.6f}", "c": 1},
+                                   **quick))
                     or [{}])[0]
         except (SourceUnavailable, ValueError, KeyError):
             pass
         if not near:
             try:
                 rows = snap.fetch_json("wal_reverse", f"{WAL}/revgeocode", {"x": f"{lon:.6f}", "y": f"{lat:.6f}",
-                                                                            "crs": "EPSG:4326"})
+                                                                            "crs": "EPSG:4326"}, **quick)
                 c = (rows.get("candidates") or [{}])[0]
                 near = {"city": (c.get("city") or {}).get("name"), "postcode": (c.get("zone") or {}).get("ident")}
             except (SourceUnavailable, ValueError, KeyError, AttributeError):
@@ -187,11 +192,11 @@ def locate(snap: Snapshot, address: str, lat: float | None = None, lon: float | 
     for reg in _order(region_of(_postcode(q))):
         try:
             if reg == "vl":
-                hits = _vl(snap.fetch_json("vl_search", f"{VL}/Location", _vl_params(q, 1)))
+                hits = _vl(snap.fetch_json("vl_search", f"{VL}/Location", _vl_params(q, 1), **quick))
             elif reg == "bxl":
-                hits = _bxl(snap.fetch_json("bxl_search", BXL, _bxl_params(q)))
+                hits = _bxl(snap.fetch_json("bxl_search", BXL, _bxl_params(q), **quick))
             else:
-                hits = _wal(snap.fetch_json("wal_search", f"{WAL}/searchAll", _wal_params(q)))
+                hits = _wal(snap.fetch_json("wal_search", f"{WAL}/searchAll", _wal_params(q), **quick))
         except (SourceUnavailable, ValueError, KeyError):
             errors += 1
             continue
