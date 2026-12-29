@@ -1007,7 +1007,7 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
    picture-strip counter and the action bar; without it every block still shows, stacked. */
 .m-seg,.m-count,.m-showall,.m-bar,.m-jump{display:none}
 @media (max-width:640px){
-  :root{--section:40px;--section-head:16px}
+  :root{--section:32px;--section-head:14px}
   body{font-size:16px}
   h2{font-size:1.45rem;line-height:1.14}
   .eyebrow{font-size:.72rem}
@@ -1023,18 +1023,21 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .hero-check{margin-top:18px}
   .qc-under{margin-top:12px}
   /* proof card: the sample, compact */
-  #hero-map{height:200px}
+  #hero-map{height:160px}
+  .facts dd{font-size:0;line-height:0}.facts dd b{font-size:1.1rem;line-height:1.2}   /* the value only; its detail is in the sample */
+  .facts div{padding:8px 14px}
   .mc-legend{display:none}
   .facts div:nth-child(n+3){display:none}
   .facts dt{font-size:.68rem}
-  .rp-chart svg{max-height:150px}
+  .rp-chart svg{max-height:120px}.rp-chart{padding:10px 12px 8px}
   /* tabs (.m-tabs, built by phone.js from [data-tabs]) */
   .m-seg{display:flex;gap:3px;padding:3px;margin:0 0 12px;background:var(--navy-100);border-radius:var(--r-sm)}
   .m-seg button{flex:1 1 0;min-width:0;min-height:40px;margin:0;padding:4px 6px;border:0;border-radius:var(--r-xs);background:none;
     font:500 .86rem/1.2 var(--sans);color:var(--muted);cursor:pointer}
   .m-seg button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(7,17,31,.12)}
   .m-tabs>:not(.m-on){display:none}
-  .grid3{gap:0}.q{padding:16px;gap:12px}.q .vis{padding:12px}
+  .grid3{gap:0}.q{padding:14px;gap:10px}.q .vis{padding:10px}.q .vis svg{max-height:120px}.q h3{font-size:1.02rem;margin:0}
+  .q p{font-size:.92rem;line-height:1.5}
   .also{display:block;margin-top:14px;font-size:.88rem;line-height:1.5}
   .also span.t{display:inline;padding:0;border:0;background:none;font-size:inherit;color:var(--body)}
   .also span.t+span.t:before{content:" · ";color:var(--faint)}
@@ -1055,7 +1058,7 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .rt-text,.rt-compact .rt-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;
     color:var(--muted);font-weight:400;line-height:1.35}
   .rt-when,.rt-link{display:none}
-  .rt-credit{margin-top:10px}
+  .rt-credit{margin-top:8px;font-size:.68rem;line-height:1.4}
   .rs-who,.glist,.rs-guides .glist,.article .glist{display:grid;grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--rule);
     border-radius:var(--r-lg);overflow:hidden}
   .rs-who li{padding:12px 14px;border:0;border-radius:0;background:none}
@@ -1068,19 +1071,21 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .rs-guides{margin-top:28px;padding-top:20px}
   /* compare: one table; phone.js shows our column and one other at a time (.m-off hides the rest) */
   .compare{display:table;font-size:.86rem}
-  .compare th,.compare td{padding:10px 8px;vertical-align:top}
+  .compare{font-size:.82rem;line-height:1.35}
+  .compare th,.compare td{padding:8px 6px;vertical-align:top}
   .compare td:first-child{width:auto;padding-left:12px}
   .compare thead th{font-size:.78rem;line-height:1.25}
   .compare .m-off{display:none}
   .compare .yes:before,.compare .no:before{width:16px;height:16px;background-size:16px}
   .cmp-cards{display:none!important}
   /* steps, lists */
-  .steps{gap:14px}.steps li:before{width:26px;height:26px;font-size:.8rem}
+  .steps{gap:10px}.steps li{gap:12px}.steps li:before{width:26px;height:26px;font-size:.8rem}
+  .steps span{display:block;font-size:.9rem;line-height:1.45}
   .rc-list{margin-top:14px;gap:8px}
   .rs-pages{display:none}   /* the proof card under the hero already shows the sample and links to it */
   .rs-limits{padding:2px 16px}.rs-limits li{padding:11px 0 11px 22px}
   /* fold and show all */
-  .faq details{padding:14px 0}
+  .faq details{padding:12px 0}.faq p{font-size:.93rem}
   .m-hide{display:none!important}
   .m-showall{display:inline-flex;align-items:center;min-height:44px;margin:14px 0 0;padding:0 18px;border:1px solid var(--rule);
     border-radius:var(--r-pill);background:#fff;font:500 .9rem var(--sans);color:var(--ink);cursor:pointer}
@@ -1100,7 +1105,7 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .actions-row{margin-top:16px}
   /* closing band: a line and one button back to the hero form (when the page has one) */
   .cta{padding:var(--section) 0}
-  .cta p{margin-bottom:18px}
+  .cta p{margin-bottom:14px;font-size:.95rem}
   .m-hero-form .cta-check .qcw{display:none}
   .m-hero-form .cta-check .m-jump{display:flex;width:100%;max-width:420px;margin:0 auto}
   /* action bar */
@@ -1122,11 +1127,15 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .md-tbl-wrap .md-tbl td:last-child{grid-column:1/-1;padding-top:4px}
   .md-tbl-wrap .md-tbl td:last-child:empty{display:none}
   /* cards that explain who a report is for, or the alternatives: compact, one column */
-  .rs .md-uses,.rs .md-others{grid-template-columns:minmax(0,1fr);gap:10px}
+  .rs .md-uses,.rs .md-others{grid-template-columns:minmax(0,1fr);gap:8px}
+  .rs .md-steps{margin-top:16px;gap:10px}.rs .md-inside{margin-top:18px;padding-top:16px;gap:6px}
+  .rs .md-tbl-wrap{margin-bottom:20px}
+  #map{height:180px}
   .rs .md-uses li,.rs .md-others div{padding:14px 16px}
   .rs .md-uses p,.rs .md-others p{font-size:.9rem;line-height:1.5}
   /* footer: compact */
-  footer{padding:28px 0 32px;font-size:.84rem}
+  footer{padding:24px 0 28px;font-size:.82rem}
+  footer p{margin-bottom:6px;line-height:1.5}
   footer .wrap{gap:14px}
   footer .links{gap:2px 18px}
   footer .links a{display:inline-flex;align-items:center;min-height:32px}
