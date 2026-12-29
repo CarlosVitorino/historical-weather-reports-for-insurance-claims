@@ -329,8 +329,8 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
             for g in art["gallery"])
         sample = f"""<section id="exemple"><div class="wrap">
 <div class="section-head"><p class="eyebrow">{t("Exemple de relevé", "Sample report")}</p><h2>{t("Voyez un vrai relevé avant d'acheter.", "See a real report before you buy.")}</h2>
-<p class="lede">{t(f"Le relevé complet de {art['pages']} pages pour le 10 rue de Siam à Brest, le 2 novembre 2023 (tempête Ciarán), tel que l'acheteur l'a reçu.",
-                   f"The full {art['pages']}-page report for 10 rue de Siam in Brest on 2 November 2023 (Storm Ciarán), in French, exactly as your insurer would receive it.")}</p></div>
+<p class="lede">{t(f"Le relevé complet de {art['pages']} pages pour le 10 rue de Siam à Brest, le 2 novembre 2023 (tempête Ciarán), tel qu'un acheteur le reçoit.",
+                   f"The full {art['pages']}-page report for 10 rue de Siam in Brest on 2 November 2023 (Storm Ciarán), in French, exactly as a buyer would receive it.")}</p></div>
 <div class="gallery">{thumbs}</div>
 <div class="actions-row"><a class="btn btn-navy" href="{pdf}" target="_blank" rel="noopener">{t("Ouvrir l'exemple PDF", "Open the sample PDF")}</a></div>
 </div></section>"""

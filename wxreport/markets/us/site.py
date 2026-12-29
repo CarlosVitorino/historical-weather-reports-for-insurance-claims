@@ -200,7 +200,7 @@ hour. The report is detailed enough for a claim file, and if you later need an e
                      f'width="935" height="1210"></div><span>{t}</span>Page {p}</a>' for p, t in pages)
     sample = f"""<section class="alt" id="sample"><div class="wrap">
 <div class="section-head"><p class="eyebrow">Sample report</p><h2>See a real report before you buy.</h2>
-<p class="lede">The full {s['pages']}-page report for {s['place']} on {s['date']}, exactly as the buyer received it.</p></div>
+<p class="lede">The full {s['pages']}-page report for {s['place']} on {s['date']}, exactly as a buyer would receive it.</p></div>
 <div class="gallery">{thumbs}</div>
 <div class="actions-row"><a class="btn btn-navy" href="{s['pdf']}" target="_blank" rel="noopener">Open the sample PDF</a></div>
 </div></section>"""
