@@ -121,14 +121,14 @@ USES = {"en": (
      "AIA A201 asks a contractor to show the weather was abnormal, and public specs often count days with 0.10 in of "
      "rain or more. Get each day at the nearest NOAA stations, with those days counted for you."),
     ("Which storm damaged the roof?", "Homeowners, roofers, public adjusters",
-     "When nobody knows the date, read the weeks before the damage was found: the gusts and the storm warnings of "
-     "every day, so the claim can name the right one."),
+     "When nobody knows the date, read the gusts and storm warnings of every day in the weeks before the damage "
+     "was found, so the claim names the right storm."),
     ("Water damage that built up", "Property managers, landlords, tenants",
-     "A leak or water coming in after a wet spell: the rain of every day of the spell, not only the day the damage "
-     "was found."),
+     "When water came in after a wet spell, see the rain of every day of it, not only the day the damage was "
+     "found."),
     ("Freezing nights during the work", "Concrete and roofing contractors, owners",
-     "Nights below 32 °F during a pour or a roofing job, for a warranty question or a dispute over who pays for the "
-     "repair."),
+     "See which nights fell below 32 °F during a pour or a roofing job, for a warranty claim or a dispute over who "
+     "pays for the repair."),
 )}
 
 OTHERS = {"en": (

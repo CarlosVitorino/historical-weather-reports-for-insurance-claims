@@ -306,8 +306,8 @@ def register(app: FastAPI, ctx) -> None:
                 store.log("check_error", request.state.vid, reason=reason, market="us")
             return page(title, url=here, body=check.ask_page(
                 "What was the weather at your address that day?", "Enter the address and the date. We tell you for "
-                "free what the nearest weather stations measured and which storm reports were made near it. The full "
-                "report is " + us_site.PRICE + ".", f(address=address, day=_day_or_none(date_)), error, "Free check"))
+                "free whether hail, strong wind or a tornado was reported near it that day. The measurements and "
+                "storm reports, with their distances, are in the " + us_site.PRICE + " report.", f(address=address, day=_day_or_none(date_)), error, "Free check"))
 
         if not address and not date_:
             return ask()

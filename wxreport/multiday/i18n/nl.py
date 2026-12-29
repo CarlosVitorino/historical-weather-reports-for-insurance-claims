@@ -132,12 +132,12 @@ MESSAGES = {
     "others.title": "Andere manieren om deze gegevens te krijgen",
     "others.ours": "Dit rapport",
     "others.ours_cost": "{price}, in enkele minuten",
-    "others.ours_text": "Elke dag van 1 tot 31 aan de dichtstbijzijnde stations, met hun afstand en richting, de dagen boven de drempels geteld en de bronnen vermeld.",
+    "others.ours_text": "Elke dag van de periode aan de dichtstbijzijnde stations, met hun afstand en richting. De dagen boven de drempels zijn al geteld, en elke bron wordt vermeld.",
     "page.title": "Weerrapport over meerdere dagen voor een adres — {price}",
     "page.description": "Elke dag van de ene datum tot de andere, tot 31 dagen, in de weerstations het dichtst bij "
                         "een adres: temperatuur, neerslag, sterkste windstoot. {price} voor 1 tot 31 dagen.",
     "page.eyebrow": "Weer over meerdere dagen",
-    "page.h1": "Elke dag van een periode, op uw adres.",
+    "page.h1": "Het weer op uw adres, dag na dag.",
     "page.lede": "Kies een eerste en een laatste dag, tot 31 dagen. Het rapport geeft voor elke dag de laagste en "
                  "hoogste temperatuur, de neerslag en de sterkste windstoot in de dichtstbijzijnde weerstations, en "
                  "telt de dagen boven de gangbare drempels. {price} voor de hele periode, hoe lang ook.",

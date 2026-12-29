@@ -573,7 +573,7 @@ def method(lang: str, price: str) -> str:
     rmi_link = '<a href="https://opendata.meteo.be" rel="noopener">opendata.meteo.be</a>'
     cc = '<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>'
     return t(f"""
-<p class="lede">Comment le relevé est construit, d'où vient chaque chiffre, et ce qu'il ne peut pas dire.</p>
+<p class="lede">Chaque chiffre du relevé vient des données ouvertes de l'IRM. Voici d'où, comment il est calculé, et ce que le relevé ne peut pas dire.</p>
 <h2>Les données</h2>
 <p>Toutes les mesures viennent de l'Institut royal météorologique (IRM), publiées en données ouvertes sur {rmi_link}
 sous licence {cc} :</p>
@@ -610,7 +610,7 @@ leur direction.</li>
 <li>Les avertissements passés de l'IRM (codes jaune, orange, rouge) : ils ne sont pas publiés en données ouvertes.</li>
 <li>Si votre assureur doit vous indemniser : c'est lui qui décide, selon votre contrat.</li></ul>
 <p>Le relevé n'est pas une attestation de l'IRM ; {BRAND} n'est pas affilié à l'IRM. Il coûte {price}.</p>""", f"""
-<p class="lede">Hoe het rapport gemaakt wordt, waar elk cijfer vandaan komt, en wat het niet kan zeggen.</p>
+<p class="lede">Elk cijfer in het rapport komt uit de open data van het KMI. Hier leest u waar het vandaan komt, hoe het berekend wordt en wat het rapport niet kan zeggen.</p>
 <h2>De gegevens</h2>
 <p>Alle metingen komen van het Koninklijk Meteorologisch Instituut (KMI), gepubliceerd als open data op {rmi_link}
 onder licentie {cc}:</p>
@@ -649,7 +649,7 @@ richting.</li>
 <li>De waarschuwingen van het KMI uit het verleden (code geel, oranje, rood): die zijn geen open data.</li>
 <li>Of uw verzekeraar moet vergoeden: die beslist, volgens uw polis.</li></ul>
 <p>Het rapport is geen attest van het KMI; {BRAND} is niet verbonden aan het KMI. Het kost {price}.</p>""", f"""
-<p class="lede">How the report is built, where every figure comes from, and what it cannot say.</p>
+<p class="lede">Every figure in the report comes from the RMI's open data. Here is where it comes from, how it is worked out, and what the report cannot say.</p>
 <h2>The data</h2>
 <p>Every reading comes from the Royal Meteorological Institute of Belgium (RMI), published as open data on {rmi_link}
 under the {cc} licence:</p>

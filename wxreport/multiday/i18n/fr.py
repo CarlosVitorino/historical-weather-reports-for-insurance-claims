@@ -134,12 +134,12 @@ MESSAGES = {
     'others.title': "Les autres façons d'obtenir ces données",
     "others.ours": "Ce relevé",
     "others.ours_cost": "{price}, en quelques minutes",
-    "others.ours_text": "Chaque jour de 1 à 31 aux stations les plus proches, avec leur distance et leur direction, les jours au-dessus des seuils comptés et les sources citées.",
+    "others.ours_text": "Chaque jour de la période aux stations les plus proches, avec leur distance et leur direction. Les jours au-dessus des seuils sont déjà comptés, et chaque source est citée.",
     "page.title": "Relevé météo sur plusieurs jours pour une adresse — {price}",
     "page.description": "Chaque jour d'une date à une autre, jusqu'à 31 jours, aux stations météo les plus proches "
                         "d'une adresse : températures, pluie, rafale max. {price} de 1 à 31 jours.",
     "page.eyebrow": "Météo sur plusieurs jours",
-    "page.h1": "Chaque jour d'une période, à votre adresse.",
+    "page.h1": "Le temps à votre adresse, jour après jour.",
     "page.lede": "Choisissez un premier et un dernier jour, jusqu'à 31 jours. Le relevé donne pour chaque jour les "
                  "températures, la pluie et la rafale la plus forte aux stations les plus proches, et compte les "
                  "jours au-dessus des seuils courants. {price} pour toute la période, quelle que "

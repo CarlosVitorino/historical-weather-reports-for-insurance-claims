@@ -164,10 +164,10 @@ USES = {
          "Votre constructeur justifie un retard par des intempéries ? Vérifiez chaque jour qu'il annonce avec les "
          "mesures officielles."),
         ("Dégât des eaux, infiltration", "Propriétaires, locataires, syndics",
-         "Une fuite ou une infiltration après une période pluvieuse : la pluie de chaque jour de la période, pas "
-         "seulement celle du jour de la découverte."),
+         "Après une période pluvieuse, voyez la pluie de chaque jour, pas seulement celle du jour où la fuite a été "
+         "découverte."),
         ("Tempêtes à répétition", "Assurés, experts, gestionnaires de sinistres",
-         "Ciarán puis Domingos en novembre 2023 : quand les coups de vent se suivent, toute la période, avec les "
+         "Quand les tempêtes se suivent, comme Ciarán puis Domingos en novembre 2023, voyez toute la période avec les "
          "vigilances en vigueur."),
     ),
     "en": (
@@ -177,10 +177,9 @@ USES = {
         ("A house under construction (CCMI)", "Homeowners and their builder",
          "Your builder blames the weather for a delay? Check every day they claim against the official measurements."),
         ("Water damage, leaks", "Owners, tenants, building managers",
-         "A leak or water coming in after a wet spell: the rain of every day of the spell, not only the day the damage "
-         "was found."),
+         "After a wet spell, see the rain of every day, not only the day the leak was found."),
         ("Storms one after another", "Policyholders, loss adjusters",
-         "Ciarán then Domingos in November 2023: when storms follow each other, the whole period, with the weather "
+         "When storms follow each other, as Ciarán and Domingos did in November 2023, see the whole period with the "
          "warnings in force."),
     ),
 }
