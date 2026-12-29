@@ -34,7 +34,7 @@ class FakeResp:
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, creem_api_key="creem_test_k",
-                  products={"us": "prod_1"}, creem_webhook_secret=SECRET, creem_api_base="https://test-api.creem.io",
+                  products={"us": "prod_1"}, multiday_products={"us": "prod_md"}, creem_webhook_secret=SECRET, creem_api_base="https://test-api.creem.io",
                   resend_api_key="re_k", resend_from="Reports <r@test>", admin_password="pw", fake_payments=False)
     posts = []
 
@@ -296,6 +296,17 @@ def test_checkout_for_another_product_is_ignored(env):
     r = webhook(client, {"id": "evt_x", "eventType": "checkout.completed",
                          "object": {"request_id": oid, "order": {"id": "o", "amount": 5000, "product": "prod_other"}}})
     assert r.json()["ignored"] == "other product" and app.state.store.get(oid)["status"] == "draft"
+
+
+def test_checkout_for_the_multi_day_product_is_paid(env):
+    app, client, _ = env
+    oid, _ = place_order(client)
+    webhook(client, {"id": "evt_md", "eventType": "checkout.completed",
+                     "object": {"request_id": oid, "order": {"id": "o", "amount": 2999, "currency": "USD",
+                                                             "product": "prod_md"}}})
+    app.state.fulfiller.pool.shutdown(wait=True)
+    o = app.state.store.get(oid)
+    assert o["status"] != "draft" and o["amount_cents"] == 2999
 
 
 def test_failed_report_alerts_the_operator(env, monkeypatch):

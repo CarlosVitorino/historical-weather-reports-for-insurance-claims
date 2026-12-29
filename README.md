@@ -239,6 +239,10 @@ behind the shared Caddy in `huntingApps/deploy/edge/` (which already has the `we
 9. Belgium (`/be`): create a one-time euro product with tax included and set `CREEM_PRODUCT_ID_BE` and
    `PRICE_CENTS_BE` (14,99 € by default). It shares `LEGAL_HOST`; set `LEGAL_MEDIATOR` if a sector mediator applies (otherwise the terms
    point to the federal Consumer Mediation Service). Have the Belgian terms reviewed before selling.
+10. Multi-day report (1 to 31 days, 29.99 in every market): create a one-time 29.99 product per currency and set
+    `CREEM_MULTIDAY_PRODUCT_ID` (US, USD) and `CREEM_MULTIDAY_PRODUCT_ID_FR` / `CREEM_MULTIDAY_PRODUCT_ID_BE` (EUR, tax
+    included). France and Belgium can use the same euro product: orders are matched by the checkout's request_id,
+    never by product. Same key and webhook. `wxreport check` checks each one.
 
 Everything is stored in the `weatherevidence_data` volume (`/data` in the container): `app.db` (orders and events),
 `orders/<id>/` (snapshots and PDFs, ~12 MB per paid order) and `backups/`.
