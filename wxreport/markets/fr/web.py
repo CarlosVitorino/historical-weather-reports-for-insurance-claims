@@ -153,7 +153,7 @@ def register(app: FastAPI, ctx) -> None:
 
     def sitemap_part() -> tuple[list[tuple[str, date]], dict]:
         entries = sitemap_entries(cfg, db)
-        warn, warn_alt = warnings_page.sitemap_part(base, "fr", datetime.now(timezone.utc).date())
+        warn, warn_alt = warnings_page.sitemap_part(base, "fr", warnings.state)
         return entries + warn, sitemap_alternates(base, [p for p, _ in entries]) | warn_alt
     ctx.sitemap.append(sitemap_part)
     price = price_label(cfg.price_cents("fr"))
@@ -224,7 +224,7 @@ def register(app: FastAPI, ctx) -> None:
             path, en_path = warnings_page.region_path("fr", tab, code), warnings_page.region_path("en", tab, code)
             src = "du National Weather Service" if tab == "us" else "de MeteoAlarm et du service météo national"
             return page(f"Alertes météo en cours : {name} — Weather Evidence",
-                        warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=True,
+                        warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=False,
                         alternates=[("fr", f"{base}{path}"), ("en", f"{base}{en_path}")],
                         description=f"Les alertes météo officielles en cours et à venir : {name}, d'après les données "
                                     f"{src} : vent, pluie, orages et grêle, neige et verglas, grand froid, inondation.")
