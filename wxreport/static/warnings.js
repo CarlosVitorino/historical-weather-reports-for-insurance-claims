@@ -240,7 +240,7 @@
   function dayCell(w, d, n, extra) {
     var day = new Date(dayStart(d));
     return '<button type="button" class="' + (st.when === w ? "on" : "") + (n ? "" : " zero") + (d === 0 ? " today" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(fmtWDay.format(day)) + '">' +
-      "<small>" + esc(fmtWeekdayShort.format(day)) + "</small><b>" + fmtDayNum.format(day) + "</b></button>";
+      "<small>" + esc(fmtWeekdayShort.format(day).replace(".", "")) + "</small><b>" + fmtDayNum.format(day) + "</b></button>";
   }
   function allCell(w, days, extra) {
     return '<button type="button" class="wn-dall' + (st.when === w ? " on" : "") + (extra || "") + '" data-when="' + w + '" title="' + esc(w === "past" ? T.whens.past : T.whens.all) + '">' +
