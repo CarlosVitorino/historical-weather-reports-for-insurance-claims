@@ -1,6 +1,7 @@
 # Design guide: page layout and shared styles
 
-Every public page, US and France, follows this guide. The tokens live in `:root` at the top of
+Every public page, US and France, follows this guide. How pages behave on a phone (breakpoints, phone
+components, page recipes) is in `docs/mobile-guide.md`. The tokens live in `:root` at the top of
 `wxreport/site.py` (`CSS`). `tests/test_design.py` checks the rules marked **(tested)**.
 
 ## Why these rules
@@ -95,5 +96,5 @@ Don't add a new colour for a single element; pick the nearest token.
 3. The `h1` takes its size from `.page h1`.
 4. Long text on a wide page: put it in a `.lede` or cap it with `max-width: var(--measure)`.
 5. Radii, gutters and spacing come from tokens.
-6. Check it at 1440px and 390px: the content's left edge matches the logo.
+6. Check it at 1440px and 390px: the content's left edge matches the logo, and it follows `docs/mobile-guide.md`.
 7. Add the route to `PAGES` in `tests/test_design.py` if it is a new kind of page.
