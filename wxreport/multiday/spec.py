@@ -57,6 +57,13 @@ class Spec:
     single: dict[str, str] = field(default_factory=dict)         # lang → the market's one-day report page
     single_price: Callable[[Any, str], str] | None = None        # (cfg, lang) → that report's price
     sources: str = ""                             # the public sources, named in the email
+    # The page's market-specific words, per page language: who buys the report and why (title, who, text), the other
+    # ways to get the same data (name, cost and time, text), the public sample's story (static/multiday/samples.json
+    # holds its figures; scripts/multiday_sample.py builds it) and the names of the public sources.
+    uses: dict[str, tuple[tuple[str, str, str], ...]] = field(default_factory=dict)
+    others: dict[str, tuple[tuple[str, str, str], ...]] = field(default_factory=dict)
+    story: dict[str, str] = field(default_factory=dict)
+    source_names: str = ""
     lat_ph: str = "48.39040"
     lon_ph: str = "-4.48610"
 

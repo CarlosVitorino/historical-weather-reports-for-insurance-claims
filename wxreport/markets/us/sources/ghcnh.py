@@ -17,7 +17,9 @@ from ....timewin import LocalDay
 BASE = "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly"
 STATION_LIST = f"{BASE}/doc/ghcnh-station-list.csv"
 MAX_STATIONS = 4          # stations reported
-MAX_CANDIDATES = 8        # nearest stations tried before giving up
+MAX_CANDIDATES = 8        # nearest stations with a file for the year tried before giving up
+MAX_LOOKUPS = 40          # nearest stations looked up at all: the station list keeps long-closed stations (city
+                          # offices, old co-op sites) that have no file for recent years, often nearest in big cities
 MAX_RADIUS_MI = 60.0
 
 ELEMENTS = ["temperature", "dew_point_temperature", "relative_humidity", "wind_direction", "wind_speed",
@@ -312,8 +314,11 @@ def collect(snap: Snapshot, lat: float, lon: float, window: LocalDay) -> tuple[l
         return [], f"GHCNh station inventory unavailable: {e}"
     years = sorted({window.start_utc.year, (window.end_utc - timedelta(seconds=1)).year})
     days: list[StationDay] = []
-    for st in cands[:MAX_CANDIDATES]:
-        obs, names, failed = [], [], False
+    tried = 0
+    for st in cands[:MAX_LOOKUPS]:
+        if tried >= MAX_CANDIDATES:
+            break
+        obs, names, failed, filed = [], [], False, False
         for y in years:
             name = f"ghcnh_{st.id}_{y}"
             try:
@@ -323,7 +328,11 @@ def collect(snap: Snapshot, lat: float, lon: float, window: LocalDay) -> tuple[l
                 continue
             names.append(name)
             if body:
+                filed = True
                 obs += parse_psv(body.decode("utf-8", "replace"), window)
+        if not filed and not failed:
+            continue                     # no file for these years: a closed station, not one of the candidates
+        tried += 1
         edge = sorted(obs, key=lambda o: o.t)
         in_day = [o for o in edge if o.t < window.end_utc]
         if in_day:

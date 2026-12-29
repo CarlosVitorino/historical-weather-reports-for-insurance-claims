@@ -26,7 +26,8 @@ from ...timewin import LocalDay, local_day
 log = logging.getLogger("wxreport.markets.us.checkdata")
 FREE_FROM = date(2020, 1, 1)
 MAX_STATIONS = 3          # stations that reported, nearest first
-MAX_CANDIDATES = 6        # nearest stations tried
+MAX_CANDIDATES = 6        # nearest stations with a file for the year tried
+MAX_LOOKUPS = 40          # nearest stations looked up at all: closed stations have no file and don't count
 RADIUS_MI = 30.0
 FRESH_H = 12              # a year file still being written is downloaded again after this
 LIST_FRESH_DAYS = 30
@@ -74,7 +75,7 @@ def candidates(lat: float, lon: float) -> list[ghcnh.Station]:
                 if not path.exists():
                     raise SourceUnavailable(f"GHCNh station list unavailable: {e}") from e
     found = ghcnh.stations_near(path.read_text("utf-8", "replace"), lat, lon)
-    return [s for s in found if s.distance_mi <= RADIUS_MI][:MAX_CANDIDATES]
+    return [s for s in found if s.distance_mi <= RADIUS_MI][:MAX_LOOKUPS]
 
 
 def _extract_path(st: ghcnh.Station, day: date) -> Path:
@@ -123,13 +124,17 @@ def ready(lat: float, lon: float, tz: str, day: date) -> bool:
         cands = candidates(lat, lon)
     except SourceUnavailable:
         return False
-    ok = 0
+    ok = tried = 0
     for st in cands:
         path = _extract_path(st, day)
         if not _settled(path, day):
             return False
-        ok += path.stat().st_size > 400        # more than the header: the station reported
-        if ok >= MAX_STATIONS:
+        size = path.stat().st_size
+        if not size:                           # no file for the year: a closed station
+            continue
+        ok += size > 400                       # more than the header: the station reported
+        tried += 1
+        if ok >= MAX_STATIONS or tried >= MAX_CANDIDATES:
             return True
     return True
 
@@ -139,20 +144,26 @@ def stations(lat: float, lon: float, tz: str, day: date) -> list[ghcnh.StationDa
     nearest first. Raises SourceUnavailable when GHCNh can't be read at all."""
     w = window(day, tz)
     cands = candidates(lat, lon)
-    out, failed = [], 0
+    out, failed, tried = [], 0, 0
     for st in cands:
+        if tried >= MAX_CANDIDATES:
+            break
         try:
             body = _extract(st, day, w)
         except (requests.RequestException, OSError, ValueError) as e:
             log.warning("free check: %s unavailable: %s", st.id, e)
             failed += 1
+            tried += 1
             continue
-        obs = ghcnh.parse_psv(body, w, after=timedelta(0)) if body else []
+        if not body:
+            continue                    # no file for the year: a closed station, not one of the candidates
+        tried += 1
+        obs = ghcnh.parse_psv(body, w, after=timedelta(0))
         if obs:
             out.append(ghcnh.StationDay(st, obs, edge=obs))
         if len(out) >= MAX_STATIONS:
             break
-    if cands and failed == len(cands):
+    if tried and failed == tried:
         raise SourceUnavailable("no GHCNh station file could be read")
     return out
 
