@@ -10,11 +10,13 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from reportlab.platypus import KeepTogether, PageBreak
+from reportlab.lib import colors
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import KeepTogether, PageBreak, Paragraph, Table, TableStyle
 
 from .. import DOMAIN
 from ..i18n import Messages
-from ..pdf import Lockup, P, Spacer, esc, inch, render as render_pdf, table
+from ..pdf import RULE, SHADE, STYLES, Lockup, P, Spacer, esc, inch, render as render_pdf, table
 from ..report.sections import IMPERIAL, Units
 from .model import Day, Period, StationDays
 
@@ -105,34 +107,140 @@ def _days_list(f: Format, days: list[date]) -> str:
     return shown + (" …" if len(days) > 12 else "")
 
 
-def marks(day_t: Day | None, day_p: Day | None, day_g: Day | None, th: Thresholds, t) -> str:
+def mark_keys(day_t: Day | None, day_p: Day | None, day_g: Day | None, th: Thresholds) -> list[str]:
+    """The thresholds a day reached: heavy or rain, frost, storm or wind (keys of TAGS and of mark.<key>)."""
     out = []
     if day_p and day_p.precip is not None:
         if day_p.precip >= th.rain_high:
-            out.append(t("mark.heavy"))
+            out.append("heavy")
         elif day_p.precip >= th.rain_low:
-            out.append(t("mark.rain"))
+            out.append("rain")
     if day_t and day_t.tmin is not None and day_t.tmin < th.frost:
-        out.append(t("mark.frost"))
+        out.append("frost")
     if day_g and day_g.gust is not None:
         if day_g.gust >= th.gust_high:
-            out.append(t("mark.storm"))
+            out.append("storm")
         elif day_g.gust >= th.gust_low:
-            out.append(t("mark.wind"))
-    return " · ".join(out)
+            out.append("wind")
+    return out
+
+
+def marks(day_t: Day | None, day_p: Day | None, day_g: Day | None, th: Thresholds, t) -> str:
+    return " · ".join(t(f"mark.{k}") for k in mark_keys(day_t, day_p, day_g, th))
+
+
+def tags(keys: list[str], t) -> Paragraph:
+    """The thresholds as coloured labels, the colours of the table cells."""
+    out = "&nbsp; ".join(f'<font backColor="{TAGS[k][0]}" color="{TAGS[k][1]}">&nbsp;{esc(t(f"mark.{k}"))}&nbsp;</font>'
+                         for k in keys)
+    return Paragraph(out, STYLES["cell"])
 
 
 # -- sections ---------------------------------------------------------------------------------------------------------
+# colours of the day-by-day table and the headline box, the same as the page chart (multiday/chart.py)
+INK_RAIN, INK_FROST, INK_STORM = "#123a63", "#2d5f9a", "#8a2a1d"
+BAR_STORM, BAR_WIND, BAR_CALM = colors.HexColor("#a33a2b"), colors.HexColor("#e39a2d"), colors.HexColor("#1f4e79")
+# the table stays calm: grey labels for rain and wind, colour only where a day stands out (heavy rain, frost, storm)
+TAGS = {"rain": ("#eef1f4", "#5b6675"), "heavy": ("#e3eaf3", INK_RAIN), "frost": ("#e6eff9", INK_FROST),
+        "wind": ("#eef1f4", "#5b6675"), "storm": ("#f6e3df", INK_STORM)}
+
+_HEAD = ParagraphStyle("md_head", parent=STYLES["body"], fontName="Helvetica-Bold", fontSize=12.5, leading=16)
+_SUB = ParagraphStyle("md_sub", parent=STYLES["body"], fontSize=8.6, leading=12)
+_LBL = ParagraphStyle("md_lbl", parent=STYLES["small"], fontSize=6.4, leading=8)
+_VAL = ParagraphStyle("md_val", parent=STYLES["body"], fontName="Helvetica-Bold", fontSize=15, leading=18)
+_DET = ParagraphStyle("md_det", parent=STYLES["small"], fontSize=6.8, leading=8.4)
+
+
 def cover(r: Period, f: Format) -> list:
     t = f.t
-    rows = [[t("cover.address"), r.place.address]]
+    out = [Lockup(t("title")), Spacer(1, 6), P(esc(t("cover.ref", id=r.report_id)), "small"), Spacer(1, 10),
+           P(esc(r.place.address), "big"),
+           P(t("cover.dateline", period=f"<b>{esc(f.period(r.start, r.end))}</b>", tz=esc(r.place.tz)), "body")]
     if r.place.matched and r.place.matched != r.place.address:
-        rows.append([t("cover.matched"), r.place.matched])
-    rows += [[t("cover.period"), f.period(r.start, r.end)],
-             [t("cover.days"), t("cover.days_value", n=len(r.dates), tz=r.place.tz)],
-             [t("cover.id"), r.report_id]]
-    return [Lockup(t("title")), Spacer(1, 10), table(rows, [1.4 * inch, 5.6 * inch], header=False, zebra=False),
-            Spacer(1, 6), P(esc(t("cover.intro")), "small")]
+        out.append(P(esc(t("cover.located", address=r.place.matched)), "small"))
+    return out + [Spacer(1, 6)]
+
+
+def headline(r: Period, f: Format, th: Thresholds) -> Table:
+    """The period in two lines, like the single-day report's verdict: the strongest gust against the storm line,
+    then rain and frost days. The bar colour follows the strongest gust."""
+    t = f.t
+    st_t, st_p, st_g = r.nearest_with("tmin"), r.nearest_with("precip"), r.nearest_with("gust")
+    n = len(r.dates)
+    bar, head = BAR_CALM, t("head.no_gust")
+    if st_g:
+        days = [d for d in st_g.days if d.gust is not None]
+        g = max(days, key=lambda d: d.gust)
+        storm = sum(1 for d in days if d.gust >= th.gust_high)
+        windy = sum(1 for d in days if d.gust >= th.gust_low)
+        when = t("sum.at_time", value=f.speed(g.gust), day=f.date(g.day), time=f.time(g.gust_at)) if g.gust_at \
+            else t("sum.at", value=f.speed(g.gust), day=f.date(g.day))
+        if storm:
+            bar, head = BAR_STORM, t("head.storm", n=storm, speed=f.speed(th.gust_high), value=when)
+        elif windy:
+            bar, head = BAR_WIND, t("head.wind", n=windy, speed=f.speed(th.gust_low), value=when)
+        else:
+            head = t("head.calm", speed=f.speed(th.gust_low), value=when)
+    sub = []
+    if st_g:
+        sub.append(t("head.station", station=esc(st_g.name), where=f.where(st_g)))
+    if st_p:
+        vals = [d for d in st_p.days if d.precip is not None]
+        wet = sum(1 for d in vals if d.precip >= th.rain_low)
+        total = round(sum(d.precip for d in vals), 2)
+        partial = any(d.precip_partial for d in vals) or len(vals) < n
+        sub.append(t("head.rain", n=wet, total_days=n, amount=f.precip(th.rain_low), sum=f.precip(total, partial)))
+    if st_t:
+        frost = sum(1 for d in st_t.days if d.tmin is not None and d.tmin < th.frost)
+        sub.append(t("head.frost", n=frost, temp=f.temp(th.frost)) if frost else t("head.no_frost", temp=f.temp(th.frost)))
+    sub.append(f'<font color="#5b6675">{esc(t("head.note"))}</font>')
+    w = 7.0 * inch
+    box = Table([[Paragraph(esc(head), _HEAD)], [Paragraph(" ".join(sub), _SUB)]], colWidths=[w])
+    box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), SHADE), ("LINEBEFORE", (0, 0), (0, -1), 4, bar),
+                             ("LEFTPADDING", (0, 0), (-1, -1), 11), ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+                             ("TOPPADDING", (0, 0), (-1, 0), 7), ("BOTTOMPADDING", (0, -1), (-1, -1), 7)]))
+    return box
+
+
+def tiles(r: Period, f: Format, th: Thresholds) -> Table:
+    t = f.t
+    st_t, st_p, st_g = r.nearest_with("tmin"), r.nearest_with("precip"), r.nearest_with("gust")
+    n = len(r.dates)
+    none = (t("missing"), t("sum.no_data"))
+    cells = []
+    if st_p:
+        vals = [d for d in st_p.days if d.precip is not None]
+        total = round(sum(d.precip for d in vals), 2)
+        partial = any(d.precip_partial for d in vals) or len(vals) < n
+        cells.append((t("tile.rain"), f.precip(total, partial), st_p.name))
+        cells.append((t("tile.rain_days", amount=f.precip(th.rain_low)),
+                      t("tile.of", n=sum(1 for d in vals if d.precip >= th.rain_low), total=n), st_p.name))
+    else:
+        cells += [(t("tile.rain"), *none), (t("tile.rain_days", amount=f.precip(th.rain_low)), *none)]
+    if st_g:
+        g = max((d for d in st_g.days if d.gust is not None), key=lambda d: d.gust)
+        cells.append((t("tile.gust"), f.speed(g.gust), f"{f.short(g.day)} · {st_g.name}"))
+    else:
+        cells.append((t("tile.gust"), *none))
+    if st_t:
+        lo = min(d.tmin for d in st_t.days if d.tmin is not None)
+        hi = max(d.tmax for d in st_t.days if d.tmax is not None)
+        cells.append((t("tile.temp"), f"{f.temp(lo)} / {f.temp(hi)}", st_t.name))
+    else:
+        cells.append((t("tile.temp"), *none))
+    row = [[Paragraph(esc(a.upper()), _LBL), Paragraph(esc(b), _VAL), Paragraph(esc(c), _DET)] for a, b, c in cells]
+    tb = Table([row], colWidths=[7.0 * inch / 4] * 4, hAlign="LEFT")
+    tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOX", (0, 0), (-1, -1), 0.6, RULE),
+                            ("LINEBEFORE", (1, 0), (-1, -1), 0.6, RULE),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, -1), (-1, -1), 8)]))
+    return tb
+
+
+def chart(r: Period, f: Format, th: Thresholds) -> list:
+    from .chart import PeriodChart
+    return [KeepTogether([P(esc(f.t("chart.heading")), "h2"), PeriodChart(r, f, th, 7.0 * inch), Spacer(1, 4),
+                          P(f"<i>{esc(f.t('cover.p1_note'))}</i>", "small")])]
 
 
 def _count(r: Period, st: StationDays, attr: str, test) -> tuple[str, list[date]]:
@@ -198,8 +306,8 @@ def references(r: Period, f: Format) -> list:
             continue
         n = sum(1 for d in st.days if getattr(d, attr) is not None)
         rows.append([label, f"{st.name} ({st.network})" if st.network else st.name, f.where(st), f"{n} / {len(r.dates)}"])
-    return [P(esc(t("ref.heading")), "h1"), P(esc(t("ref.intro")), "small"),
-            table(rows, [1.2 * inch, 3.2 * inch, 1.5 * inch, 1.1 * inch])]
+    return [KeepTogether([P(esc(t("ref.heading")), "h1"), P(esc(t("ref.intro")), "small"),
+                          table(rows, [1.2 * inch, 3.2 * inch, 1.5 * inch, 1.1 * inch])])]
 
 
 def daily_table(r: Period, f: Format, th: Thresholds) -> list:
@@ -209,16 +317,37 @@ def daily_table(r: Period, f: Format, th: Thresholds) -> list:
     rows = [[t("daily.col.date"), t("daily.col.low"), t("daily.col.high"), t("daily.col.precip"),
              t("daily.col.gust"), t("daily.col.marks")]]
     by = {k: ({d.day: d for d in s.days} if s else {}) for k, s in (("t", st_t), ("p", st_p), ("g", st_g))}
-    for d in r.dates:
+
+    def ink(text: str, colour: str, bold: bool = False) -> Paragraph:
+        body = f"<b>{esc(text)}</b>" if bold else esc(text)
+        return Paragraph(f'<font color="{colour}">{body}</font>', STYLES["cell"])
+
+    for i, d in enumerate(r.dates, start=1):
         dt, dp, dg = by["t"].get(d), by["p"].get(d), by["g"].get(d)
+        keys = mark_keys(dt, dp, dg, th)
+        low = f.temp(dt.tmin if dt else None)
+        if "frost" in keys:
+            low = ink(low, INK_FROST, True)
+        rain = f.precip(dp.precip if dp else None, bool(dp and dp.precip_partial))
+        if "heavy" in keys:
+            rain = ink(rain, INK_RAIN, True)
         gust = t("missing")
         if dg and dg.gust is not None:
             gust = f.speed(dg.gust) + (f" ({f.time(dg.gust_at)})" if dg.gust_at else "")
-        rows.append([f"{f.weekday(d)} {f.short(d)}", f.temp(dt.tmin if dt else None), f.temp(dt.tmax if dt else None),
-                     f.precip(dp.precip if dp else None, bool(dp and dp.precip_partial)), gust,
-                     marks(dt, dp, dg, th, t)])
-    return [P(esc(t("daily.heading")), "h1"), P(esc(t("daily.intro", **names)), "small"),
-            table(rows, [1.15 * inch, 0.85 * inch, 0.85 * inch, 1.0 * inch, 1.35 * inch, 1.8 * inch])]
+            if "storm" in keys:
+                gust = ink(gust, INK_STORM, True)
+        weekend = d.weekday() >= 5
+        rows.append([ink(f"{f.weekday(d)} {f.short(d)}", "#5b6675" if weekend else "#1b2430"), low,
+                     f.temp(dt.tmax if dt else None), rain, gust, tags(keys, t)])
+    tb = table(rows, [1.0 * inch, 0.85 * inch, 0.85 * inch, 1.0 * inch, 1.35 * inch, 1.95 * inch])
+    tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    legend = "&nbsp;&nbsp; ".join(
+        f'<font backColor="{TAGS[k][0]}" color="{TAGS[k][1]}">&nbsp;{esc(t(f"mark.{k}"))}&nbsp;</font> {esc(rule)}'
+        for k, rule in (("rain", f"≥ {f.precip(th.rain_low)}"), ("heavy", f"≥ {f.precip(th.rain_high)}"),
+                        ("frost", f"< {f.temp(th.frost)}"), ("wind", f"≥ {f.speed(th.gust_low)}"),
+                        ("storm", f"≥ {f.speed(th.gust_high)}")))
+    return [P(esc(t("daily.heading")), "h1"), P(esc(t("daily.intro", **names)), "small"), Spacer(1, 3),
+            Paragraph(legend, STYLES["small"]), Spacer(1, 5), tb]
 
 
 def station_pages(r: Period, f: Format) -> list:
@@ -270,9 +399,10 @@ def limits_and_sources(r: Period, f: Format) -> list:
 
 def flowables(r: Period, lang: str, units: Units, warnings_read: bool = True) -> list:
     f, th = Format(lang, units, r.place.tz), thresholds(units)
-    return [*cover(r, f), Spacer(1, 8), *summary(r, f, th), Spacer(1, 8), *references(r, f), PageBreak(),
-            *daily_table(r, f, th), PageBreak(), *station_pages(r, f), Spacer(1, 8), *warnings(r, f, warnings_read),
-            Spacer(1, 8), *limits_and_sources(r, f)]
+    return [*cover(r, f), headline(r, f, th), Spacer(1, 8), tiles(r, f, th), Spacer(1, 6), *chart(r, f, th),
+            PageBreak(), *daily_table(r, f, th), Spacer(1, 8), *summary(r, f, th), Spacer(1, 8), *references(r, f),
+            Spacer(1, 8), *station_pages(r, f), Spacer(1, 8), *warnings(r, f, warnings_read), Spacer(1, 8),
+            *limits_and_sources(r, f)]
 
 
 def render(r: Period, lang: str, units: Units, warnings_read: bool = True) -> bytes:

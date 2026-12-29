@@ -92,6 +92,9 @@ def build(market: str) -> dict:
         pdf = OUT / f"{market}-{lang}.pdf"
         pdf.write_bytes(render(period, lang, spec.units, spec.warnings))
         n = pages_of(pdf)
+        for old in OUT.glob(f"{market}-{lang}-p*.webp"):        # thumbnails of a longer earlier build
+            if int(old.stem.rsplit("-p", 1)[1]) > n:
+                old.unlink()
         for p in range(1, n + 1):
             thumb(pdf, p, f"{market}-{lang}-p{p}.webp")
         out["pages"][lang] = n

@@ -52,6 +52,16 @@ STYLE = """<style>
 .md-uses .who{display:block;margin:0 0 8px;font:500 .7rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-ink)}
 .md-uses b{display:block;color:var(--ink);font-size:1.08rem;letter-spacing:-.015em}
 .md-uses p{margin:8px 0 0;color:var(--muted);line-height:1.6}
+.md-tbl-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r-lg);background:#fff;box-shadow:var(--shadow);margin-bottom:40px}
+.md-tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;min-width:560px}
+.md-tbl th,.md-tbl td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+.md-tbl thead th{font:500 .68rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--paper)}
+.md-tbl tbody tr:last-child td{border-bottom:0}
+.md-tbl td.heavy{color:#123a63;font-weight:650}.md-tbl td.frost{color:#2d5f9a;font-weight:650}
+.md-tbl td.storm{color:#8a2a1d;font-weight:650}
+.md-tag.rain,.md-tag.wind{background:#eef1f4;color:#5b6675}.md-tag.heavy{background:#e3eaf3;color:#123a63}
+.md-tag.frost{background:#e6eff9;color:#2d5f9a}.md-tag.storm{background:#f6e3df;color:#8a2a1d}
+.md-tag{display:inline-block;margin:0 4px 0 0;padding:2px 8px;border-radius:var(--r-pill);font-size:.74rem}
 .md-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
 .md-pages a{display:block;text-decoration:none;color:var(--muted);font-size:.8rem;text-align:center}
 .md-pages img{display:block;width:100%;height:auto;aspect-ratio:1/1.414;object-fit:cover;object-position:top;
@@ -195,6 +205,43 @@ def _chart(spec, lang: str, s: dict) -> str:
             f'<li><i class="g"></i>{t("sample.legend_gust")}</li></ul></div>')
 
 
+def _sample_rows(spec, lang: str, s: dict, n: int = 7) -> str:
+    """A week of the sample's day-by-day table, around its strongest gust, coloured like page 2 of the PDF."""
+    t, f, th = _t(lang), Format(lang, spec.units, "UTC"), thresholds(spec.units)
+    days = s["facts"].get("daily") or []
+    if not days:
+        return ""
+    peak = max(range(len(days)), key=lambda i: days[i][2] or 0)
+    first = max(0, min(peak - n // 2, len(days) - n))
+    body = ""
+    for day, rain, gust, lo, hi in days[first:first + n]:
+        d = date.fromisoformat(day)
+        keys = []
+        rc = gc = lc = ""
+        if rain is not None and rain >= th.rain_high:
+            keys.append("heavy")
+            rc = "heavy"
+        elif rain is not None and rain >= th.rain_low:
+            keys.append("rain")
+            rc = "rain"
+        if lo is not None and lo < th.frost:
+            keys.append("frost")
+            lc = "frost"
+        if gust is not None and gust >= th.gust_high:
+            keys.append("storm")
+            gc = "storm"
+        elif gust is not None and gust >= th.gust_low:
+            keys.append("wind")
+            gc = "wind"
+        tags = "".join(f'<span class="md-tag {k}">{escape(t(f"mark.{k}"))}</span>' for k in keys)
+        body += (f'<tr><td>{f.weekday(d)} {f.short(d)}</td><td class="{lc}">{f.temp(lo)}</td><td>{f.temp(hi)}</td>'
+                 f'<td class="{rc}">{f.precip(rain)}</td><td class="{gc}">{f.speed(gust)}</td><td>{tags}</td></tr>')
+    head = "".join(f'<th scope="col">{t(k)}</th>' for k in ("daily.col.date", "daily.col.low", "daily.col.high",
+                                                             "daily.col.precip", "daily.col.gust", "daily.col.marks"))
+    return (f'<div class="md-tbl-wrap"><table class="md-tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody>'
+            f'</table></div>')
+
+
 def _sample_card(spec, lang: str, s: dict) -> str:
     t, f, th = _t(lang), Format(lang, spec.units, "UTC"), thresholds(spec.units)
     fx = s["facts"]
@@ -268,7 +315,7 @@ def landing(spec, lang: str, price: str, single_price: str, form_html: str) -> s
             f'{t("pages.page", n=i)}</a>' for i in range(1, s["n_pages"] + 1))
         lede = t("pages.lede", story=spec.story.get(lang, s["address"]), period=f.period(start, end))
         pages_html = f"""<section class="rs"><div class="wrap"><div class="section-head"><h2>{t("pages.title")}</h2>
-<p>{escape(lede)}</p></div><div class="md-pages">{thumbs}</div></div></section>"""
+<p>{escape(lede)}</p></div>{_sample_rows(spec, lang, s)}<div class="md-pages">{thumbs}</div></div></section>"""
 
     others = "".join(f'<div><b>{escape(a)}</b><span class="cost">{escape(c)}</span><p>{escape(b)}</p></div>'
                      for a, c, b in spec.others.get(lang, ()))
