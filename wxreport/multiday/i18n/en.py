@@ -134,12 +134,12 @@ MESSAGES = {
     "others.title": "Other ways to get this data",
     "others.ours": "This report",
     "others.ours_cost": "{price}, in minutes",
-    "others.ours_text": "Every day from 1 to 31 at the nearest stations, with their distance and direction, the days over the thresholds counted and the sources named.",
+    "others.ours_text": "Every day of the period at the nearest stations, with their distance and direction. The days over the thresholds are already counted, and every source is named.",
     "page.title": "Weather report over several days for an address — {price}",
     "page.description": "Every day from one date to another, up to 31 days, at the weather stations nearest an "
                         "address: low and high temperature, rain, highest gust. {price} for 1 to 31 days.",
     "page.eyebrow": "Weather over several days",
-    "page.h1": "Every day of a period, at your address.",
+    "page.h1": "The weather at your address, day by day.",
     "page.lede": "Pick a first and a last day, up to 31 days. The report gives each day's low and high temperature, "
                  "rain and highest gust at the nearest weather stations, and counts the days over the usual "
                  "thresholds. {price} for the whole period, whatever its length.",

@@ -402,7 +402,7 @@ def _sample_card(a: dict, lang: str) -> str:
 <b>{escape(a["place"])}</b><span>{escape(a["date_en"] if en else a["date"])}</span></div></div>
 <figure class="rp-chart">{a["chart_en"] if en else a["chart"]}<figcaption class="vis-cap">{escape(a["caption_en"] if en else a["caption"])}</figcaption></figure>
 {'<p class="rp-note">Page 1 of the report, in French:</p>' if lang == "en" else ""}<dl class="facts">{facts}</dl>
-<div class="rp-foot"><span>{t("Vraies mesures, vrai relevé", "Real measurements, real report")}</span><a href="{asset(a["pdf"])}" target="_blank" rel="noopener">{t("Ouvrir l'exemple complet", "Open the full sample")} →</a></div></div>"""
+<div class="rp-foot"><span>{t("Extrait d'un vrai relevé", "From a real report")}</span><a href="{asset(a["pdf"])}" target="_blank" rel="noopener">{t("Ouvrir l'exemple complet", "Open the full sample")} →</a></div></div>"""
 
 
 def _start(kind: str, label: str, lang: str) -> str:
@@ -452,15 +452,15 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 {_sample_card(a, lang) if a else ""}</div></section>
 <section class="rs"><div class="wrap rs-two"><div><p class="eyebrow">{t("Ce qu'il montre", "What it shows")}</p><h2>{escape(f("shows_title"))}</h2>
 <ul class="rc-list">{shows}</ul><p class="rs-more">{t(
-    f'La première page commence par ces mesures ; le relevé contient aussi toutes les autres (vent, pluie, orage, gel, brouillard, vigilances), comme le <a href="{home(lang)}">relevé complet</a>.',
-    f'Page 1 starts with these measurements; the report also holds all the others (wind, rain, thunderstorms, frost, fog, warnings), like the <a href="{home(lang)}">full report</a>. The report is in French, for your French insurer.')}</p></div>{pages}</div></section>
+    f'La première page commence par ces mesures. Les pages suivantes donnent toutes les autres mesures de la journée, comme le <a href="{home(lang)}">relevé complet</a>.',
+    f'Page 1 starts with these readings. The pages after it hold every other reading for the day, like the <a href="{home(lang)}">full report</a>. The report is in French, for your French insurer.')}</p></div>{pages}</div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Pour qui", "Who it's for")}</p>
 <h2>{t("Qui commande ce relevé, et pourquoi.", "Who orders this report, and why.")}</h2></div><ul class="rs-who">{who}</ul></div></section>
 <section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">{t("Ce qu'il ne montre pas", "What it doesn't show")}</p><h2>{escape(f("limits_title"))}</h2>
-<p class="lede">{t("Un relevé de données publiques a ses limites. Les voici avant l'achat.", "A compilation of public data has limits. Here they are before you buy.")}</p></div>
+<p class="lede">{t("Le relevé ne montre que ce que les données publiques contiennent. Lisez ceci avant d'acheter.", "The report only shows what public data holds. Read this before you buy.")}</p></div>
 <ul class="rs-limits">{limits}</ul></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Comment ça marche", "How it works")}</p>
-<h2>{t("Commandé en une minute, livré dans la suivante.", "Ordered in a minute, delivered in another.")}</h2></div><ol class="steps">
+<h2>{t("Comment obtenir votre relevé.", "How to get your report.")}</h2></div><ol class="steps">
 <li><div><b>{t("Indiquez le lieu et la date", "Enter the place and the date")}</b><span>{t("Choisissez l'adresse dans les suggestions, ou placez un point sur la carte.", "Pick the address from the suggestions, or place a pin on the map.")}</span></div></li>
 <li><div><b>{t("Vérifiez l'emplacement et payez", "Check the location and pay")}</b><span>{t(f"Vous voyez le point exact sur la carte avant de payer {price}. Paiement sécurisé par Creem.", f"You see the exact spot on the map before paying {price}. Secure checkout by Creem.")}</span></div></li>
 <li><div><b>{t("Téléchargez le PDF", "Download the PDF")}</b><span>{t("Construit à partir des données Météo-France pendant que vous patientez, et envoyé par e-mail.", "Built from Météo-France data while you wait, and sent by email.")}</span></div></li></ol></div></section>
@@ -468,6 +468,6 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
 <h2>{t("Questions fréquentes.", "Common questions.")}</h2></div><div class="faq">{faq}</div>
 <p class="rs-more">{t("Pour aller plus loin :", "To go further:")} <a href="{link(PREFIX + "/guides/" + r.guide, lang)}">{t("le guide", "the guide")}</a>.</p></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Autres relevés", "Other reports")}</p>
-<h2>{t("Pour un autre sinistre.", "For another claim.")}</h2></div><div class="rt-grid rt-three rt-compact">{cards}</div>{credits}</div></section>
-<section class="cta cta-check"><div class="wrap"><h2>{escape(name)}{t(" : le temps qu'il faisait chez vous ce jour-là.", ": the weather at your home that day.")}</h2>
-<p>{t(f"{price} le PDF, à partir des données publiques de Météo-France.", f"{price} per PDF, from Météo-France public data.")}</p>{_end_action(r, lang)}</div></section>"""
+<h2>{t("Votre sinistre est différent ?", "Is your claim about something else?")}</h2></div><div class="rt-grid rt-three rt-compact">{cards}</div>{credits}</div></section>
+<section class="cta cta-check"><div class="wrap"><h2>{t("Vérifiez d'abord gratuitement.", "Check for free first.")}</h2>
+<p>{t(f"Le relevé complet est à {price}, à partir des données publiques de Météo-France.", f"The full report is {price}, from Météo-France public data.")}</p>{_end_action(r, lang)}</div></section>"""

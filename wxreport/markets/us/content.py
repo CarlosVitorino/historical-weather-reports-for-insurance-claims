@@ -352,8 +352,9 @@ number, the date of loss, every call and email with the carrier, and the summary
 visit. It helps to know <a href="/guides/how-insurers-verify-weather-claims">how insurers verify a weather claim</a>.</p>
 
 <h2>The one step worth paying for</h2>
-<p>Steps 2 to 6 are yours to do with a camera and chalk. Step 1 — proving the storm — is the tedious, technical one:
-four NOAA sources, distances and directions, ground reports versus radar. Our report does it in about a minute, in one
+<p>Steps 2 to 6 are yours to do with a camera and chalk. Step 1, showing that the storm reached the property, is the
+tedious, technical one. It means reading four NOAA sources, working out distances and directions, and telling ground
+reports from radar estimates. Our report does it in about a minute, in one
 PDF you can attach to the claim.</p>
 {CTA}""")
 

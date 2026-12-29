@@ -173,7 +173,7 @@ def _sample_card(lang: str) -> str:
 <ul class="mc-legend"><li><i class="lg lg-site"></i>{t("Adresse", "Adres", "Address")}</li><li><i class="lg lg-strong"></i>{t(f"Rafale de {THRESHOLD_KMH} km/h ou plus", f"Windstoot van {THRESHOLD_KMH} km/u of meer", f"Gust of {THRESHOLD_KMH} km/h or more")}</li>
 <li><i class="lg lg-weak"></i>{t("Rafale inférieure", "Lagere windstoot", "Lower gust")}</li><li>{t(f"Rafale max en {u} · cercles tous les 10 km", f"Hoogste windstoot in {u} · cirkels om de 10 km", f"Highest gust in {u} · rings every 10 km")}</li></ul>
 <dl class="facts">{facts}</dl>
-<div class="rp-foot"><span>{t("Vraies mesures de l'IRM, vrai relevé", "Echte KMI-metingen, echt rapport", "Real RMI readings, real report")}</span><a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Ouvrir l'exemple complet", "Volledig voorbeeld openen", "Open the full sample")} →</a></div>
+<div class="rp-foot"><span>{t("Page 1 d'un vrai relevé", "Pagina 1 van een echt rapport", "Page 1 of a real report")}</span><a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Ouvrir l'exemple complet", "Volledig voorbeeld openen", "Open the full sample")} →</a></div>
 </div>"""
 
 
@@ -232,23 +232,18 @@ def _faq(lang: str, price: str) -> list[tuple[str, str]]:
            f"distance and direction, and also maps every other station within {NEAR_KM} km: a more exposed station "
            "nearby may have measured more.")),
         (t("Mon assureur l'acceptera-t-il ?", "Zal mijn verzekeraar het aanvaarden?", "Will my insurer accept it?"),
-         t("Vous pouvez le joindre à votre déclaration comme preuve de ce que les stations de l'IRM ont mesuré ; "
-           "votre assureur décide de ce qu'il accepte, selon votre contrat. Le relevé donne les mesures de l'IRM aux stations les plus "
-           "proches, avec leur source et l'heure de chaque rafale : de quoi appuyer votre déclaration ou contester un "
-           "refus. Il ne garantit ni que l'assureur l'accepte comme preuve, ni l'indemnisation. Si votre assureur exige "
-           "l'attestation de l'IRM, il faut la demander à l'IRM ; en cas de doute, posez-lui la question avant "
-           "d'acheter.",
-           "U kunt het bij uw schadeaangifte voegen als bewijs van wat de KMI-stations gemeten hebben; uw "
-           "verzekeraar beslist wat hij aanvaardt, volgens uw polis. Het rapport geeft de KMI-metingen van de dichtstbijzijnde "
-           "stations, met hun bron en het uur van elke windstoot: om uw aangifte te staven of een weigering te "
-           "betwisten. Het garandeert niet dat de verzekeraar het als bewijs aanvaardt, en ook geen vergoeding. Eist uw "
-           "verzekeraar het attest van het KMI, dan moet u dat bij het KMI aanvragen; vraag het bij twijfel na voor u "
-           "koopt.",
-           "You can attach it to your claim as evidence of what the RMI's stations measured; your insurer decides "
-           "what it accepts, under your policy. The report gives the RMI's readings at the nearest stations, with "
-           "their source and the time of each gust, to support your claim or challenge a refusal. It does not "
-           "guarantee that the insurer accepts it as evidence, or a payout. If your insurer requires the RMI's "
-           "attestation, you need to ask the RMI for it; if unsure, ask your insurer before you buy.")),
+         t("Votre assureur décide de ce qu'il accepte, selon votre contrat. Vous pouvez joindre le relevé à votre "
+           "déclaration pour montrer ce que les stations de l'IRM ont mesuré, avec la source et l'heure de chaque "
+           "rafale. Il ne garantit ni que l'assureur l'accepte, ni une indemnisation. Si votre assureur exige "
+           "l'attestation de l'IRM, demandez-la à l'IRM. En cas de doute, posez-lui la question avant d'acheter.",
+           "Uw verzekeraar beslist wat hij aanvaardt, volgens uw polis. U kunt het rapport bij uw aangifte voegen om "
+           "te tonen wat de KMI-stations gemeten hebben, met de bron en het uur van elke windstoot. Het garandeert niet "
+           "dat de verzekeraar het aanvaardt, en ook geen vergoeding. Eist uw verzekeraar het attest van het KMI, vraag "
+           "het dan aan het KMI. Twijfelt u, vraag het dan na bij uw verzekeraar voor u koopt.",
+           "Your insurer decides what it accepts, under your policy. You can attach the report to your claim to show "
+           "what the RMI's stations measured, with the source and time of each gust. It does not guarantee that the "
+           "insurer accepts it, or a payout. If your insurer requires the RMI's attestation, ask the RMI for it. If "
+           "unsure, ask your insurer before you buy.")),
         (t("En quelle langue est le relevé ?", "In welke taal is het rapport?", "Which language is the report in?"),
          t("Vous choisissez : français, néerlandais ou anglais, à la commande. Les chiffres, la carte et les courbes "
            "sont les mêmes.",
@@ -291,9 +286,9 @@ def landing(price: str, lang: str = "fr") -> str:
     hero = f"""<section class="hero"><div class="wrap hero-main">
 <div><p class="eyebrow">{t("Relevé météo · toute adresse en Belgique", "Weerrapport · elk adres in België", "Weather report · any address in Belgium")}</p>
 <h1>{t("Le vent a-t-il atteint 100 km/h chez vous ?", "Waaide het 100 km/u bij u?", "Did the wind reach 100 km/h at your home?")}</h1>
-<p class="lede">{t(f"Vérifiez gratuitement si la station de l'IRM la plus proche a dépassé 100 km/h le jour du sinistre. Le relevé PDF complet (la mesure, la station, la distance, l'heure de la rafale, toutes les stations voisines) est à {price}, en une minute.",
-                   f"Controleer gratis of het dichtstbijzijnde KMI-station boven 100 km/u kwam op de dag van de schade. Het volledige pdf-rapport (de meting, het station, de afstand, het uur van de windstoot, alle stations in de buurt) kost {price}, klaar in een minuut.",
-                   f"Check for free whether the nearest RMI station passed 100 km/h on the day of the loss. The full PDF report (the reading, the station, the distance, the time of the gust, every nearby station) is {price}, ready in a minute.")}</p>
+<p class="lede">{t(f"Vérifiez gratuitement si la station de l'IRM la plus proche a mesuré une rafale de 100 km/h le jour du sinistre. Pour votre dossier, le relevé à {price} donne la mesure exacte, son heure et toutes les stations autour de chez vous.",
+                   f"Controleer gratis of het dichtstbijzijnde KMI-station op de dag van de schade een windstoot van 100 km/u mat. Voor uw dossier geeft het rapport van {price} de exacte meting, het uur en alle stations rond uw adres.",
+                   f"Check for free whether the nearest RMI station measured a 100 km/h gust on the day of the loss. For your claim, the {price} report gives the exact reading, its time and every station around your address.")}</p>
 <div class="hero-check">{be_check.hero(lang, order_href=order)}</div>
 <ul class="assure"><li>{t("Flandre, Bruxelles, Wallonie", "Vlaanderen, Brussel, Wallonië", "Flanders, Brussels, Wallonia")}</li><li>{t("En français, néerlandais ou anglais", "In het Nederlands, Frans of Engels", "In French, Dutch or English")}</li><li>{t(f"Toute date depuis {MIN_DATE.year}", f"Elke datum sinds {MIN_DATE.year}", f"Any date since {MIN_DATE.year}")}</li></ul></div>
 {_sample_card(lang)}</div>
@@ -303,14 +298,14 @@ def landing(price: str, lang: str = "fr") -> str:
     rmi_price = t(f"{RMI_PRICE_EUR} € HTVA", f"€ {RMI_PRICE_EUR} excl. btw", f"€{RMI_PRICE_EUR} excl. VAT")
     law = f"""<section id="loi"><div class="wrap be-law">
 <div><p class="eyebrow">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</p>
-<h2>{t("En Belgique, une tempête se prouve à la station la plus proche.", "In België bewijst u storm aan het dichtstbijzijnde station.", "In Belgium, a storm is proven at the nearest station.")}</h2>
+<h2>{t("En Belgique, la garantie tempête dépend de la station la plus proche.", "In België hangt de stormdekking af van het dichtstbijzijnde station.", "In Belgium, storm cover depends on the nearest station.")}</h2>
 <blockquote>{t(f"«\u00a0… une pointe de vent d'au moins {THRESHOLD_KMH} km/h à la station de l'IRM la plus proche\u00a0…\u00a0»",
                 f"„… een windstoot van minstens {THRESHOLD_KMH} km/u in het dichtstbijzijnde station van het KMI\u00a0…”",
                 f"“… a peak gust of at least {THRESHOLD_KMH} km/h at the nearest RMI station\u00a0…”")}
 <small>{t("Arrêté royal du 24/12/1992, repris dans les contrats d'assurance incendie.", "Koninklijk besluit van 24/12/1992, overgenomen in de brandpolissen.", "Royal Decree of 24/12/1992, as fire policies quote it.")}</small></blockquote>
-<p class="be-law-end">{t("Le relevé vous dit en première page si c'est le cas, avec la carte des stations.", "Het rapport zegt u op de eerste pagina of dat zo is, met de kaart van de stations.", "The report tells you on page 1 whether it did, with the station map.")}</p></div>
+<p class="be-law-end">{t("La première page du relevé dit si cette station a atteint 100 km/h, et montre les autres stations sur une carte.", "De eerste pagina van het rapport zegt of dat station 100 km/u haalde, en toont de andere stations op een kaart.", "Page 1 of the report says whether that station reached 100 km/h, and shows the other stations on a map.")}</p></div>
 <aside class="be-news"><p class="be-tag">{PHONE_OFF}{t("Depuis le 1er octobre 2026", "Sinds 1 oktober 2026", "Since 1 October 2026")}</p>
-<h3>{t("L'IRM ne donne plus ces chiffres par téléphone.", "Het KMI geeft deze cijfers niet meer telefonisch.", "The RMI no longer gives these figures by phone.")}</h3>
+<h3>{t("L'IRM ne donne plus ces chiffres par téléphone. Il faut commander son attestation.", "Het KMI geeft deze cijfers niet meer telefonisch. U moet een attest bestellen.", "The RMI no longer gives these figures by phone. You have to order its attestation.")}</h3>
 <div class="be-duel"><div class="be-tile"><span class="l">{t("Attestation de l'IRM", "Attest van het KMI", "RMI attestation")}</span><b>{t(f"{RMI_PRICE_EUR} €", f"€ {RMI_PRICE_EUR}", f"€{RMI_PRICE_EUR}")}</b><small>{t("HTVA", "excl. btw", "excl. VAT")}</small><span class="w">{MAIL_ICON}{t("Par e-mail ou courrier", "Per e-mail of post", "By email or post")}</span></div>
 <div class="be-tile us"><span class="l">{t("Ce relevé", "Dit rapport", "This report")}</span><b>{price}</b><small>{t("TVA comprise", "incl. btw", "incl. VAT")}</small><span class="w">{BOLT_ICON}{t("PDF en une minute", "Pdf in een minuut", "PDF in a minute")}</span></div></div>
 <p class="be-foot">{INFO_ICON}<span>{t(f"Prix affiché sur le site de l'IRM en {RMI_PRICE_SEEN}. Ce relevé n'est pas l'attestation de l'IRM.",
@@ -341,8 +336,7 @@ def landing(price: str, lang: str = "fr") -> str:
 </div>
 <div class="also"><span>{t("Dans chaque relevé :", "In elk rapport:", "In every report:")}</span><span class="t">{t("Veille et lendemain", "Dag ervoor en erna", "Day before and after")}</span>
 <span class="t">{t(f"Seuils {THRESHOLD_KMH} et {LOWER_KMH} km/h", f"Drempels {THRESHOLD_KMH} en {LOWER_KMH} km/u", f"{THRESHOLD_KMH} and {LOWER_KMH} km/h thresholds")}</span>
-<span class="t">{t("Mesures de 10 minutes publiées", "Gepubliceerde 10-minutenmetingen", "Published 10-minute readings")}</span><span class="t">{t("Validation de l'IRM", "Validatie door het KMI", "RMI validation flags")}</span>
-<span class="t">{t("Empreintes des sources", "Vingerafdrukken van de bronnen", "Source fingerprints")}</span></div></div></section>"""
+<span class="t">{t("Mesures de 10 minutes publiées", "Gepubliceerde 10-minutenmetingen", "Published 10-minute readings")}</span><span class="t">{t("Validation de l'IRM", "Validatie door het KMI", "RMI validation flags")}</span></div></div></section>"""
 
     sample = ""
     if has_sample():
@@ -360,7 +354,7 @@ def landing(price: str, lang: str = "fr") -> str:
         others = "".join(f'<a href="{sample_pdf(x)}" target="_blank" rel="noopener" hreflang="{x}"'
                          f'{" aria-current=true" if x == lang else ""}>{LANG_LABEL[x]}</a>' for x in LANGS)
         sample = f"""<section id="exemple"><div class="wrap">
-<div class="section-head"><p class="eyebrow">{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</p><h2>{t("Lisez un vrai relevé avant d'acheter.", "Lees een echt rapport voor u koopt.", "Read a real report before you buy.")}</h2>
+<div class="section-head"><p class="eyebrow">{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</p><h2>{t("Voyez un vrai relevé avant d'acheter.", "Bekijk een echt rapport voor u koopt.", "See a real report before you buy.")}</h2>
 <p class="lede">{t(f"Le relevé complet de {d.get('pages', 4)} pages pour la Veldstraat à Gand, le 18 février 2022 (tempête Eunice), sans retouche.",
                    f"Het volledige rapport van {d.get('pages', 4)} pagina's voor de Veldstraat in Gent, op 18 februari 2022 (storm Eunice), zonder retouche.",
                    f"The full {d.get('pages', 4)}-page report for Veldstraat in Ghent on 18 February 2022 (Storm Eunice), unedited.")}</p></div>
@@ -397,7 +391,7 @@ def landing(price: str, lang: str = "fr") -> str:
         items = "".join(f"<li><span class='k'>{r[0]}</span><span class='v'>{cell(r[i])}</span></li>" for r in rows)
         return f"<article class='cmp-card{cls}'><h3>{title}</h3><ul>{items}</ul></article>"
     compare = f"""<section id="compare" class="alt"><div class="wrap">
-<div class="section-head"><p class="eyebrow">{t("Comparer", "Vergelijken", "Compare")}</p><h2>{t("Face aux données brutes et à l'attestation.", "Tegenover de ruwe data en het attest.", "Against the raw data and the attestation.")}</h2>
+<div class="section-head"><p class="eyebrow">{t("Comparer", "Vergelijken", "Compare")}</p><h2>{t("Comparé aux données brutes et à l'attestation.", "Vergeleken met de ruwe data en het attest.", "How it compares with the raw data and the attestation.")}</h2>
 <p class="lede">{t("Les mesures de l'IRM sont ouvertes, mais brutes : des tables de dizaines de milliers de lignes en m/s, en heure UTC, station par station. Le relevé en extrait ce qui compte pour votre adresse et votre date, et le met en page pour un dossier.",
                    "De metingen van het KMI zijn open, maar ruw: tabellen van tienduizenden rijen in m/s, in UTC, station per station. Het rapport haalt eruit wat telt voor uw adres en datum, en zet het klaar voor een dossier.",
                    "The RMI's readings are open, but raw: tables of tens of thousands of rows in m/s, in UTC, station by station. The report pulls out what matters for your address and date, laid out for a claim file.")}</p></div>
@@ -406,7 +400,7 @@ def landing(price: str, lang: str = "fr") -> str:
 </div></section>"""
 
     how = f"""<section id="how"><div class="wrap">
-<div class="section-head"><p class="eyebrow">{t("Comment ça marche", "Hoe het werkt", "How it works")}</p><h2>{t("Commandé en une minute, livré dans la suivante.", "Besteld in een minuut, geleverd in de volgende.", "Ordered in a minute, delivered in another.")}</h2></div>
+<div class="section-head"><p class="eyebrow">{t("Comment ça marche", "Hoe het werkt", "How it works")}</p><h2>{t("Comment obtenir votre relevé.", "Zo krijgt u uw rapport.", "How to get your report.")}</h2></div>
 <ol class="steps">
 <li><div><b>{t("Indiquez l'adresse et la date", "Geef het adres en de datum", "Enter the address and the date")}</b><span>{t(
     "Choisissez l'adresse dans les suggestions des services d'adresses régionaux, ou placez un point sur la carte.",
@@ -579,7 +573,7 @@ def method(lang: str, price: str) -> str:
     rmi_link = '<a href="https://opendata.meteo.be" rel="noopener">opendata.meteo.be</a>'
     cc = '<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>'
     return t(f"""
-<p class="lede">Comment le relevé est construit, d'où vient chaque chiffre, et ce qu'il ne peut pas dire.</p>
+<p class="lede">Chaque chiffre du relevé vient des données ouvertes de l'IRM. Voici d'où, comment il est calculé, et ce que le relevé ne peut pas dire.</p>
 <h2>Les données</h2>
 <p>Toutes les mesures viennent de l'Institut royal météorologique (IRM), publiées en données ouvertes sur {rmi_link}
 sous licence {cc} :</p>
@@ -616,7 +610,7 @@ leur direction.</li>
 <li>Les avertissements passés de l'IRM (codes jaune, orange, rouge) : ils ne sont pas publiés en données ouvertes.</li>
 <li>Si votre assureur doit vous indemniser : c'est lui qui décide, selon votre contrat.</li></ul>
 <p>Le relevé n'est pas une attestation de l'IRM ; {BRAND} n'est pas affilié à l'IRM. Il coûte {price}.</p>""", f"""
-<p class="lede">Hoe het rapport gemaakt wordt, waar elk cijfer vandaan komt, en wat het niet kan zeggen.</p>
+<p class="lede">Elk cijfer in het rapport komt uit de open data van het KMI. Hier leest u waar het vandaan komt, hoe het berekend wordt en wat het rapport niet kan zeggen.</p>
 <h2>De gegevens</h2>
 <p>Alle metingen komen van het Koninklijk Meteorologisch Instituut (KMI), gepubliceerd als open data op {rmi_link}
 onder licentie {cc}:</p>
@@ -655,7 +649,7 @@ richting.</li>
 <li>De waarschuwingen van het KMI uit het verleden (code geel, oranje, rood): die zijn geen open data.</li>
 <li>Of uw verzekeraar moet vergoeden: die beslist, volgens uw polis.</li></ul>
 <p>Het rapport is geen attest van het KMI; {BRAND} is niet verbonden aan het KMI. Het kost {price}.</p>""", f"""
-<p class="lede">How the report is built, where every figure comes from, and what it cannot say.</p>
+<p class="lede">Every figure in the report comes from the RMI's open data. Here is where it comes from, how it is worked out, and what the report cannot say.</p>
 <h2>The data</h2>
 <p>Every reading comes from the Royal Meteorological Institute of Belgium (RMI), published as open data on {rmi_link}
 under the {cc} licence:</p>

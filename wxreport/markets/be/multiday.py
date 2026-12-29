@@ -155,38 +155,38 @@ USES = {
          "Comptez les jours de pluie, de gel ou de vent qu'un entrepreneur invoque, ou vérifiez-les, jour par jour aux "
          "stations de l'IRM les plus proches."),
         ("Tempêtes en série", "Assurés, experts, courtiers",
-         "Dudley, Eunice puis Franklin en février 2022 : la rafale la plus forte de chaque jour, face aux 100 km/h que "
-         "retiennent la plupart des polices habitation."),
+         "Quand les tempêtes se suivent, comme Dudley, Eunice puis Franklin en février 2022, voyez la rafale la plus "
+         "forte de chaque jour face au seuil de 100 km/h."),
         ("Humidité, infiltration", "Propriétaires, locataires, syndics",
-         "Une infiltration après une période pluvieuse : la pluie de chaque jour de la période, pas seulement celle du "
-         "jour de la découverte."),
+         "Après une période pluvieuse, voyez la pluie de chaque jour, pas seulement celle du jour où l'infiltration a "
+         "été découverte."),
         ("Date du sinistre incertaine", "Assurés, experts",
-         "Les semaines autour de la découverte des dégâts, pour retrouver le bon jour."),
+         "Parcourez les semaines autour de la découverte des dégâts pour retrouver le jour du sinistre."),
     ),
     "nl": (
         ("Vertraging op de werf", "Aannemers, bouwheren",
          "Tel de dagen regen, vorst of wind die een aannemer inroept, of controleer ze, dag per dag aan de dichtstbijzijnde "
          "KMI-stations."),
         ("Stormen na elkaar", "Verzekerden, experts, makelaars",
-         "Dudley, Eunice en Franklin in februari 2022: de sterkste windstoot van elke dag, naast de 100 km/u die de "
-         "meeste woningpolissen hanteren."),
+         "Als stormen elkaar opvolgen, zoals Dudley, Eunice en Franklin in februari 2022, ziet u de sterkste windstoot "
+         "van elke dag naast de drempel van 100 km/u."),
         ("Vocht, insijpeling", "Eigenaars, huurders, syndici",
-         "Insijpeling na een natte periode: de neerslag van elke dag van de periode, niet alleen van de dag van de "
-         "ontdekking."),
+         "Na een natte periode ziet u de neerslag van elke dag, niet alleen van de dag waarop de insijpeling ontdekt "
+         "werd."),
         ("Onzekere schadedatum", "Verzekerden, experts",
-         "De weken rond de ontdekking van de schade, om de juiste dag terug te vinden."),
+         "Bekijk de weken rond de ontdekking van de schade om de dag van het schadegeval terug te vinden."),
     ),
     "en": (
         ("Building site delays", "Contractors, project owners",
          "Count the days of rain, frost or wind a contractor claims, or check them, day by day at the nearest RMI "
          "stations."),
         ("Storms one after another", "Policyholders, loss adjusters, brokers",
-         "Dudley, Eunice then Franklin in February 2022: each day's strongest gust, against the 100 km/h most home "
-         "policies use."),
+         "When storms follow each other, as Dudley, Eunice and Franklin did in February 2022, see each day's strongest "
+         "gust against the 100 km/h threshold."),
         ("Damp, water coming in", "Owners, tenants, building managers",
-         "Water coming in after a wet spell: the rain of every day of the spell, not only the day it was found."),
+         "After a wet spell, see the rain of every day, not only the day the water was found."),
         ("Unsure of the date of loss", "Policyholders, loss adjusters",
-         "The weeks around the day the damage was found, to find the right day."),
+         "Read the weeks around the day the damage was found to work out the day it happened."),
     ),
 }
 
