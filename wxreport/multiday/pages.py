@@ -57,9 +57,10 @@ STYLE = """<style>
 .md-tbl th,.md-tbl td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
 .md-tbl thead th{font:500 .68rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--paper)}
 .md-tbl tbody tr:last-child td{border-bottom:0}
-.md-tbl .rain{background:#e7eef6;color:#123a63}.md-tbl .heavy{background:#c9d8e8;color:#123a63;font-weight:650}
-.md-tbl .frost{background:#e3eefa;color:#2d5f9a;font-weight:650}
-.md-tbl .wind{background:#fdf0db;color:#8a5a10}.md-tbl .storm{background:#f6d9d4;color:#8a2a1d;font-weight:650}
+.md-tbl td.heavy{color:#123a63;font-weight:650}.md-tbl td.frost{color:#2d5f9a;font-weight:650}
+.md-tbl td.storm{color:#8a2a1d;font-weight:650}
+.md-tag.rain,.md-tag.wind{background:#eef1f4;color:#5b6675}.md-tag.heavy{background:#e3eaf3;color:#123a63}
+.md-tag.frost{background:#e6eff9;color:#2d5f9a}.md-tag.storm{background:#f6e3df;color:#8a2a1d}
 .md-tag{display:inline-block;margin:0 4px 0 0;padding:2px 8px;border-radius:var(--r-pill);font-size:.74rem}
 .md-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
 .md-pages a{display:block;text-decoration:none;color:var(--muted);font-size:.8rem;text-align:center}

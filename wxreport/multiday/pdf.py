@@ -138,12 +138,11 @@ def tags(keys: list[str], t) -> Paragraph:
 
 # -- sections ---------------------------------------------------------------------------------------------------------
 # colours of the day-by-day table and the headline box, the same as the page chart (multiday/chart.py)
-C_RAIN, C_RAIN_HEAVY = colors.HexColor("#e7eef6"), colors.HexColor("#c9d8e8")
-C_FROST, C_WIND, C_STORM = colors.HexColor("#e3eefa"), colors.HexColor("#fdf0db"), colors.HexColor("#f6d9d4")
-INK_RAIN, INK_FROST, INK_WIND, INK_STORM = "#123a63", "#2d5f9a", "#8a5a10", "#8a2a1d"
+INK_RAIN, INK_FROST, INK_STORM = "#123a63", "#2d5f9a", "#8a2a1d"
 BAR_STORM, BAR_WIND, BAR_CALM = colors.HexColor("#a33a2b"), colors.HexColor("#e39a2d"), colors.HexColor("#1f4e79")
-TAGS = {"rain": ("#e7eef6", INK_RAIN), "heavy": ("#c9d8e8", INK_RAIN), "frost": ("#e3eefa", INK_FROST),
-        "wind": ("#fdf0db", INK_WIND), "storm": ("#f6d9d4", INK_STORM)}
+# the table stays calm: grey labels for rain and wind, colour only where a day stands out (heavy rain, frost, storm)
+TAGS = {"rain": ("#eef1f4", "#5b6675"), "heavy": ("#e3eaf3", INK_RAIN), "frost": ("#e6eff9", INK_FROST),
+        "wind": ("#eef1f4", "#5b6675"), "storm": ("#f6e3df", INK_STORM)}
 
 _HEAD = ParagraphStyle("md_head", parent=STYLES["body"], fontName="Helvetica-Bold", fontSize=12.5, leading=16)
 _SUB = ParagraphStyle("md_sub", parent=STYLES["body"], fontSize=8.6, leading=12)
@@ -318,7 +317,6 @@ def daily_table(r: Period, f: Format, th: Thresholds) -> list:
     rows = [[t("daily.col.date"), t("daily.col.low"), t("daily.col.high"), t("daily.col.precip"),
              t("daily.col.gust"), t("daily.col.marks")]]
     by = {k: ({d.day: d for d in s.days} if s else {}) for k, s in (("t", st_t), ("p", st_p), ("g", st_g))}
-    style = []
 
     def ink(text: str, colour: str, bold: bool = False) -> Paragraph:
         body = f"<b>{esc(text)}</b>" if bold else esc(text)
@@ -330,22 +328,19 @@ def daily_table(r: Period, f: Format, th: Thresholds) -> list:
         low = f.temp(dt.tmin if dt else None)
         if "frost" in keys:
             low = ink(low, INK_FROST, True)
-            style.append(("BACKGROUND", (1, i), (1, i), C_FROST))
         rain = f.precip(dp.precip if dp else None, bool(dp and dp.precip_partial))
-        if "heavy" in keys or "rain" in keys:
-            rain = ink(rain, INK_RAIN, "heavy" in keys)
-            style.append(("BACKGROUND", (3, i), (3, i), C_RAIN_HEAVY if "heavy" in keys else C_RAIN))
+        if "heavy" in keys:
+            rain = ink(rain, INK_RAIN, True)
         gust = t("missing")
         if dg and dg.gust is not None:
             gust = f.speed(dg.gust) + (f" ({f.time(dg.gust_at)})" if dg.gust_at else "")
-            if "storm" in keys or "wind" in keys:
-                gust = ink(gust, INK_STORM if "storm" in keys else INK_WIND, "storm" in keys)
-                style.append(("BACKGROUND", (4, i), (4, i), C_STORM if "storm" in keys else C_WIND))
+            if "storm" in keys:
+                gust = ink(gust, INK_STORM, True)
         weekend = d.weekday() >= 5
         rows.append([ink(f"{f.weekday(d)} {f.short(d)}", "#5b6675" if weekend else "#1b2430"), low,
                      f.temp(dt.tmax if dt else None), rain, gust, tags(keys, t)])
-    tb = table(rows, [1.0 * inch, 0.85 * inch, 0.85 * inch, 1.0 * inch, 1.35 * inch, 1.95 * inch], zebra=False)
-    tb.setStyle(TableStyle(style + [("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    tb = table(rows, [1.0 * inch, 0.85 * inch, 0.85 * inch, 1.0 * inch, 1.35 * inch, 1.95 * inch])
+    tb.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
     legend = "&nbsp;&nbsp; ".join(
         f'<font backColor="{TAGS[k][0]}" color="{TAGS[k][1]}">&nbsp;{esc(t(f"mark.{k}"))}&nbsp;</font> {esc(rule)}'
         for k, rule in (("rain", f"≥ {f.precip(th.rain_low)}"), ("heavy", f"≥ {f.precip(th.rain_high)}"),
