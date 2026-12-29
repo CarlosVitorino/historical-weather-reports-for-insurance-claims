@@ -6,7 +6,7 @@ plain list of the strongest warnings too, for readers without JavaScript and for
 import json
 import re
 import unicodedata
-from datetime import date
+from datetime import date, datetime, timezone
 from html import escape
 
 from .assets import STATIC, asset
@@ -52,11 +52,15 @@ def all_region_paths(lang: str) -> list[str]:
     return [region_path(lang, tab, c) for tab in ("us", "eu") for c in region_codes(tab)]
 
 
-def sitemap_part(base: str, lang: str, today: date) -> tuple[list[tuple[str, date]], dict]:
-    """The warnings pages in one language for the sitemap, each paired with its twin in the other language."""
-    pairs = [(US_PATH, FR_PATH)] + list(zip(all_region_paths("en"), all_region_paths("fr")))
+def sitemap_part(base: str, lang: str, state: dict) -> tuple[list[tuple[str, date]], dict]:
+    """The warnings hub in one language for the sitemap, paired with its twin in the other language. Only the two hubs:
+    state and country pages are noindex (docs/warnings.md, Search engines). lastmod is when the warnings in force last
+    changed, not the time of the last fetch."""
+    pairs = [(US_PATH, FR_PATH)]
+    changed = state.get("changed") or state.get("updated")
+    day = date.fromisoformat(changed[:10]) if changed else datetime.now(timezone.utc).date()
     mine = [en if lang == "en" else fr for en, fr in pairs]
-    return ([(p, today) for p in mine],
+    return ([(p, day) for p in mine],
             {(en if lang == "en" else fr): [("en", f"{base}{en}"), ("fr", f"{base}{fr}")] for en, fr in pairs})
 
 HAZARDS = {
@@ -147,7 +151,7 @@ CSS = """<style>
 .wn-ic{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .wn-lv{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;background:#e6ebf0}
 .wn-lv.k2{background:#f5cc3d}.wn-lv.k3{background:#f08a24}.wn-lv.k4{background:#c8372d}
-.wn-layout{display:grid;grid-template-columns:264px 1fr;gap:28px;margin-top:20px;align-items:start}
+.wn-layout{display:grid;grid-template-columns:292px 1fr;gap:28px;margin-top:20px;align-items:start}
 .wn-side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent}
 .wn-side::-webkit-scrollbar{width:6px}.wn-side::-webkit-scrollbar-thumb{background:#cfd7e0;border-radius:var(--r-xs)}
 .wn-regions{scrollbar-width:thin;scrollbar-color:#cfd7e0 transparent;padding-right:6px}
@@ -158,8 +162,8 @@ CSS = """<style>
 .wn-seg button{flex:1 1 auto;border:0;background:none;padding:6px 8px;white-space:nowrap;border-radius:var(--r-xs);font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);cursor:pointer}
 .wn-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .wn-days{display:grid;gap:4px;margin:0 0 6px}
-.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:var(--r-sm);padding:6px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
-.wn-days button b{font-size:.95rem;font-weight:650}.wn-days button small{font-size:.66rem;color:var(--faint);white-space:nowrap;overflow:hidden;max-width:100%}
+.wn-days button{border:1px solid var(--rule);background:#fff;border-radius:var(--r-sm);padding:7px 0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.15;color:var(--ink);min-width:0}
+.wn-days button b{font-size:1.02rem;font-weight:650}.wn-days button small{font-size:.68rem;color:var(--faint);white-space:nowrap;overflow:hidden;max-width:100%}
 .wn-days button small:first-child{text-transform:uppercase;letter-spacing:.03em;font-weight:600;color:var(--muted)}
 .wn-days button:hover{border-color:#b7c2cf}.wn-days button.zero{opacity:.5}
 .wn-days button.today{box-shadow:inset 0 3px 0 var(--amber)}
@@ -248,6 +252,8 @@ CSS = """<style>
 .wn-src{margin-top:18px;padding-top:12px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--faint);line-height:1.5}
 .wn-src a{color:var(--muted)}
 .wn-static{margin-top:18px}.wn-static li{margin:4px 0;font-size:.9rem}
+.wn-sh{font-size:1rem;margin:0 0 8px}.wn-none{color:var(--muted)}
+.wn-rec{margin-top:18px;font-size:.9rem;color:var(--muted)}.wn-rec a{font-weight:600}
 .wn-legend .wn-link{margin-left:auto;font-size:.82rem}
 @media (max-width:900px){
  .wn-hz{grid-template-columns:1fr 1fr}.wn-mainh .wn-back{display:none}.wn-hint2{display:none}.wn-legend{flex-wrap:wrap}.wn-mbar .wn-back{min-height:40px}.wn-mbar .wn-back+.wn-filterbtn{margin-left:auto}
@@ -283,6 +289,40 @@ def static_list(state: dict, tab: str, lang: str, limit: int = 30, region: str |
     return f'<ul>{items}</ul>'
 
 
+def static_block(state: dict, tab: str, lang: str, region: str | None, rname: str) -> str:
+    """The list as plain HTML, in the page itself: what search engines and readers without JavaScript see, and what
+    shows until warnings.js has drawn the map (it replaces the whole block)."""
+    fr = lang == "fr"
+    rows = static_list(state, tab, lang, 100 if region else 30, region)
+    if rows:
+        head = (f"Alertes en cours : {rname}" if fr else f"Warnings in force in {rname}") if region else \
+            ("Les alertes les plus fortes en ce moment" if fr else "The strongest warnings right now")
+        return f'<div class="wn-static"><h2 class="wn-sh">{escape(head)}</h2>{rows}</div>'
+    where = rname or ({"us": "États-Unis", "eu": "Europe"}[tab] if fr else {"us": "the United States", "eu": "Europe"}[tab])
+    none = (f"Aucune alerte officielle en cours ({where}) à cette heure." if fr
+            else f"No official warnings in force in {where} right now.")
+    return f'<div class="wn-static"><p class="wn-none">{escape(none)}</p></div>'
+
+
+def records_line(lang: str, tab: str, region: str | None) -> str:
+    """Links to the storm records: what happened, next to what may happen. Always in the page, also when there is no
+    warning, so a page is never an empty shell."""
+    from .markets.fr import link
+    from .markets.us.storm_pages import SECTION as US_STORMS
+    fr_storms = link("/fr/tempetes", lang)
+    us = f'<a href="{US_STORMS}">{"États-Unis" if lang == "fr" else "United States"}</a>'
+    fr = f'<a href="{fr_storms}">France</a>'
+    if region == "FR":
+        links = fr
+    elif tab == "us" and region:
+        links = us
+    else:
+        links = f"{us} · {fr}" if tab == "us" else f"{fr} · {us}"
+    label = ("Tempêtes passées, relevés des stations à l'appui :" if lang == "fr"
+             else "Past storms, with the station records:")
+    return f'<p class="wn-rec">{label} {links}</p>'
+
+
 def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -> str:
     """The map page, or with region=(tab, code) the page of one state or country: its list only."""
     fr = lang == "fr"
@@ -313,7 +353,7 @@ def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -
 <p class="eyebrow wn-eyebrow">{t("Alertes officielles · mises à jour toutes les 15 min", "Official warnings · updated every 15 min")}</p>
 <div class="wn-head"><div><h1>{h1}</h1></div>
 {tabs}</div>
-<div class="wn-body"><p class="wn-maploading">{t("Chargement des alertes…", "Loading the warnings…")}</p>
-<noscript><div class="wn-static">{static_list(state, tab, lang, 100 if region else 30, region[1] if region else None)}</div></noscript></div>
+<div class="wn-body">{static_block(state, tab, lang, region[1] if region else None, rname)}</div>
+{records_line(lang, tab, region[1] if region else None)}
 <p class="wn-src">{source}</p>
 </section><script defer src="{asset("warnings.js")}"></script>"""

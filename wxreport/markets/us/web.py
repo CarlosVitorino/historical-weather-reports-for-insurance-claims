@@ -242,7 +242,7 @@ def register(app: FastAPI, ctx) -> None:
                 [(c.path, d[0]["day"]) for c, d in cities if storm_pages.city_indexable(len(d))])
 
     def sitemap_part() -> tuple[list[tuple[str, date]], dict]:
-        entries, alternates = warnings_page.sitemap_part(base, "en", datetime.now(timezone.utc).date())
+        entries, alternates = warnings_page.sitemap_part(base, "en", warnings.state)
         return us_seo.sitemap_entries() + storm_sitemap() + entries, alternates
     ctx.sitemap.append(sitemap_part)
 
@@ -270,7 +270,7 @@ def register(app: FastAPI, ctx) -> None:
         src = "the National Weather Service" if tab == "us" else "MeteoAlarm and the national weather service"
         return HTMLResponse(us_site.layout(
                     f"Weather warnings in {name} now — {site.BRAND}", warnings_page.page(warnings.state, "en", region),
-                    url=f"{base}{path}", index=True,
+                    url=f"{base}{path}", index=False,   # noindex, follow: see docs/warnings.md, Search engines
                     alternates=[("en", f"{base}{path}"), ("fr", f"{base}{fr_path}")],
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH),
                                                    (name, path)])],
