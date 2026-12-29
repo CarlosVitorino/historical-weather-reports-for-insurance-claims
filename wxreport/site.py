@@ -1052,7 +1052,8 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .rt-ph img{grid-column:1;grid-row:1/3;width:56px;height:56px;border-radius:var(--r-sm);transform:none!important}
   .rt-ph b,.rt-compact .rt-ph b{position:static;grid-column:2;grid-row:1;align-self:end;color:var(--ink);font-size:.98rem;line-height:1.3}
   .rt-body,.rt-compact .rt-body{grid-column:2;grid-row:2;align-self:start;display:block;padding:0;font-size:.86rem}
-  .rt-text,.rt-compact .rt-text{display:block;min-height:0;color:var(--muted);font-weight:400;line-height:1.35}
+  .rt-text,.rt-compact .rt-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;
+    color:var(--muted);font-weight:400;line-height:1.35}
   .rt-when,.rt-link{display:none}
   .rt-credit{margin-top:10px}
   .rs-who,.glist,.rs-guides .glist,.article .glist{display:grid;grid-template-columns:1fr;gap:0;background:#fff;border:1px solid var(--rule);
@@ -1237,24 +1238,27 @@ def layout(title: str, body: str, refresh: int | None = None, *, description: st
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9«\"(])")
 
 
-def _phone_lede(body: str) -> str:
-    """The hero's lede on a phone: its first sentence only (docs/mobile-guide.md). The rest is wrapped in
-    .lede-more, which the phone CSS hides, so every dark hero fits one screen without a second copy of the text."""
-    at = body.find('<section class="hero')
-    if at < 0:
-        return body
-    m = re.compile(r'<p class="lede">(.*?)</p>', re.S).search(body, at, at + 4000)
-    if not m:
-        return body
-    text = m.group(1)
+def _split_lede(m: re.Match) -> str:
+    text = m.group(2)
     cut = _SENTENCE_END.search(text)
     if not cut:
-        return body
+        return m.group(0)
     head, rest = text[:cut.start()], text[cut.end():]
     if head.count("<") != head.count(">") or head.count("<a") != head.count("</a>"):   # never split inside a tag or link
-        return body
-    lede = f'<p class="lede">{head} <span class="lede-more">{rest}</span></p>'
-    return body[:m.start()] + lede + body[m.end():]
+        return m.group(0)
+    return f'{m.group(1)}<p class="lede">{head} <span class="lede-more">{rest}</span></p>'
+
+
+_HERO_LEDE = re.compile(r'(<section class="hero.{0,3000}?)<p class="lede">(.*?)</p>', re.S)
+_SECTION_LEDE = re.compile(r'(<div class="section-head[^"]*">(?:(?!</div>).){0,600}?)<p class="lede">(.*?)</p>', re.S)
+
+
+def _phone_lede(body: str) -> str:
+    """Ledes on a phone: the first sentence only, for the hero's lede and every section title's lede
+    (docs/mobile-guide.md). The rest is wrapped in .lede-more, which the phone CSS hides, so a hero fits one screen
+    and a section starts with its point, without a second copy of the text."""
+    body = _HERO_LEDE.sub(_split_lede, body, count=1)
+    return _SECTION_LEDE.sub(_split_lede, body)
 
 
 CHEVRON = ('<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" '
