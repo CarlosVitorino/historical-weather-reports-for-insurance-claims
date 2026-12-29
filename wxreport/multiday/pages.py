@@ -74,8 +74,8 @@ STYLE = """<style>
 .md-others .cost{display:block;margin:6px 0 10px;font:500 .78rem/1.4 var(--mono);color:var(--amber-ink)}
 .md-others .ours .cost{color:var(--amber)}
 .md-others p{margin:0;font-size:.92rem;line-height:1.55;color:var(--muted)}.md-others .ours p{color:#c9d5e3}
-@media (max-width:1040px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:900px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
+@media (max-width:960px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:960px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
   .md-order .md-inside{margin-top:0}}
 </style>"""
 

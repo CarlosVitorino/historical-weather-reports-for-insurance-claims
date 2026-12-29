@@ -377,7 +377,7 @@
   }
 
   // On a desktop map view, spread the filter sections so the sidebar ends where the map card ends.
-  var WIDE = window.matchMedia("(min-width: 901px)");
+  var WIDE = window.matchMedia("(min-width: 961px)");
   function fitSide() {
     var side = body.querySelector(".wn-side"), map = body.querySelector(".wn-map");
     if (!side) return;
