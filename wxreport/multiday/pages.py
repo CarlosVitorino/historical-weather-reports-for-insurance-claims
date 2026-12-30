@@ -52,16 +52,6 @@ STYLE = """<style>
 .md-uses .who{display:block;margin:0 0 8px;font:500 .7rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--amber-ink)}
 .md-uses b{display:block;color:var(--ink);font-size:1.08rem;letter-spacing:-.015em}
 .md-uses p{margin:8px 0 0;color:var(--muted);line-height:1.6}
-.md-tbl-wrap{overflow-x:auto;border:1px solid var(--rule);border-radius:var(--r-lg);background:#fff;box-shadow:var(--shadow);margin-bottom:40px}
-.md-tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;min-width:560px}
-.md-tbl th,.md-tbl td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
-.md-tbl thead th{font:500 .68rem/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--paper)}
-.md-tbl tbody tr:last-child td{border-bottom:0}
-.md-tbl td.heavy{color:#123a63;font-weight:650}.md-tbl td.frost{color:#2d5f9a;font-weight:650}
-.md-tbl td.storm{color:#8a2a1d;font-weight:650}
-.md-tag.rain,.md-tag.wind{background:#eef1f4;color:#5b6675}.md-tag.heavy{background:#e3eaf3;color:#123a63}
-.md-tag.frost{background:#e6eff9;color:#2d5f9a}.md-tag.storm{background:#f6e3df;color:#8a2a1d}
-.md-tag{display:inline-block;margin:0 4px 0 0;padding:2px 8px;border-radius:var(--r-pill);font-size:.74rem}
 .md-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
 .md-pages a{display:block;text-decoration:none;color:var(--muted);font-size:.8rem;text-align:center}
 .md-pages img{display:block;width:100%;height:auto;aspect-ratio:1/1.414;object-fit:cover;object-position:top;
@@ -74,10 +64,9 @@ STYLE = """<style>
 .md-others .cost{display:block;margin:6px 0 10px;font:500 .78rem/1.4 var(--mono);color:var(--amber-ink)}
 .md-others .ours .cost{color:var(--amber)}
 .md-others p{margin:0;font-size:.92rem;line-height:1.55;color:var(--muted)}.md-others .ours p{color:#c9d5e3}
-@media (max-width:1040px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:900px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
+@media (max-width:960px){.md-others{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:960px){.md-order{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "form" "extra";row-gap:28px}
   .md-order .md-inside{margin-top:0}}
-@media (max-width:640px){.md-uses,.md-others{grid-template-columns:minmax(0,1fr)}.md-pages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>"""
 
 # Keeps the "n days" pill and the last day's limits in step with the first day (31 days at most). The server checks
@@ -120,13 +109,18 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
     email = (f'<label>{t("form.email")}<input type="email" name="email" required autocomplete="email" '
              f'value="{g("email")}" placeholder="{t("form.email_ph")}"></label>')
     last_row = f'<div class="row2">{langs}{email}</div>' if langs else email
-    return f"""<div class="form-card" id="order"{cfg}><h2>{t("page.form_title")}</h2>{err}
+    # Phones: the address first, then Continue opens the map, the days and the email (docs/mobile-guide.md, step
+    # form). A form sent back with an error or a value shows every field at once.
+    step = "" if error or v.get("address") or v.get("lat") else " data-step-form"
+    return f"""<div class="form-card" id="order"{cfg}{step}><h2>{t("page.form_title")}</h2>{err}
 <form method="post" action="{spec.paths[lang]}#order" id="order-form" novalidate>
 <label for="address" style="margin-top:0">{t("form.address")}</label>
 <div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
  aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="{t("form.address_ph")}">
 <ul id="ac-list" role="listbox" hidden></ul></div>
 <p class="fine" id="addr-hint" aria-live="polite"></p>
+<button class="btn btn-amber btn-block step-next" type="button">{t("form.continue")}</button>
+<div class="step-rest">
 <div id="map-wrap" hidden><div class="locate"><span class="fine" style="margin:0">{t("form.map_hint")}</span>
 <span class="pinned" id="pinned">{site.PIN_ICON}<span>{t("form.pinned")}</span></span></div>
 <div id="map"></div><p class="fine" id="map-note" aria-live="polite">{t("form.map_note")}</p></div>
@@ -142,7 +136,7 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
 {last_row}
 <button class="btn btn-amber btn-block" type="submit">{t("form.continue")}</button>
 <p class="fine">{t("form.fine", price=price)}</p>
-</form></div>{SPAN_SCRIPT}"""
+</div></form></div>{SPAN_SCRIPT}"""
 
 
 @lru_cache(maxsize=1)
@@ -203,43 +197,6 @@ def _chart(spec, lang: str, s: dict) -> str:
             f'aria-label="{escape(t("sample.legend_rain"), quote=True)}">{"".join(out)}</svg>'
             f'<ul class="md-legend"><li><i></i>{t("sample.legend_rain")}</li>'
             f'<li><i class="g"></i>{t("sample.legend_gust")}</li></ul></div>')
-
-
-def _sample_rows(spec, lang: str, s: dict, n: int = 7) -> str:
-    """A week of the sample's day-by-day table, around its strongest gust, coloured like page 2 of the PDF."""
-    t, f, th = _t(lang), Format(lang, spec.units, "UTC"), thresholds(spec.units)
-    days = s["facts"].get("daily") or []
-    if not days:
-        return ""
-    peak = max(range(len(days)), key=lambda i: days[i][2] or 0)
-    first = max(0, min(peak - n // 2, len(days) - n))
-    body = ""
-    for day, rain, gust, lo, hi in days[first:first + n]:
-        d = date.fromisoformat(day)
-        keys = []
-        rc = gc = lc = ""
-        if rain is not None and rain >= th.rain_high:
-            keys.append("heavy")
-            rc = "heavy"
-        elif rain is not None and rain >= th.rain_low:
-            keys.append("rain")
-            rc = "rain"
-        if lo is not None and lo < th.frost:
-            keys.append("frost")
-            lc = "frost"
-        if gust is not None and gust >= th.gust_high:
-            keys.append("storm")
-            gc = "storm"
-        elif gust is not None and gust >= th.gust_low:
-            keys.append("wind")
-            gc = "wind"
-        tags = "".join(f'<span class="md-tag {k}">{escape(t(f"mark.{k}"))}</span>' for k in keys)
-        body += (f'<tr><td>{f.weekday(d)} {f.short(d)}</td><td class="{lc}">{f.temp(lo)}</td><td>{f.temp(hi)}</td>'
-                 f'<td class="{rc}">{f.precip(rain)}</td><td class="{gc}">{f.speed(gust)}</td><td>{tags}</td></tr>')
-    head = "".join(f'<th scope="col">{t(k)}</th>' for k in ("daily.col.date", "daily.col.low", "daily.col.high",
-                                                             "daily.col.precip", "daily.col.gust", "daily.col.marks"))
-    return (f'<div class="md-tbl-wrap"><table class="md-tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody>'
-            f'</table></div>')
 
 
 def _sample_card(spec, lang: str, s: dict) -> str:
@@ -313,9 +270,9 @@ def landing(spec, lang: str, price: str, single_price: str, form_html: str) -> s
             f'<a href="{s["pdf"]}#page={i}" target="_blank" rel="noopener"><img loading="lazy" width="220" height="311" '
             f'src="{asset(f"multiday/{spec.market}-{s["lang"]}-p{i}.webp")}" alt="{t("pages.page", n=i)}">'
             f'{t("pages.page", n=i)}</a>' for i in range(1, s["n_pages"] + 1))
-        lede = t("pages.lede", story=spec.story.get(lang, s["address"]), period=f.period(start, end))
+        lede = t("pages.lede", n=s["n_pages"], period=f.period(start, end))
         pages_html = f"""<section class="rs"><div class="wrap"><div class="section-head"><h2>{t("pages.title")}</h2>
-<p>{escape(lede)}</p></div>{_sample_rows(spec, lang, s)}<div class="md-pages">{thumbs}</div></div></section>"""
+<p>{escape(lede)}</p></div><div class="md-pages">{thumbs}</div></div></section>"""
 
     others = "".join(f'<div><b>{escape(a)}</b><span class="cost">{escape(c)}</span><p>{escape(b)}</p></div>'
                      for a, c, b in spec.others.get(lang, ()))

@@ -61,7 +61,7 @@ CSS = """
 .be-tile.us b,.be-tile.us .w{color:var(--ink)}
 .be-foot{display:flex;gap:8px;margin:0;color:var(--faint);font-size:.78rem;line-height:1.5}
 .be-foot svg{flex:0 0 auto;margin-top:2px}
-@media (max-width:400px){.be-news{padding:20px}.be-tile{padding:13px}.be-tile b{font-size:1.6rem}}
+@media (max-width:640px){.be-news{padding:20px}.be-tile{padding:13px}.be-tile b{font-size:1.6rem}}
 .q .vis.be-pic{padding:0;overflow:hidden;background:#fff}
 .q .vis.be-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .q .vis.be-fit{padding:10px}
@@ -73,7 +73,7 @@ CSS = """
 @media (max-width:960px){.be-law{grid-template-columns:1fr;gap:24px}.q .vis.be-pic{height:auto;aspect-ratio:1.7}
   .q .vis.be-v{height:auto}}
 .be-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:900px){.be-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:960px){.be-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .be-langs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
 .be-langs a{font:500 .85rem/1 var(--sans);padding:8px 12px;border:1px solid var(--rule);border-radius:var(--r-pill);
   text-decoration:none;color:var(--ink);background:#fff}
@@ -322,18 +322,18 @@ def landing(price: str, lang: str = "fr") -> str:
                                   f'alt="{escape(alt_text, quote=True)}"></div>')
     what = f"""<section id="contenu" class="alt"><div class="wrap">
 <div class="section-head"><p class="eyebrow">{t("Ce que vous obtenez", "Wat u krijgt", "What you get")}</p><h2>{t("Ce qu'un expert regarde, sur la première page.", "Waar een expert naar kijkt, op de eerste pagina.", "What an adjuster looks at, on page 1.")}</h2></div>
-<div class="grid3">
-<article class="q">{_verdict_vis(lang)}
+<div class="grid3" data-tabs>
+<article class="q" data-tab="{t("Réponse", "Antwoord", "Answer")}">{_verdict_vis(lang)}
 <h3>{t("La réponse, en une phrase", "Het antwoord, in één zin", "The answer, in one sentence")}</h3><p>{t(
     f"Seuil de {THRESHOLD_KMH} km/h atteint ou non à la station la plus proche, avec la valeur, l'heure, la station, sa distance et sa direction.",
     f"Drempel van {THRESHOLD_KMH} km/u al dan niet bereikt in het dichtstbijzijnde station, met de waarde, het uur, het station, de afstand en de richting.",
     f"Whether {THRESHOLD_KMH} km/h was reached at the nearest station, with the value, the time, the station, its distance and its direction.")}</p></article>
-<article class="q">{pic("map", t("La carte des stations", "De kaart van de stations", "The station map"))}
+<article class="q" data-tab="{t("Stations", "Stations", "Stations")}">{pic("map", t("La carte des stations", "De kaart van de stations", "The station map"))}
 <h3>{t("Toutes les stations voisines", "Alle stations in de buurt", "Every nearby station")}</h3><p>{t(
     "Chaque station de l'IRM autour de l'adresse, sa rafale maximale en rouge ou en bleu, et des cercles tous les 10 km.",
     "Elk KMI-station rond het adres, zijn hoogste windstoot in rood of blauw, en cirkels om de 10 km.",
     "Every RMI station around the address, its highest gust in red or blue, and rings every 10 km.")}</p></article>
-<article class="q">{pic("chart", t("La journée heure par heure", "De dag uur per uur", "The day hour by hour"))}
+<article class="q" data-tab="{t("Journée", "De dag", "The day")}">{pic("chart", t("La journée heure par heure", "De dag uur per uur", "The day hour by hour"))}
 <h3>{t("La journée heure par heure", "De dag uur per uur", "The day hour by hour")}</h3><p>{t(
     "Rafales, vent moyen, pluie et température à la station la plus proche, en heure de Bruxelles.",
     "Windstoten, gemiddelde wind, neerslag en temperatuur in het dichtstbijzijnde station, in Brusselse tijd.",
