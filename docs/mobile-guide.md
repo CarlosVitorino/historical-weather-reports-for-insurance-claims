@@ -50,6 +50,7 @@ Two only: `@media (max-width:640px)` for phones and `@media (max-width:960px)` f
 | Day list | `.md-tbl` in `.md-tbl-wrap` | one row per day, four values, marks under it | the multi-day table | more than 4 values a row |
 | Picture strip | `.gallery`, `.md-pages` | swipe, with "2 / 5" and arrows | sample pages, photos | cards with text |
 | Action bar | built by phone.js from the hero form | bottom bar with the form's button | pages with a hero check form | pages that already have `.qc-sticky` or `.vr-sticky` |
+| Step form | a `.form-card` with `data-step-form`, a `.step-next` button after the first field and the rest in `.step-rest` | the first field and Continue; Continue opens the rest | long order forms (multi-day) | a form sent back with an error (show every field) |
 | Bottom sheet | the Warnings filters | slides up | filters, pickers | a few choices that fit inline |
 
 The elements phone.js adds (`.m-seg`, `.m-count`, `.m-showall`, `.m-bar`, `.m-jump`) are hidden above 640px, so
