@@ -1138,6 +1138,9 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   [data-step-form] .step-next{display:flex;margin-top:4px}
   .rs .md-order>.intro .md-steps{display:none}   /* the steps repeat what the step form now shows */
   .rs .md-order{row-gap:18px}
+  /* sections left to desktop: the sample-pages strip of a home (the proof card and the hero link open the PDF),
+     a report page's related guides, the multi-day "other ways" cards */
+  section:has(.gallery),.rs-guides,section:has(.md-others){display:none}
   /* footer: compact */
   footer{padding:24px 0 28px;font-size:.82rem}
   footer p{margin-bottom:6px;line-height:1.5}
