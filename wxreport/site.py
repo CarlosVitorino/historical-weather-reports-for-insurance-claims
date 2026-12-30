@@ -1005,7 +1005,7 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
    Every phone rule for a shared component lives here, after the component's own rules, so a page never writes
    its own phone CSS. The JavaScript half (static/phone.js) builds the tabs, the compare switch, "show all", the
    picture-strip counter and the action bar; without it every block still shows, stacked. */
-.m-seg,.m-count,.m-showall,.m-bar,.m-jump{display:none}
+.m-seg,.m-count,.m-showall,.m-bar,.m-jump,.step-next{display:none}
 @media (max-width:640px){
   :root{--section:32px;--section-head:14px}
   body{font-size:16px}
@@ -1133,6 +1133,11 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   #map{height:180px}
   .rs .md-uses li,.rs .md-others div{padding:14px 16px}
   .rs .md-uses p,.rs .md-others p{font-size:.9rem;line-height:1.5}
+  /* step form: one field first, Continue opens the rest (phone.js) */
+  [data-step-form] .step-rest,[data-step-form]>h2{display:none}
+  [data-step-form] .step-next{display:flex;margin-top:4px}
+  .rs .md-order>.intro .md-steps{display:none}   /* the steps repeat what the step form now shows */
+  .rs .md-order{row-gap:18px}
   /* footer: compact */
   footer{padding:24px 0 28px;font-size:.82rem}
   footer p{margin-bottom:6px;line-height:1.5}

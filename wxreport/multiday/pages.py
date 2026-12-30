@@ -119,13 +119,18 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
     email = (f'<label>{t("form.email")}<input type="email" name="email" required autocomplete="email" '
              f'value="{g("email")}" placeholder="{t("form.email_ph")}"></label>')
     last_row = f'<div class="row2">{langs}{email}</div>' if langs else email
-    return f"""<div class="form-card" id="order"{cfg}><h2>{t("page.form_title")}</h2>{err}
+    # Phones: the address first, then Continue opens the map, the days and the email (docs/mobile-guide.md, step
+    # form). A form sent back with an error or a value shows every field at once.
+    step = "" if error or v.get("address") or v.get("lat") else " data-step-form"
+    return f"""<div class="form-card" id="order"{cfg}{step}><h2>{t("page.form_title")}</h2>{err}
 <form method="post" action="{spec.paths[lang]}#order" id="order-form" novalidate>
 <label for="address" style="margin-top:0">{t("form.address")}</label>
 <div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
  aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="{t("form.address_ph")}">
 <ul id="ac-list" role="listbox" hidden></ul></div>
 <p class="fine" id="addr-hint" aria-live="polite"></p>
+<button class="btn btn-amber btn-block step-next" type="button">{t("form.continue")}</button>
+<div class="step-rest">
 <div id="map-wrap" hidden><div class="locate"><span class="fine" style="margin:0">{t("form.map_hint")}</span>
 <span class="pinned" id="pinned">{site.PIN_ICON}<span>{t("form.pinned")}</span></span></div>
 <div id="map"></div><p class="fine" id="map-note" aria-live="polite">{t("form.map_note")}</p></div>
@@ -141,7 +146,7 @@ def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool
 {last_row}
 <button class="btn btn-amber btn-block" type="submit">{t("form.continue")}</button>
 <p class="fine">{t("form.fine", price=price)}</p>
-</form></div>{SPAN_SCRIPT}"""
+</div></form></div>{SPAN_SCRIPT}"""
 
 
 @lru_cache(maxsize=1)

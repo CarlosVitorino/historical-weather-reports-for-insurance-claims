@@ -96,6 +96,21 @@
     upd();
   });
 
+  /* Step form: [data-step-form] shows its first field and .step-next; the button opens .step-rest. Phones only:
+     above 640px the CSS shows every field and hides the button. */
+  $$("[data-step-form]").forEach(function (card) {
+    var next = card.querySelector(".step-next");
+    if (!next) return;
+    next.addEventListener("click", function () {
+      var first = card.querySelector("input:not([type=hidden])");
+      if (first && !first.value.trim()) { first.focus(); first.reportValidity && first.setCustomValidity(""); return; }
+      card.removeAttribute("data-step-form");
+      window.dispatchEvent(new Event("resize"));   // the map was hidden: Leaflet measures it again
+      var rest = card.querySelector(".step-rest");
+      if (rest) rest.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
   /* The hero's check form: a button in the closing band and the action bar both lead back to it. */
   var form = document.querySelector(".hero .qc");
   if (!form) return;
