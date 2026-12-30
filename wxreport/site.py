@@ -1115,21 +1115,9 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .m-bar b{display:block;color:#fff;font-size:.92rem}
   .m-bar .btn{flex:none;margin-left:auto;padding:11px 16px;font-size:.92rem}
   .m-bar[data-off]{transform:translateY(130%);opacity:0;pointer-events:none}
-  /* day list: the multi-day table as rows (no sideways scroll); .md-tbl-wrap outranks the page's own table rules */
-  .md-tbl-wrap{overflow:visible}
-  .md-tbl-wrap .md-tbl{min-width:0;font-size:.86rem}
-  .md-tbl-wrap .md-tbl tr{display:grid;grid-template-columns:4.9rem repeat(4,minmax(0,1fr));column-gap:4px;padding:8px 12px;border-bottom:1px solid var(--rule)}
-  .md-tbl-wrap .md-tbl tbody tr:last-child{border-bottom:0}
-  .md-tbl-wrap .md-tbl th,.md-tbl-wrap .md-tbl td{padding:0;border:0;white-space:normal}
-  .md-tbl-wrap .md-tbl thead th{font-size:.64rem;padding:0}
-  .md-tbl-wrap .md-tbl th:last-child{display:none}
-  .md-tbl-wrap .md-tbl td:first-child{color:var(--ink);font-weight:600}
-  .md-tbl-wrap .md-tbl td:last-child{grid-column:1/-1;padding-top:4px}
-  .md-tbl-wrap .md-tbl td:last-child:empty{display:none}
   /* cards that explain who a report is for, or the alternatives: compact, one column */
   .rs .md-uses,.rs .md-others{grid-template-columns:minmax(0,1fr);gap:8px}
   .rs .md-steps{margin-top:16px;gap:10px}.rs .md-inside{margin-top:18px;padding-top:16px;gap:6px}
-  .rs .md-tbl-wrap{margin-bottom:20px}
   #map{height:180px}
   .rs .md-uses li,.rs .md-others div{padding:14px 16px}
   .rs .md-uses p,.rs .md-others p{font-size:.9rem;line-height:1.5}

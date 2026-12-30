@@ -47,7 +47,6 @@ Two only: `@media (max-width:640px)` for phones and `@media (max-width:960px)` f
 | Compare table | `table.compare` with our column `th.us` / `td.us` | first column, ours, and one other picked with a switch | us against the alternatives | sentences in cells |
 | Steps | `ol.steps` | numbered, one column | how it works | more than 4 steps |
 | Show all | `.faq`, or any list with `data-more="n"` | first 4 (or n) items, then "Show all" | FAQ, long lists | the price, the form, legal text |
-| Day list | `.md-tbl` in `.md-tbl-wrap` | one row per day, four values, marks under it | the multi-day table | more than 4 values a row |
 | Picture strip | `.gallery`, `.md-pages` | swipe, with "2 / 5" and arrows | sample pages, photos | cards with text |
 | Action bar | built by phone.js from the hero form | bottom bar with the form's button | pages with a hero check form | pages that already have `.qc-sticky` or `.vr-sticky` |
 | Step form | a `.form-card` with `data-step-form`, a `.step-next` button after the first field and the rest in `.step-rest` | the first field and Continue; Continue opens the rest | long order forms (multi-day) | a form sent back with an error (show every field) |
@@ -62,8 +61,7 @@ desktop is unchanged. Without JavaScript every block still shows, stacked.
   compare (table) · sample pages (picture strip) · how it works (steps) · FAQ (show all) · closing line and button.
 - **Report page, relevé**: hero with form · proof card · what it shows (ticks) · who orders it (row list) ·
   limits · how it works · FAQ · other reports and guides (row lists) · closing line and button.
-- **Multi-day**: hero with one button · proof card · order form · who it is for · every day of the sample (day
-  list, picture strip) · other ways · FAQ.
+- **Multi-day**: hero with one button · proof card · order form · who it is for · the sample pages (picture strip) · other ways · FAQ.
 - **Tools** (free check, result, order, warnings): title, the tool at once; filters in a bottom sheet.
 - **Reading pages** (guides, method, legal): `.page-text`; related pages as a row list.
 
