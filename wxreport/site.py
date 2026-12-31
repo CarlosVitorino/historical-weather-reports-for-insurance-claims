@@ -1022,14 +1022,8 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .lede-more,.hero .assure,.hero-strip,.rh-up,.qc-under a.qc-direct{display:none}
   .hero-check{margin-top:18px}
   .qc-under{margin-top:12px}
-  /* proof card: the sample, compact */
-  #hero-map{height:160px}
-  .facts dd{font-size:0;line-height:0}.facts dd b{font-size:1.1rem;line-height:1.2}   /* the value only; its detail is in the sample */
-  .facts div{padding:8px 14px}
-  .mc-legend{display:none}
-  .facts div:nth-child(n+3){display:none}
-  .facts dt{font-size:.68rem}
-  .rp-chart svg{max-height:120px}.rp-chart{padding:10px 12px 8px}
+  /* the sample card (map or chart) is a desktop picture: on phones the sample is the pages section further down */
+  .hero .rp{display:none}
   /* tabs (.m-tabs, built by phone.js from [data-tabs]) */
   .m-seg{display:flex;gap:3px;padding:3px;margin:0 0 12px;background:var(--navy-100);border-radius:var(--r-sm)}
   .m-seg button{flex:1 1 0;min-width:0;min-height:40px;margin:0;padding:4px 6px;border:0;border-radius:var(--r-xs);background:none;
@@ -1082,7 +1076,7 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .steps{gap:10px}.steps li{gap:12px}.steps li:before{width:26px;height:26px;font-size:.8rem}
   .steps span{display:block;font-size:.9rem;line-height:1.45}
   .rc-list{margin-top:14px;gap:8px}
-  .rs-pages{display:none}   /* the proof card under the hero already shows the sample and links to it */
+  .rs-pages{max-width:300px}
   .rs-limits{padding:2px 16px}.rs-limits li{padding:11px 0 11px 22px}
   /* fold and show all */
   .faq details{padding:12px 0}.faq p{font-size:.93rem}
@@ -1126,9 +1120,8 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   [data-step-form] .step-next{display:flex;margin-top:4px}
   .rs .md-order>.intro .md-steps{display:none}   /* the steps repeat what the step form now shows */
   .rs .md-order{row-gap:18px}
-  /* sections left to desktop: the sample-pages strip of a home (the proof card and the hero link open the PDF),
-     a report page's related guides, the multi-day "other ways" cards */
-  section:has(.gallery),.rs-guides,section:has(.md-others){display:none}
+  /* sections left to desktop: a report page's related guides, the multi-day "other ways" cards */
+  .rs-guides,section:has(.md-others){display:none}
   /* footer: compact */
   footer{padding:24px 0 28px;font-size:.82rem}
   footer p{margin-bottom:6px;line-height:1.5}

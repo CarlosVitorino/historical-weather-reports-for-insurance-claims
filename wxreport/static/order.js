@@ -333,7 +333,8 @@
     synced = true;
   }
 
-  /* "Order" / "Start your report" buttons focus the address field */
-  if (!input.value) input.focus({ preventScroll: true });
+  /* The order page (.page-form, the form is the page) opens with the address field focused. Not a form inside a
+     longer page (multi-day): iPhone Safari ignores preventScroll and would open the page scrolled down to it. */
+  if (!input.value && input.closest(".page-form")) input.focus({ preventScroll: true });
   setTimeout(function () { map.invalidateSize(); }, 100);
 })();

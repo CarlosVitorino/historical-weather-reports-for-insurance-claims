@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var el = document.getElementById("hero-map");
-  if (!el || !window.L) return;
+  if (!el || !window.L || !el.offsetParent) return;   // hidden on phones (docs/mobile-guide.md): no map, no tiles
   var map = L.map(el, {
     zoomControl: false, zoomSnap: 0.25, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
     boxZoom: false, keyboard: false, touchZoom: false, tap: false, attributionControl: true
