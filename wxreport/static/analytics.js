@@ -4,7 +4,7 @@
    kept (filters, a storm day, campaign tags). /order can be opened prefilled with an address and an email; those never
    leave the browser. An outside referrer keeps only its site.
 
-   Events are fixed words, never anything a visitor typed. The funnel, in order (each carries market: us | fr):
+   Events are fixed words, never anything a visitor typed. The funnel, in order (each carries market: us | fr | be):
      check_submit   the free check form is sent (passed check.js's checks)   where: hero | storm_card | storm_page | guide | page | result
      check_blocked  the free check form was refused, with the reason shown   why: address | date | format | future | past
      check_result   a free check answer is shown     level: storm | wind | calm | none | error   (here or check.js)
@@ -15,6 +15,7 @@
      checkout_start Pay is pressed                    (pressed, not paid)
      purchase       a payment confirmed, once per order: revenue, currency (USD | EUR), market (us | fr)
                     (site.purchase_beacon, on the order status page; sent with the address /orders/paid)
+   Order pages hold the order's id and key in their address: weScrub replaces it, whatever the market.
    Not part of the funnel:
      sample_report  the sample PDF is opened         where: nav | menu | page
      storm_day      another storm day on a city page via: chip | list | pager | latest   (storm-city.js)
@@ -33,8 +34,8 @@
       url.search = kept.toString();
       // Order pages hold the order token in their address. They send events only, never a page view: the confirm
       // page as /order/confirm (order_confirm, checkout_start), the status page as /orders/paid (purchase).
-      if (/^\/(order|fr\/commande)\//.test(url.pathname)) { url.pathname = "/order/confirm"; url.search = ""; }
-      else if (/^\/(orders|fr\/commandes)\//.test(url.pathname)) { url.pathname = "/orders/paid"; url.search = ""; }
+      if (/^\/(order|fr\/commande|be\/commande)\//.test(url.pathname)) { url.pathname = "/order/confirm"; url.search = ""; }
+      else if (/^\/(orders|fr\/commandes|be\/commandes)\//.test(url.pathname)) { url.pathname = "/orders/paid"; url.search = ""; }
       payload.url = url.origin + url.pathname + url.search;
     } catch (e) {
       return false;
@@ -47,15 +48,18 @@
     return payload;
   };
 
-  // Which site the visitor is on: the French one lives under /fr.
-  function market() { return /^\/fr(\/|$)/.test(location.pathname) ? "fr" : "us"; }
+  // Which site the visitor is on: the French one lives under /fr, the Belgian one under /be.
+  function market() {
+    var m = /^\/(fr|be)(\/|$)/.exec(location.pathname);
+    return m ? m[1] : "us";
+  }
 
   window.weTrack = function (name, data) {
     data = data || {};
     if (!data.market) data.market = market();
     if (window.umami && typeof window.umami.track === "function") window.umami.track(name, data);
   };
-  var ORDER_PAGES = /^\/(order|fr\/commande|fr\/en\/order)$/;
+  var ORDER_PAGES = /^\/(order|fr\/commande|fr\/en\/order|be\/commande|be\/nl\/bestellen|be\/en\/order)$/;
 
   function where(el) {
     if (el.closest(".mnav-panel")) return "menu";
