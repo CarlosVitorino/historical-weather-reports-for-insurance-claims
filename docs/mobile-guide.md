@@ -8,7 +8,8 @@ which every page loads. `tests/test_design.py` checks the rules marked **(tested
 ## Five rules
 
 1. **The hero fits one screen.** Eyebrow, title, the lede's first sentence, the form, one trust line. The rest of
-   the lede, the bullet list (`.assure`), the source strip and the "order directly" link are hidden on phones.
+   the lede, the bullet list (`.assure`), the source strip, the "order directly" link and the sample card (map or
+   chart) are hidden on phones; the sample is shown by its pages further down.
    The layout does the lede split itself (`site._phone_lede`): write the first sentence so it stands alone.
 2. **Scroll down, not sideways.** Lists, tabs and small tables instead of swipe rows. The picture strip is the only
    sideways scroller, and it always shows "2 / 5" and arrows. **(tested)**
@@ -40,7 +41,7 @@ Two only: `@media (max-width:640px)` for phones and `@media (max-width:960px)` f
 | Component | Markup | On a phone | Use for | Not for |
 |---|---|---|---|---|
 | Phone hero | `section.hero` with `.lede`, the check form (`check.form(variant="hero")`) | one screen, as rule 1 | every page with a dark hero | extra links or bullets inside it |
-| Proof card | `.rp` (map or chart, `.facts`, `.rp-foot`) | map 200px, the first two facts | the sample, right under the hero form | more than one per page |
+| Sample card | `.rp` in a hero (map or chart, `.facts`, `.rp-foot`) | hidden: on phones the sample is the pages section (picture strip, `.rs-pages`) | the desktop hero | phones |
 | Tabs | a container with `data-tabs`; each panel's `data-tab` is its short label (else its `h3`) | a segmented control, one panel shown | 2 to 4 parallel panels: "What you get" | content everyone must read; more than 4 |
 | Row list | `.rt-grid` of `.rt-card`, `.rs-who`, `.glist` | one bordered list: thumbnail or title, one line, arrow | report types, who uses it, related guides | long text in a row |
 | Tick list | `.rc-list`, `.md-inside` | compact ticked lines | what a report contains | more than 6 lines |
@@ -57,11 +58,11 @@ desktop is unchanged. Without JavaScript every block still shows, stacked.
 
 ## Page recipes
 
-- **Home** (US, France, Belgium): hero with form · proof card · what you get (tabs) · report types (row list) ·
+- **Home** (US, France, Belgium): hero with form · what you get (tabs) · report types (row list) ·
   compare (table) · sample pages (picture strip) · how it works (steps) · FAQ (show all) · closing line and button.
-- **Report page, relevé**: hero with form · proof card · what it shows (ticks) · who orders it (row list) ·
+- **Report page, relevé**: hero with form · what it shows (ticks) with the sample pages · who orders it (row list) ·
   limits · how it works · FAQ · other reports and guides (row lists) · closing line and button.
-- **Multi-day**: hero with one button · proof card · order form · who it is for · the sample pages (picture strip) · other ways · FAQ.
+- **Multi-day**: hero with one button · order form · who it is for · the sample pages (picture strip) · other ways · FAQ.
 - **Tools** (free check, result, order, warnings): title, the tool at once; filters in a bottom sheet.
 - **Reading pages** (guides, method, legal): `.page-text`; related pages as a row list.
 
