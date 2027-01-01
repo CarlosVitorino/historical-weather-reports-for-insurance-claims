@@ -254,8 +254,7 @@ including raw station reports and all warning text? See the <a href="/">Property
  src="/static/sample-{s.slug}-p1.webp" alt="Page 1 of the {escape(kind.name.lower())} sample"></a></div></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">Who uses it</p>
 <h2>Who orders this report, and why.</h2></div><ul class="rs-who">{who}</ul></div></section>
-<section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">What it doesn't show</p><h2>{escape(s.limits_title)}</h2>
-<p class="lede">A compilation of public records has limits. Here they are before you buy.</p></div>
+<section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">How to read the report</p><h2>{escape(s.limits_title)}</h2></div>
 <ul class="rs-limits">{limits}</ul></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">How it works</p>
 <h2>Ordered in a minute, delivered in another.</h2></div>{_steps(s)}</div></section>

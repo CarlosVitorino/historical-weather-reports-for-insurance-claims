@@ -99,7 +99,7 @@ def test_report_pages_are_public_and_say_their_limits(env):  # noqa: F811
             continue
         r = client.get(kind.path)
         assert r.status_code == 200 and f'href="/order?type={slug}"' in r.text
-        assert "What it doesn't show" in r.text and not BANNED.search(re.sub(r"<[^>]+>", " ", r.text))
+        assert "How to read the report" in r.text and 'class="rs-limits"' in r.text and not BANNED.search(re.sub(r"<[^>]+>", " ", r.text))
         assert f'<link rel="canonical" href="https://reports.test{kind.path}">' in r.text
         assert f'href="{kind.path}"' in home                               # menu and home page
         assert kind.path in client.get("/sitemap.xml").text

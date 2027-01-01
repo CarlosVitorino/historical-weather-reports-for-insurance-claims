@@ -455,8 +455,7 @@ src="{asset(f"fr/exemple-{r.kind}-p1.webp")}" alt="{t("Page 1 de l'exemple", "Pa
     f'Page 1 starts with these measurements; the report also holds all the others (wind, rain, thunderstorms, frost, fog, warnings), like the <a href="{home(lang)}">full report</a>. The report is in French, for your French insurer.')}</p></div>{pages}</div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Pour qui", "Who it's for")}</p>
 <h2>{t("Qui commande ce relevé, et pourquoi.", "Who orders this report, and why.")}</h2></div><ul class="rs-who">{who}</ul></div></section>
-<section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">{t("Ce qu'il ne montre pas", "What it doesn't show")}</p><h2>{escape(f("limits_title"))}</h2>
-<p class="lede">{t("Un relevé de données publiques a ses limites. Les voici avant l'achat.", "A compilation of public data has limits. Here they are before you buy.")}</p></div>
+<section class="rs"><div class="wrap rs-lim"><div><p class="eyebrow">{t("Comment lire le relevé", "How to read the report")}</p><h2>{escape(f("limits_title"))}</h2></div>
 <ul class="rs-limits">{limits}</ul></div></section>
 <section class="rs alt"><div class="wrap"><div class="section-head"><p class="eyebrow">{t("Comment ça marche", "How it works")}</p>
 <h2>{t("Commandé en une minute, livré dans la suivante.", "Ordered in a minute, delivered in another.")}</h2></div><ol class="steps">

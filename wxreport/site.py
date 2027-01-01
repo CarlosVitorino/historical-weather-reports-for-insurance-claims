@@ -184,7 +184,6 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .rs-who li{padding:20px;background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--navy-700);border-radius:var(--r-md)}
 .rs-who p{margin:6px 0 0;color:var(--muted);font-size:.93rem;line-height:1.55}
 .rs-lim{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(28px,5vw,64px);align-items:start}
-.rs-lim .lede{margin-top:12px;font-size:1rem}
 .rs-limits{list-style:none;margin:0;padding:6px 22px;background:#fff;border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--shadow)}
 .rs-limits li{position:relative;padding:15px 0 15px 26px;color:var(--ink);line-height:1.55;border-bottom:1px solid var(--rule)}
 .rs-limits li:last-child{border-bottom:0}
