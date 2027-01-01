@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from ... import BRAND, check, orders, site, warnings_page
+from ... import BRAND, check, orders, seo, site, warnings_page
 from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
@@ -56,9 +56,13 @@ def register(app: FastAPI, ctx) -> None:
     if cfg.storm_sync and os.environ.get("BE_STORM_SYNC", "1").strip() not in ("0", "false", "no"):
         ctx.on_startup.append(lambda: storms.start(storm_store))   # RMI storm days: full history once, then daily
 
+    def storm_days():
+        """The storm days, or none until the whole history has been read once (partial totals would be false)."""
+        return storm_store.storm_days() if storm_store.ready else []
+
     def storm_entries():
         """The storm index, the town pages with a storm day and the indexed storm days, in the three languages."""
-        days = storm_store.storm_days()
+        days = storm_days()
         if not days:
             return [], {}
         today, latest = date.today(), days[0].day
@@ -128,14 +132,27 @@ def register(app: FastAPI, ctx) -> None:
                  f"report: station, distance, time of the gust, map. {prices['en']}, in a minute.")
         product = {"@context": "https://schema.org", "@type": "Product", "name": t(
             "Relevé météo à l'adresse (Belgique)", "Weerrapport voor het adres (België)", "Weather report for an address "
-            "(Belgium)"), "brand": {"@type": "Brand", "name": BRAND}, "offers": {
-            "@type": "Offer", "price": f"{cents / 100:.2f}", "priceCurrency": "EUR", "availability":
-            "https://schema.org/InStock", "url": f"{base}{path('order', lang)}"}}
+            "(Belgium)"), "brand": {"@type": "Brand", "name": BRAND},
+            "image": f"{base}/static/be/exemple-{lang}-p1.webp",
+            "description": t("Relevé météo PDF pour une adresse en Belgique à une date : rafales mesurées par l'IRM à la "
+                             "station la plus proche, face au seuil de 100 km/h de la garantie tempête, avec la distance "
+                             "et la direction de chaque station.",
+                             "Pdf-weerrapport voor een adres in België op een datum: windstoten gemeten door het KMI in "
+                             "het dichtstbijzijnde station, tegenover de drempel van 100 km/u van de stormdekking, met "
+                             "de afstand en richting van elk station.",
+                             "PDF weather report for one address in Belgium on one date: gusts measured by the RMI at "
+                             "the nearest station, against the 100 km/h threshold of storm cover, with each station's "
+                             "distance and direction."),
+            "offers": {"@type": "Offer", "price": f"{cents / 100:.2f}", "priceCurrency": "EUR",
+                       "availability": "https://schema.org/InStock", "url": f"{base}{path('order', lang)}",
+                       "areaServed": "BE", "seller": {"@id": f"{base}/#org"},
+                       **seo.delivery_and_returns(base, "BE", "EUR", path("terms", lang))}}
 
         def view(request: Request):
             log_view(request)
             return page(title, be_site.landing(prices[lang], lang), lang, url=f"{base}{path('home', lang)}", index=True,
-                        map_assets=True, description=desc, alternates_=alternates(base, "home"), jsonld=[product])
+                        map_assets=True, description=desc, alternates_=alternates(base, "home"),
+                        jsonld=[seo.organization(base), product])
         return view
 
     for lang in LANGS:
@@ -378,11 +395,20 @@ def register(app: FastAPI, ctx) -> None:
             app.add_api_route(path("warnings", lang), warnings_route(lang), methods=["GET"],
                               response_class=HTMLResponse)
 
+    def article_ld(h1: str, description: str, page_path: str, trail: list[tuple[str, str]], lang: str) -> list[dict]:
+        """An article and its breadcrumbs, as the French and US guides have."""
+        return [{"@context": "https://schema.org", "@type": "Article", "headline": h1, "description": description,
+                 "url": f"{base}{page_path}", "inLanguage": HREFLANG[lang], "dateModified": UPDATED.isoformat(),
+                 "image": f"{base}/static/be/exemple-{lang}-p1.webp",
+                 "author": {"@type": "Organization", "name": BRAND, "url": f"{base}/"},
+                 "publisher": {"@type": "Organization", "name": BRAND, "url": f"{base}/"}},
+                seo.breadcrumbs(base, trail)]
+
     # -- storm pages (storms.py, storm_pages.py) ----------------------------------------------------------------
     def storm_index(lang: str):
         def view(request: Request):
             log_view(request)
-            days = storm_store.storm_days()
+            days = storm_days()
             title, description, body = storm_pages.index_page(days, prices[lang], lang)
             return page(f"{title} — {BRAND}", body, lang, url=f"{base}{storm_pages.section(lang)}", index=bool(days),
                         map_assets=True, description=description, here=alt("storms"),
@@ -391,7 +417,7 @@ def register(app: FastAPI, ctx) -> None:
 
     def storm_key(lang: str):
         def view(request: Request, key: str):
-            days = storm_store.storm_days()
+            days = storm_days()
             try:
                 d = date.fromisoformat(key)
             except ValueError:
@@ -411,7 +437,8 @@ def register(app: FastAPI, ctx) -> None:
                 raise HTTPException(404)
             log_view(request)
             jour = request.query_params.get("jour")
-            title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour)
+            title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour,
+                                                                       loading=not storm_store.ready)
             here = {x: storm_pages.town_path(town, x) for x in LANGS}
             return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
                         index=any_days and not jour, description=description,
@@ -433,8 +460,10 @@ def register(app: FastAPI, ctx) -> None:
             html = (f'<article class="page page-text article">'
                     f'{crumbs([(t("Accueil", "Home", "Home"), path("home", lang)), (h1, path(role, lang))], lang)}'
                     f'<p class="eyebrow">{escape(eyebrow)}</p><h1>{escape(h1)}</h1>{body}</article>')
+            trail = [(t("Accueil", "Home", "Home"), path("home", lang)), (h1, path(role, lang))]
             return page(title, html, lang, url=f"{base}{path(role, lang)}", index=True, description=description,
-                        alternates_=alternates(base, role), here=alt(role))
+                        alternates_=alternates(base, role), here=alt(role),
+                        jsonld=article_ld(h1, description, path(role, lang), trail, lang))
         return view
 
     for lang in LANGS:
@@ -479,7 +508,8 @@ def register(app: FastAPI, ctx) -> None:
                     f'<p class="eyebrow">{t("Guide", "Gids", "Guide")}</p><h1>{escape(h1)}</h1>{body}'
                     f'{storm_pages.cta(lang, prices[lang])}</article>')
             return page(f"{titles[i]} — {BRAND}", html, lang, url=f"{base}{path(role, lang)}", index=True,
-                        description=descs[i], alternates_=alternates(base, role), here=alt(role))
+                        description=descs[i], alternates_=alternates(base, role), here=alt(role),
+                        jsonld=article_ld(h1, descs[i], path(role, lang), trail, lang))
         return view
 
     for lang in LANGS:
