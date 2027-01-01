@@ -9,7 +9,8 @@
   if (!root) return;
   var T = JSON.parse(root.getAttribute("data-i18n"));
   var LANG = root.getAttribute("data-lang");
-  var LOCALE = LANG === "fr" ? "fr-FR" : "en-US";
+  var LOCALE = T.locale || (LANG === "fr" ? "fr-FR" : "en-US");
+  var MARKET = root.getAttribute("data-market") || "";   // "be" on the Belgian site's page
   var HZ_ORDER = ["wind", "rain", "storm", "snow", "cold", "heat", "flood", "coastal", "fog", "fire", "other"];
   var ICON = {
     wind: '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
@@ -166,7 +167,7 @@
   // -- report link: only on warnings that have ended, only where a report exists -----------------------------------
   function reportLink(r) {
     if (!isPast(st.when)) return "";
-    var url = r.tab === "us" ? T.order.us : (r.region === "FR" ? T.order.fr : "");
+    var url = r.tab === "us" ? T.order.us : (r.region === "FR" ? T.order.fr : (r.region === "BE" ? T.order.be : ""));
     if (!url) return "";
     return '<a class="wn-rep" href="' + url + "?loss_date=" + localDate(r.onset || r.ends) + '">' + esc(T.report) + " →</a>";
   }
@@ -285,7 +286,7 @@
       }).join("") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
-      '<div class="wn-mbar">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
+      '<div class="wn-mbar">' + (REGION && !MARKET ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
       (REGION ? "" : seg) + "</div>";
   }
 
@@ -300,7 +301,7 @@
   // The services issue one warning per district: the same warning over twelve districts becomes one line.
   function merge(list) {
     var by = {}, out = [];
-    list.forEach(function (r) {
+    list.map(localised).forEach(function (r) {
       var k = [r.region, r.title, r.level, r.onset, r.ends].join("|");
       if (!by[k]) { by[k] = {r: r, areas: []}; out.push(by[k]); }
       r.area.split("; ").forEach(function (a) {
@@ -309,6 +310,13 @@
       });
     });
     return out;
+  }
+  // On the Belgian site, the issuer's own French or Dutch text and page, and a title in the page's language.
+  function localised(r) {
+    if (!MARKET || LANG === "en") return r;
+    var l = (r.loc || {})[LANG] || {};
+    return Object.assign({}, r, {title: lvlName(r.tab, r.level) + " · " + (T.hazards[r.haz] || r.title),
+                                 text: l.text || r.text, url: l.url || r.url, area: l.area || r.area});
   }
   function row(m) {
     var r = m.r, areas = m.areas.join(", ");
@@ -369,8 +377,8 @@
       main = (REGION && st.tab === "eu" ? countryMap(filtered(true)) : "") + listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
-      '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b>" + tzPicker() + "</div>" + staleNote +
-      (isPast(st.when) ? '<p class="wn-endnote">' + esc(T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
+      '<div class="wn-mainh">' + (REGION && !MARKET ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b>" + tzPicker() + "</div>" + staleNote +
+      (isPast(st.when) ? '<p class="wn-endnote">' + esc((MARKET && T.endNote[MARKET]) || T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     fitSide();
     saveState();

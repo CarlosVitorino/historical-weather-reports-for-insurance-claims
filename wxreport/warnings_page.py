@@ -16,6 +16,11 @@ US_PATH = "/warnings"
 FR_PATH = "/fr/alertes-meteo"
 API_PATH = "/api/warnings.json"
 SEG = {"en": {"us": "us", "eu": "europe"}, "fr": {"us": "etats-unis", "eu": "europe"}}
+# The Belgian site's page (wxreport/markets/be): Belgium's warnings only, in French, Dutch and English.
+BE_PATHS = {"fr": "/be/alertes-meteo", "nl": "/be/nl/weerwaarschuwingen", "en": "/be/en/weather-warnings"}
+ORDER = {"us": "/order", "fr": {"fr": "/fr/commande", "en": "/fr/en/order"},
+         "be": {"fr": "/be/commande", "nl": "/be/nl/bestellen", "en": "/be/en/order"}}
+LOCALES = {("en", ""): "en-US", ("fr", ""): "fr-FR", ("fr", "be"): "fr-BE", ("nl", "be"): "nl-BE", ("en", "be"): "en-BE"}
 
 
 def slugify(name: str) -> str:
@@ -23,11 +28,27 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")
 
 
+# Country names in Dutch, for the Belgian site's Dutch page (COUNTRIES has English and French).
+NL_COUNTRIES = {
+    "AT": "Oostenrijk", "BA": "Bosnië en Herzegovina", "BE": "België", "BG": "Bulgarije", "CH": "Zwitserland",
+    "CY": "Cyprus", "CZ": "Tsjechië", "DE": "Duitsland", "DK": "Denemarken", "EE": "Estland", "ES": "Spanje",
+    "FI": "Finland", "FR": "Frankrijk", "GB": "Verenigd Koninkrijk", "GR": "Griekenland", "HR": "Kroatië",
+    "HU": "Hongarije", "IE": "Ierland", "IL": "Israël", "IS": "IJsland", "IT": "Italië", "LT": "Litouwen",
+    "LU": "Luxemburg", "LV": "Letland", "MD": "Moldavië", "ME": "Montenegro", "MK": "Noord-Macedonië", "MT": "Malta",
+    "NL": "Nederland", "NO": "Noorwegen", "PL": "Polen", "PT": "Portugal", "RO": "Roemenië", "RS": "Servië",
+    "SE": "Zweden", "SI": "Slovenië", "SK": "Slowakije",
+}
+
+
+def country_name(c: tuple, lang: str) -> str:
+    return c[2] if lang == "fr" else NL_COUNTRIES.get(c[0], c[1]) if lang == "nl" else c[1]
+
+
 def region_name(tab: str, code: str, lang: str) -> str:
     if tab == "us":
         return STATES[code]
     c = next(c for c in COUNTRIES.values() if c[0] == code)
-    return c[2] if lang == "fr" else c[1]
+    return country_name(c, lang)
 
 
 def region_codes(tab: str) -> list[str]:
@@ -35,7 +56,8 @@ def region_codes(tab: str) -> list[str]:
 
 
 def region_path(lang: str, tab: str, code: str) -> str:
-    """/warnings/us/california, /warnings/europe/spain, /fr/alertes-meteo/europe/espagne."""
+    """/warnings/us/california, /warnings/europe/spain, /fr/alertes-meteo/europe/espagne (Dutch: the English pages)."""
+    lang = "fr" if lang == "fr" else "en"
     base = FR_PATH if lang == "fr" else US_PATH
     return f"{base}/{SEG[lang][tab]}/{slugify(region_name(tab, code, lang))}"
 
@@ -70,19 +92,68 @@ HAZARDS = {
     "fr": {"wind": "Vent", "rain": "Fortes pluies", "storm": "Orages / grêle", "snow": "Neige et verglas",
            "cold": "Grand froid", "heat": "Canicule", "flood": "Inondation", "coastal": "Littoral", "fog": "Brouillard",
            "fire": "Feux de forêt", "other": "Autre"},
+    "nl": {"wind": "Wind", "rain": "Zware regen", "storm": "Onweer / hagel", "snow": "Sneeuw en ijzel",
+           "cold": "Strenge koude", "heat": "Hitte", "flood": "Overstroming", "coastal": "Kust", "fog": "Mist",
+           "fire": "Brandgevaar", "other": "Andere"},
 }
 LEVELS = {
     "en": {"eu": {2: "Yellow", 3: "Orange", 4: "Red"}, "us": {2: "Advisory / Watch", 3: "Warning", 4: "Extreme"}},
     "fr": {"eu": {2: "Jaune", 3: "Orange", 4: "Rouge"}, "us": {2: "Avis / veille", 3: "Alerte", 4: "Extrême"}},
+    "nl": {"eu": {2: "Geel", 3: "Oranje", 4: "Rood"}, "us": {2: "Advies / waakzaamheid", 3: "Waarschuwing", 4: "Extreem"}},
+}
+
+# The page in Dutch (Belgian site): each English string of strings() and page(), in Dutch.
+NL = {
+    "Active and upcoming": "Nu en binnenkort", "Advisory+": "Advies+", "All": "Alle", "All areas": "Alle zones",
+    "All countries": "Alle landen", "All days": "Alle dagen", "All states": "Alle staten",
+    "By NWS warning zone · click a state to see its warnings": "Per NWS-zone · klik op een staat voor de waarschuwingen",
+    "By country · click one to see its warnings": "Per land · klik op een land voor de waarschuwingen",
+    "Clear all": "Alles wissen", "Click an area to list only its warnings": "Klik op een zone om alleen die waarschuwingen te tonen",
+    "Close": "Sluiten", "Coming": "Komend", "Countries": "Landen", "Details": "Details", "Done": "Klaar",
+    "Ended": "Afgelopen", "Ended (last 3 days)": "Afgelopen (3 dagen)", "Ended in the last 3 days": "Afgelopen in de laatste 3 dagen",
+    "Europe": "Europa", "Extreme": "Extreem", "Filters": "Filters", "Hazard": "Fenomeen", "List": "Lijst",
+    "Loading the map…": "Kaart laden…", "Map": "Kaart", "Map of Europe": "Kaart van Europa",
+    "Map of the US": "Kaart van de VS", "Map of the warning areas": "Kaart van de waarschuwingszones",
+    "Map of warnings in Europe by country": "Kaart van de waarschuwingen in Europa per land",
+    "Map of warnings in the US by zone": "Kaart van de waarschuwingen in de VS per zone",
+    "Minimum level": "Minimumniveau", "No ended warnings match these filters.": "Geen afgelopen waarschuwingen voor deze filters.",
+    "No fresh update for: {list}.": "Geen recente update voor: {list}.", "No match": "Geen resultaat",
+    "No warnings": "Geen waarschuwingen", "No warnings match these filters.": "Geen waarschuwingen voor deze filters.",
+    "Official text": "Officiële tekst", "Orange+": "Oranje+", "Record of that day": "Rapport van die dag", "Red": "Rood",
+    "Remove": "Verwijderen", "Search a country": "Zoek een land", "Search a state": "Zoek een staat",
+    "See the list ({n})": "Bekijk de lijst ({n})", "See {n} warnings": "Bekijk {n} waarschuwingen",
+    "Show more ({n} left)": "Meer tonen (nog {n})", "States": "Staten",
+    "The NWS is not answering: showing the warnings from the last successful update.":
+        "De NWS antwoordt niet: waarschuwingen van de laatste geslaagde update.",
+    "The warnings could not be loaded. Please try again in a few minutes.":
+        "De waarschuwingen konden niet worden geladen. Probeer het over enkele minuten opnieuw.",
+    "Time zone": "Tijdzone", "Times in": "Uren:", "Times in {tz}": "Uren in {tz}", "Today": "Vandaag", "Tomorrow": "Morgen",
+    "United States": "Verenigde Staten", "Updated {t}": "Bijgewerkt {t}", "View": "Weergave", "Warning+": "Waarschuwing+",
+    "When": "Wanneer", "Yellow+": "Geel+", "Your time: {tz}": "Uw tijd: {tz}", "and up": "en hoger", "from": "van",
+    "highest:": "hoogste:", "issued": "uitgegeven", "to": "tot", "until": "tot", "{n} selected": "{n} geselecteerd",
+    "{n} warning": "{n} waarschuwing", "{n} warnings": "{n} waarschuwingen", "{n}d": "{n} d",
 }
 
 
-def strings(lang: str) -> dict:
+def _t(lang: str):
+    """t(french, english) → the text in the page's language (Dutch from NL, keyed by the English)."""
+    if lang == "fr":
+        return lambda f, e: f
+    if lang == "nl":
+        return lambda f, e: NL.get(e, e)
+    return lambda f, e: e
+
+
+def tx3(lang: str, fr: str, nl: str, en: str) -> str:
+    return {"fr": fr, "nl": nl}.get(lang, en)
+
+
+def strings(lang: str, market: str = "") -> dict:
     fr = lang == "fr"
-    t = (lambda f, e: f) if fr else (lambda f, e: e)
+    t = _t(lang)
     return {
         "hazards": HAZARDS[lang], "levels": LEVELS[lang],
-        "regions": {"eu": {c[0]: (c[2] if fr else c[1]) for c in COUNTRIES.values()}, "us": dict(STATES)},
+        "regions": {"eu": {c[0]: country_name(c, lang) for c in COUNTRIES.values()}, "us": dict(STATES)},
         "views": {"active": t("En cours et à venir", "Active and upcoming"), "ended": t("Terminées (3 jours)", "Ended (last 3 days)")},
         "when": t("Quand", "When"),
         "whens": {"today": t("Aujourd'hui", "Today"), "tomorrow": t("Demain", "Tomorrow"), "all": t("Tous les jours", "All days"),
@@ -96,6 +167,7 @@ def strings(lang: str) -> dict:
         "back": {"eu": t("Carte de l'Europe", "Map of Europe"), "us": t("Carte des États-Unis", "Map of the US")},
         "paths": {tab: {c: region_path(lang, tab, c) for c in region_codes(tab)} for tab in ("us", "eu")},
         "home": FR_PATH if fr else US_PATH,
+        "locale": LOCALES.get((lang, market), LOCALES[(lang if lang in ("fr", "en") else "en", "")]),
         "until": t("jusqu'à", "until"), "starts": t("à partir de", "from"), "official": t("Texte officiel", "Official text"),
         "details": t("Détails", "Details"),
         "pick": {"all": {"eu": t("Tous les pays", "All countries"), "us": t("Tous les États", "All states")},
@@ -112,6 +184,12 @@ def strings(lang: str) -> dict:
                     "en France, le relevé montre ce qui a réellement été mesuré ce jour-là.",
                     "Warnings that ended in the last 3 days (orange and red, and all of France's). For an address in "
                     "France, the report shows what was actually measured that day."),
+            "be": tx3(lang, "Alertes terminées ces 3 derniers jours. Pour une adresse en Belgique, le relevé montre les "
+                      "rafales réellement mesurées par l'IRM ce jour-là.",
+                      "Afgelopen waarschuwingen van de laatste 3 dagen. Voor een adres in België toont het rapport de "
+                      "windstoten die het KMI die dag echt heeft gemeten.",
+                      "Warnings that ended in the last 3 days. For an address in Belgium, the report shows the gusts the "
+                      "RMI actually measured that day."),
             "us": t("Alertes terminées ces 3 derniers jours. Le rapport montre ce qui a réellement été mesuré et "
                     "signalé à une adresse ce jour-là.",
                     "Warnings that ended in the last 3 days. The report shows what was actually measured and reported "
@@ -120,7 +198,7 @@ def strings(lang: str) -> dict:
         "mode": {"map": t("Carte", "Map"), "list": t("Liste", "List")},
         "hazard": t("Phénomène", "Hazard"), "level": t("Niveau minimum", "Minimum level"), "andUp": t("et plus", "and up"),
         "seeResults": t("Voir {n} alertes", "See {n} warnings"), "seeList": t("Voir la liste ({n})", "See the list ({n})"),
-        "order": {"us": "/order", "fr": "/fr/commande" if fr else "/fr/en/order"},
+        "order": {"us": ORDER["us"], "fr": ORDER["fr"]["fr" if fr else "en"], "be": ORDER["be"].get(lang, ORDER["be"]["en"])},
         "report": t("Relevé de ce jour-là", "Record of that day"),
         "from": t("du", "from"), "to": t("au", "to"), "ended": t("Terminée", "Ended"), "issued": t("émise", "issued"),
         "times": t("Heures en {tz}", "Times in {tz}"), "timesIn": t("Heures :", "Times in"), "tzPick": t("Fuseau horaire", "Time zone"),
@@ -283,7 +361,11 @@ def static_list(state: dict, tab: str, lang: str, limit: int = 30, region: str |
     rows = [r for r in (state.get(tab) or {}).get("active", []) if not region or r["region"] == region][:limit]
     if not rows:
         return ""
-    items = "".join(f'<li><b>{escape(lv.get(r["level"], ""))}</b> · {escape(r["title"])}: {escape(r["area"][:140])}, '
+    def title(r: dict) -> str:   # Belgian pages in French or Dutch: the hazard in the page's language
+        return HAZARDS[lang].get(r["haz"], r["title"]) if region == "BE" and lang != "en" else r["title"]
+    def area(r: dict) -> str:
+        return ((r.get("loc") or {}).get(lang) or {}).get("area") or r["area"]
+    items = "".join(f'<li><b>{escape(lv.get(r["level"], ""))}</b> · {escape(title(r))}: {escape(area(r)[:140])}, '
                     f'{escape(names.get(r["region"], r["region"]))} ({escape(_fmt(r["onset"]))} → {escape(_fmt(r["ends"]))})</li>'
                     for r in rows)
     return f'<ul>{items}</ul>'
@@ -295,12 +377,13 @@ def static_block(state: dict, tab: str, lang: str, region: str | None, rname: st
     fr = lang == "fr"
     rows = static_list(state, tab, lang, 100 if region else 30, region)
     if rows:
-        head = (f"Alertes en cours : {rname}" if fr else f"Warnings in force in {rname}") if region else \
-            ("Les alertes les plus fortes en ce moment" if fr else "The strongest warnings right now")
+        head = tx3(lang, f"Alertes en cours : {rname}", f"Waarschuwingen van kracht: {rname}", f"Warnings in force in {rname}") \
+            if region else ("Les alertes les plus fortes en ce moment" if fr else "The strongest warnings right now")
         return f'<div class="wn-static"><h2 class="wn-sh">{escape(head)}</h2>{rows}</div>'
     where = rname or ({"us": "États-Unis", "eu": "Europe"}[tab] if fr else {"us": "the United States", "eu": "Europe"}[tab])
-    none = (f"Aucune alerte officielle en cours ({where}) à cette heure." if fr
-            else f"No official warnings in force in {where} right now.")
+    none = tx3(lang, f"Aucune alerte officielle en cours ({where}) à cette heure.",
+               f"Op dit moment geen officiële waarschuwingen van kracht ({where}).",
+               f"No official warnings in force in {where} right now.")
     return f'<div class="wn-static"><p class="wn-none">{escape(none)}</p></div>'
 
 
@@ -321,6 +404,50 @@ def records_line(lang: str, tab: str, region: str | None) -> str:
     label = ("Tempêtes passées, relevés des stations à l'appui :" if lang == "fr"
              else "Past storms, with the station records:")
     return f'<p class="wn-rec">{label} {links}</p>'
+
+
+def be_records_line(lang: str, links: dict) -> str:
+    """The Belgian page's link to what was measured: the Belgian storm pages when they exist, else the free check."""
+    label, href, text = links[lang]
+    return f'<p class="wn-rec">{label} <a href="{href}">{text}</a></p>'
+
+
+def be_source(lang: str) -> str:
+    return tx3(
+        lang,
+        "Source : <b>EUMETNET – MeteoAlarm</b> (<a href=\"https://meteoalarm.org\" rel=\"nofollow\">meteoalarm.org</a>), "
+        "d'après l'Institut royal météorologique (IRM), licence équivalente à CC BY 4.0. Heures d'émission telles que "
+        "publiées ; les alertes sont reproduites sans modification de leur niveau ni de leurs dates. Ces informations "
+        "peuvent être incomplètes ou en retard : seuls les sites officiels font foi (meteo.be, meteoalarm.org). "
+        "Zones : provinces MeteoAlarm.",
+        "Bron: <b>EUMETNET – MeteoAlarm</b> (<a href=\"https://meteoalarm.org\" rel=\"nofollow\">meteoalarm.org</a>), "
+        "op basis van het Koninklijk Meteorologisch Instituut (KMI), voorwaarden gelijkwaardig aan CC BY 4.0. "
+        "Uitgiftetijden zoals gepubliceerd; de waarschuwingen worden getoond zonder hun niveau of tijden te wijzigen. "
+        "Deze informatie kan onvolledig of vertraagd zijn: alleen de officiële sites zijn bindend (meteo.be, "
+        "meteoalarm.org). Zones: provincies van MeteoAlarm.",
+        "Source: <b>EUMETNET – MeteoAlarm</b> (<a href=\"https://meteoalarm.org\" rel=\"nofollow\">meteoalarm.org</a>), "
+        "from the Royal Meteorological Institute of Belgium (RMI), under terms equivalent to CC BY 4.0. Issue times as "
+        "published; warnings are shown without changing their level or times. This information may be incomplete or "
+        "delayed: only the official sites are authoritative (meteo.be, meteoalarm.org). Areas: MeteoAlarm provinces.")
+
+
+def be_page(state: dict, lang: str, records: dict) -> str:
+    """The Belgian site's warnings page: Belgium's warnings by province, in French, Dutch or English."""
+    rname = region_name("eu", "BE", lang)
+    i18n = escape(json.dumps(strings(lang, "be"), ensure_ascii=False, separators=(",", ":")), quote=True)
+    h1 = tx3(lang, "Alertes météo en Belgique", "Weerwaarschuwingen in België", "Weather warnings in Belgium")
+    eyebrow = tx3(lang, "Alertes officielles de l'IRM · mises à jour toutes les 15 min",
+                  "Officiële waarschuwingen van het KMI · elke 15 min bijgewerkt",
+                  "Official RMI warnings · updated every 15 min")
+    block = static_block(state, "eu", lang, "BE", rname)
+    return f"""{CSS}<section class="page page-tool wn" id="wn" data-lang="{lang}" data-market="be" data-tab="eu" data-region="BE" data-map-area="{asset("warnings/eu/BE.json")}" data-i18n="{i18n}"
+ data-src="{API_PATH}" data-map-eu="{asset("warnings/eu-countries.json")}" data-map-us="{asset("warnings/us-states.json")}">
+<p class="eyebrow wn-eyebrow">{eyebrow}</p>
+<div class="wn-head"><div><h1>{escape(h1)}</h1></div></div>
+<div class="wn-body">{block}</div>
+{be_records_line(lang, records)}
+<p class="wn-src">{be_source(lang)}</p>
+</section><script defer src="{asset("warnings.js")}"></script>"""
 
 
 def page(state: dict, lang: str = "en", region: tuple[str, str] | None = None) -> str:

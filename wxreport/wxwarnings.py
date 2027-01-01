@@ -299,6 +299,17 @@ def parse_json(data: dict, slug: str) -> list[dict]:
         kind = (params.get("awareness_type", "").split(";")[1:] or ["other"])[0].strip().lower()
         haz = MA_HAZARD.get(kind, "other")
         onset, ends = iso(info.get("onset") or info.get("effective")), iso(info.get("expires"))
+        # The issuer's French and Dutch texts where it sends them (Belgium does), for the Belgian site's pages.
+        loc, names = {}, {}
+        en_areas = [(a.get("areaDesc") or "").strip() for a in info.get("area") or []]
+        for i in infos:
+            lg = (i.get("language") or "")[:2].lower()
+            if lg in ("fr", "nl") and lg not in loc and i.get("description"):
+                web_l = (i.get("web") or "").strip()
+                loc[lg] = {"text": summary(i.get("description")), "url": web_l if web_l.startswith("http") else ""}
+                local = [(a.get("areaDesc") or "").strip() for a in i.get("area") or []]
+                if len(local) == len(en_areas):   # the same areas in the same order, named in that language
+                    names[lg] = dict(zip(en_areas, local))
         colour = {2: "Yellow", 3: "Orange", 4: "Red"}.get(lvl, "Yellow")
         title = f"{colour} {kind.replace('-', ' ').replace('coastalevent', 'coastal event')} warning"
         for area in info.get("area") or []:
@@ -312,16 +323,18 @@ def parse_json(data: dict, slug: str) -> list[dict]:
                    # The issuing service's own warnings page (CAP "web"), else MeteoAlarm's country page.
                    "url": web if (web := (info.get("web") or "").strip()).startswith("http") and web.rstrip("/") != "https://meteoalarm.org"
                    else f"https://meteoalarm.org/en/live/region/{code}"}
+            if loc:
+                row["loc"] = {lg: {**v, "area": names.get(lg, {}).get(name, name)} for lg, v in loc.items()}
             if key not in out or out[key]["level"] < lvl:
                 out[key] = row
     return list(out.values())
 
 
 def keep_ended(r: dict) -> bool:
-    """Ended warnings are kept where a report can follow: every US one, and in Europe France's (the French report)
-    plus the orange and red ones elsewhere. MeteoAlarm feeds keep days of expired yellow warnings, which would only
+    """Ended warnings are kept where a report can follow: every US one, and in Europe France's and Belgium's (the
+    French and Belgian reports) plus the orange and red ones elsewhere. MeteoAlarm feeds keep days of expired yellow warnings, which would only
     bury the useful ones."""
-    return r["tab"] == "us" or r["region"] == "FR" or r["level"] >= 3
+    return r["tab"] == "us" or r["region"] in ("FR", "BE") or r["level"] >= 3
 
 
 def by_end(rows: list[dict], now: datetime) -> tuple[list[dict], list[dict]]:

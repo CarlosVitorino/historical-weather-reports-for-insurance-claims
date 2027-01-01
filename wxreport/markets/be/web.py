@@ -5,6 +5,7 @@ languages (PATHS in __init__.py). Private (noindex): /be/commande/<id>/<token> (
 /be/commandes/<id>/<token> (status), in the order's language (?lang= switches it).
 API for the forms: /api/be/suggest, /api/be/geocode, /api/be/reverse (the regional address services, proxied).
 """
+import os
 import shutil
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -13,7 +14,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from ... import BRAND, check, orders, site
+from ... import BRAND, check, orders, site, warnings_page
 from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
@@ -21,12 +22,13 @@ from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)
-from . import check as be_check, site as be_site
+from . import check as be_check, guides, site as be_site, storm_pages, storms
 from .market import MARKET
 
 UPDATED = date(2026, 12, 24)
 LOCALE = {"fr": "fr_BE", "nl": "nl_BE", "en": "en_BE"}
-PUBLIC_ROLES = ("home", "order", "check", "method", "terms", "privacy", "legal")
+PUBLIC_ROLES = ("home", "order", "check", "method", "attest", "guides", "g_storm100", "g_refused", "g_station", "terms",
+                "privacy", "legal")
 
 
 def alternates(base: str, role: str) -> list[tuple[str, str]]:
@@ -49,11 +51,42 @@ def register(app: FastAPI, ctx) -> None:
     prices = {lang: price_text(cents, lang) for lang in LANGS}
     check_root = cfg.data_dir / "be_check"
 
+    warnings = ctx.warnings
+    storm_store = storms.StormStore(cfg.data_dir)
+    if cfg.storm_sync and os.environ.get("BE_STORM_SYNC", "1").strip() not in ("0", "false", "no"):
+        ctx.on_startup.append(lambda: storms.start(storm_store))   # RMI storm days: full history once, then daily
+
+    def storm_entries():
+        """The storm index, the town pages with a storm day and the indexed storm days, in the three languages."""
+        days = storm_store.storm_days()
+        if not days:
+            return [], {}
+        today, latest = date.today(), days[0].day
+        roles = [(lambda lang: storm_pages.section(lang), latest)]
+        roles += [((lambda lang, tw=tw: storm_pages.town_path(tw, lang)), tds[0].day.day)
+                  for tw in storms.TOWNS if (tds := storms.town_days(tw, days))]
+        roles += [((lambda lang, d=d: storm_pages.day_path(d.day, lang)), d.day)
+                  for d in days if storm_pages.indexable(d, today)]
+        entries, alts = [], {}
+        for fn, lastmod in roles:
+            links = [(HREFLANG[lang], f"{base}{fn(lang)}") for lang in LANGS]
+            for lang in LANGS:
+                entries.append((fn(lang), lastmod))
+                alts[fn(lang)] = links
+        return entries, alts
+
     def sitemap_part():
         entries = [(PATHS[role][lang], UPDATED) for role in PUBLIC_ROLES if role != "check" for lang in LANGS]
+        if warnings is not None:
+            changed = warnings.state.get("changed") or warnings.state.get("updated")
+            day = date.fromisoformat(changed[:10]) if changed else datetime.now(timezone.utc).date()
+            entries += [(PATHS["warnings"][lang], day) for lang in LANGS]
         entries += [(f"/static/be/exemple-{lang}.pdf", UPDATED) for lang in LANGS if be_site.has_sample()]
         alts = {PATHS[role][lang]: alternates(base, role) for role in PUBLIC_ROLES if role != "check" for lang in LANGS}
-        return entries, alts
+        if warnings is not None:
+            alts.update({PATHS["warnings"][lang]: alternates(base, "warnings") for lang in LANGS})
+        more, more_alts = storm_entries()
+        return entries + more, alts | more_alts
     ctx.sitemap.append(sitemap_part)
 
     def page(title, body, lang, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
@@ -317,6 +350,80 @@ def register(app: FastAPI, ctx) -> None:
         app.add_api_route(be_check.part_path(lang), check_route(lang, True), methods=["GET"],
                           response_class=HTMLResponse)
 
+    # -- weather warnings (MeteoAlarm, from the RMI): side information, docs/warnings.md ------------------------
+    def warnings_route(lang: str):
+        t = tx(lang)
+        records = {"fr": ("Ce que les stations de l'IRM ont mesuré chez vous :", path("check", "fr"), "vérifier gratuitement"),
+                   "nl": ("Wat de KMI-stations bij u hebben gemeten:", path("check", "nl"), "gratis controleren"),
+                   "en": ("What the RMI's stations measured at your address:", path("check", "en"), "check for free")}
+
+        def view(request: Request):
+            log_view(request)
+            return page(t("Alertes météo en Belgique : vent, orages, pluie — IRM", "Weerwaarschuwingen in België: "
+                          "wind, onweer, regen — KMI", "Weather warnings in Belgium: wind, storms, rain — RMI")
+                        + f" — {BRAND}",
+                        warnings_page.be_page(warnings.state, lang, records), lang,
+                        url=f"{base}{path('warnings', lang)}", index=True, here=alt("warnings"),
+                        alternates_=alternates(base, "warnings"),
+                        description=t("Les alertes météo officielles de l'IRM en cours et à venir, province par "
+                                      "province : vent, orages, pluie, neige et verglas, d'après MeteoAlarm.",
+                                      "De officiële weerwaarschuwingen van het KMI, nu en binnenkort, per provincie: "
+                                      "wind, onweer, regen, sneeuw en ijzel, via MeteoAlarm.",
+                                      "The RMI's official weather warnings in force and coming up, province by "
+                                      "province: wind, thunderstorms, rain, snow and ice, from MeteoAlarm."))
+        return view
+
+    if warnings is not None:
+        for lang in LANGS:
+            app.add_api_route(path("warnings", lang), warnings_route(lang), methods=["GET"],
+                              response_class=HTMLResponse)
+
+    # -- storm pages (storms.py, storm_pages.py) ----------------------------------------------------------------
+    def storm_index(lang: str):
+        def view(request: Request):
+            log_view(request)
+            days = storm_store.storm_days()
+            title, description, body = storm_pages.index_page(days, prices[lang], lang)
+            return page(f"{title} — {BRAND}", body, lang, url=f"{base}{storm_pages.section(lang)}", index=bool(days),
+                        map_assets=True, description=description, here=alt("storms"),
+                        alternates_=alternates(base, "storms"))
+        return view
+
+    def storm_key(lang: str):
+        def view(request: Request, key: str):
+            days = storm_store.storm_days()
+            try:
+                d = date.fromisoformat(key)
+            except ValueError:
+                d = None
+            if d:
+                day = next((x for x in days if x.day == d), None)
+                if not day:
+                    raise HTTPException(404)
+                log_view(request)
+                title, description, body = storm_pages.day_page(day, prices[lang], lang)
+                here = {x: storm_pages.day_path(d, x) for x in LANGS}
+                return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
+                            index=storm_pages.indexable(day, date.today()), description=description, here=here,
+                            alternates_=[(HREFLANG[x], f"{base}{p}") for x, p in here.items()])
+            town = storms.town_by_slug(key, lang)
+            if not town:
+                raise HTTPException(404)
+            log_view(request)
+            jour = request.query_params.get("jour")
+            title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour)
+            here = {x: storm_pages.town_path(town, x) for x in LANGS}
+            return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
+                        index=any_days and not jour, description=description,
+                        here={x: p + (f"?jour={jour}" if jour else "") for x, p in here.items()},
+                        alternates_=[(HREFLANG[x], f"{base}{p}") for x, p in here.items()])
+        return view
+
+    for lang in LANGS:
+        app.add_api_route(storm_pages.section(lang), storm_index(lang), methods=["GET"], response_class=HTMLResponse)
+        app.add_api_route(storm_pages.section(lang) + "/{key}", storm_key(lang), methods=["GET"],
+                          response_class=HTMLResponse)
+
     # -- method and legal pages ---------------------------------------------------------------------------------
     def text_page(role: str, lang: str, eyebrow: str, h1: str, body: str, title: str, description: str):
         t = tx(lang)
@@ -342,6 +449,51 @@ def register(app: FastAPI, ctx) -> None:
                                  "The RMI data used, the nearest station, the 100 and 80 km/h thresholds, missing "
                                  "readings and what the report cannot say.")),
             methods=["GET"], response_class=HTMLResponse)
+        h1 = t("Attestation de l'IRM après une tempête : prix et comment l'obtenir",
+               "Attest van het KMI na een storm: prijs en hoe u het krijgt",
+               "The RMI's storm certificate: price and how to get one")
+        app.add_api_route(path("attest", lang), text_page(
+            "attest", lang, "Guide", h1, be_site.attestation(lang, prices[lang]),
+            t("Attestation IRM tempête : prix, demande et alternative — ", "Attest KMI storm: prijs, aanvraag en "
+              "alternatief — ", "RMI storm certificate in Belgium: price, request and alternative — ") + BRAND,
+            t("L'IRM ne donne plus la rafale gratuitement par téléphone depuis le 1er octobre 2026. Trois façons "
+              "d'obtenir la rafale à la station la plus proche : données ouvertes, attestation à 62 € HTVA, relevé.",
+              "Het KMI geeft de windstoot sinds 1 oktober 2026 niet meer gratis telefonisch. Drie manieren om de "
+              "windstoot aan het dichtstbijzijnde station te krijgen: open data, attest van € 62 excl. btw, rapport.",
+              "Since 1 October 2026 the RMI no longer gives the gust free by phone. Three ways to get the gust at the "
+              "nearest station: open data, a €62 (excl. VAT) certificate, or a report.")),
+            methods=["GET"], response_class=HTMLResponse)
+
+    def guide_view(role: str, lang: str):
+        t = tx(lang)
+        body_fn, h1s, titles, descs = guides.GUIDES[role]
+        i = LANGS.index(lang)
+
+        def view(request: Request):
+            log_view(request)
+            h1 = h1s[i]
+            trail = [(t("Accueil", "Home", "Home"), path("home", lang)), (t("Guides", "Gidsen", "Guides"), path("guides", lang)),
+                     (h1, path(role, lang))]
+            body = body_fn(lang, prices[lang], list(storm_store.stations().values()))
+            html = (f'<article class="page page-text article">{crumbs(trail, lang)}'
+                    f'<p class="eyebrow">{t("Guide", "Gids", "Guide")}</p><h1>{escape(h1)}</h1>{body}'
+                    f'{storm_pages.cta(lang, prices[lang])}</article>')
+            return page(f"{titles[i]} — {BRAND}", html, lang, url=f"{base}{path(role, lang)}", index=True,
+                        description=descs[i], alternates_=alternates(base, role), here=alt(role))
+        return view
+
+    for lang in LANGS:
+        t = tx(lang)
+        h1 = t("Guides : tempête et assurance en Belgique", "Gidsen: storm en verzekering in België",
+               "Guides: storms and insurance in Belgium")
+        app.add_api_route(path("guides", lang), text_page(
+            "guides", lang, t("Guides", "Gidsen", "Guides"), h1, guides.hub(lang), f"{h1} — {BRAND}",
+            t("La règle des 100 km/h, l'attestation de l'IRM, la station la plus proche et que faire si l'assureur "
+              "refuse.", "De regel van 100 km/u, het attest van het KMI, het dichtstbijzijnde station en wat te doen "
+              "als de verzekeraar weigert.", "The 100 km/h rule, the RMI certificate, the nearest station and what to "
+              "do if the insurer refuses.")), methods=["GET"], response_class=HTMLResponse)
+        for role in guides.GUIDES:
+            app.add_api_route(path(role, lang), guide_view(role, lang), methods=["GET"], response_class=HTMLResponse)
 
     def legal_view(page_path: str):
         fn, lang = legal.PAGES[page_path]

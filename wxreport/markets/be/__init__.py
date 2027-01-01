@@ -37,10 +37,20 @@ PATHS = {
     "order": {"fr": "/be/commande", "nl": "/be/nl/bestellen", "en": "/be/en/order"},
     "check": {"fr": "/be/verifier", "nl": "/be/nl/controleren", "en": "/be/en/check"},
     "method": {"fr": "/be/methode", "nl": "/be/nl/methode", "en": "/be/en/method"},
+    "attest": {"fr": "/be/attestation-irm-tempete", "nl": "/be/nl/attest-kmi-storm", "en": "/be/en/rmi-storm-certificate"},
     "terms": {"fr": "/be/conditions", "nl": "/be/nl/voorwaarden", "en": "/be/en/terms"},
     "privacy": {"fr": "/be/confidentialite", "nl": "/be/nl/privacy", "en": "/be/en/privacy"},
     "legal": {"fr": "/be/mentions-legales", "nl": "/be/nl/wettelijke-vermeldingen", "en": "/be/en/legal-notice"},
     "multiday": {"fr": "/be/plusieurs-jours", "nl": "/be/nl/meerdere-dagen", "en": "/be/en/several-days"},
+    "guides": {"fr": "/be/guides", "nl": "/be/nl/gidsen", "en": "/be/en/guides"},
+    "g_storm100": {"fr": "/be/guides/tempete-100-kmh-assurance", "nl": "/be/nl/gidsen/storm-100-kmu-verzekering",
+                   "en": "/be/en/guides/storm-100-kmh-insurance"},
+    "g_refused": {"fr": "/be/guides/refus-assurance-tempete", "nl": "/be/nl/gidsen/stormschade-geweigerd",
+                  "en": "/be/en/guides/storm-claim-refused"},
+    "g_station": {"fr": "/be/guides/station-irm-la-plus-proche", "nl": "/be/nl/gidsen/dichtstbijzijnde-kmi-station",
+                  "en": "/be/en/guides/nearest-rmi-station"},
+    "storms": {"fr": "/be/tempetes", "nl": "/be/nl/stormen", "en": "/be/en/storms"},
+    "warnings": {"fr": "/be/alertes-meteo", "nl": "/be/nl/weerwaarschuwingen", "en": "/be/en/weather-warnings"},
 }
 REPORT_LANGS = LANGS            # the PDF can be printed in any of the three, whatever the page language
 

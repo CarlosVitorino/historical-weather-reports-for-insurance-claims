@@ -349,7 +349,8 @@ difference.</p>
 car</a>.</p>
 <p>Photograph everything before repairs, wide then close, and label each by slope and direction. Keep the claim
 number, the date of loss, every call and email with the carrier, and the summary you send the adjuster after the
-visit. It helps to know <a href="/guides/how-insurers-verify-weather-claims">how insurers verify a weather claim</a>.</p>
+visit. It helps to know <a href="/guides/how-insurers-verify-weather-claims">how insurers verify a weather claim</a>
+and <a href="/guides/weather-report-for-insurance-claim-checklist">what a weather report for a claim should include</a>.</p>
 
 <h2>The one step worth paying for</h2>
 <p>Steps 2 to 6 are yours to do with a camera and chalk. Step 1 — proving the storm — is the tedious, technical one:
@@ -515,7 +516,65 @@ cites them lets you see what they will see.</p>
 opinion.</p>
 {CTA}""")
 
-GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER, GUIDE_COST]
+GUIDE_CHECKLIST = Page(
+    path="/guides/weather-report-for-insurance-claim-checklist",
+    title=f"What should a weather report for an insurance claim include? A checklist — {BRAND}",
+    h1="What should a weather report for an insurance claim include?",
+    eyebrow="Guide",
+    description="Nine things to check before you attach a weather report to a claim: the address, the date in local "
+                "time, named stations with their distance, gusts, storm reports, warnings, hail, sources and limits.",
+    updated=date(2027, 1, 1),
+    guide=True,
+    body=f"""
+<p class="lede">A weather report for a claim should tie the weather to your address and your date of loss, and let the
+adjuster check every number. In practice that means nine things: the exact location, the date in local time, named
+stations with their distance and direction, the peak gust and its time, storm reports, warnings, hail, a source for
+each figure, and what the report does not show.</p>
+
+<h2>The checklist</h2>
+<ol>
+<li><b>The address.</b> The street address and the map point used, not just a city or ZIP code. A storm in
+your ZIP code is not a storm at your house. Every distance is measured from this point.</li>
+<li><b>The date, in local time.</b> Your date of loss from midnight to midnight in the property's time zone,
+ideally with the day before and after. NOAA files use UTC, so an evening storm can land on the next day
+(<a href="/guides/date-of-loss-weather">how a date of loss goes wrong</a>). Not sure of the date? Look up your city
+in {_storms("Storm Reports")}.</li>
+<li><b>Named stations.</b> Each station by name, with its distance and direction from the address. A
+reading 3 miles away says more than one 20 miles away, and the adjuster will ask which station it was.</li>
+<li><b>Gusts and their time.</b> The peak gust, not only the average wind, and the hour it was recorded. Gusts damage roofs and trees (<a href="/guides/wind-speed-on-a-specific-date">gusts versus sustained wind</a>).</li>
+<li><b>Storm reports.</b> Hail, wind and tornado reports near the address that day, with size or speed,
+distance and direction, and whether each was measured or estimated. These are the first records an adjuster
+pulls (<a href="/guides/how-insurers-verify-weather-claims">how insurers verify weather claims</a>).</li>
+<li><b>Warnings.</b> Whether the address was inside a severe thunderstorm or tornado warning, and when. A warning over the address supports a severe storm even where no station measured it.</li>
+<li><b>Hail.</b> Ground reports of hail and radar hail detections, kept apart. Radar estimates and ground
+reports are different evidence (<a href="/guides/hail-damage-claim">proving hail at an address</a>).</li>
+<li><b>A source for every number.</b> Each figure names the record it comes from: the station network, the NWS or
+NOAA database. An adjuster can check it against the same public records instead of taking it on trust.</li>
+<li><b>What it does not show.</b> Missing readings marked as missing, preliminary data marked as preliminary, and
+a plain statement that it is not certified or an expert opinion. A report that overstates loses credibility on
+the first point the adjuster can disprove.</li></ol>
+
+<h2>Red flags</h2>
+<ul><li>Only a city or ZIP code, with no distance from the property.</li>
+<li>Only "wind speed" with no gust, or no time of day.</li>
+<li>Times in UTC only, or no time zone at all.</li>
+<li>Radar estimates presented as measured hail.</li>
+<li>No sources, or a claim to be "official", "certified" or "proof". Only NCEI certifies NOAA records
+(<a href="/certified-weather-records">what certified means</a>).</li></ul>
+
+<h2>Do you need a meteorologist?</h2>
+<p>Not for most claims. The records above are what an adjuster checks. A consulting meteorologist is worth it when the
+cause or date of a large loss is disputed, or a lawsuit needs expert testimony. What each option costs is in
+<a href="/guides/historical-weather-report-cost">how much a weather report costs</a>.</p>
+
+<h2>How ours compares</h2>
+<p>A {BRAND} report covers all nine points for one US address and one date from {MIN_DATE.year} to yesterday, in about
+a minute, for {PRICE}. See a <a href="/static/sample-report.pdf">full sample report</a> or
+<a href="/methodology">how it's built</a>. It is not certified and not an expert opinion. <a href="/check">Check your
+address for free</a> first: it shows whether the nearest stations measured anything worth a report.</p>
+{CTA}""")
+
+GUIDES = [GUIDE_NOAA, GUIDE_DATE, GUIDE_WIND, GUIDE_HAIL, GUIDE_LIGHTNING, GUIDE_INSURER, GUIDE_COST, GUIDE_CHECKLIST]
 
 PAGES = {p.path: p for p in [METHODOLOGY, CERTIFIED, *GUIDES]}
 
@@ -529,5 +588,6 @@ RELATED = {p.path: related for p, related in [
     (GUIDE_WIND, [GUIDE_HAIL, GUIDE_DATE, GUIDE_NOAA]),
     (GUIDE_HAIL, [GUIDE_DATE, GUIDE_INSURER, GUIDE_WIND]),
     (GUIDE_LIGHTNING, [GUIDE_INSURER, GUIDE_DATE, GUIDE_NOAA]),
-    (GUIDE_INSURER, [GUIDE_COST, GUIDE_HAIL, GUIDE_LIGHTNING]),
-    (GUIDE_COST, [CERTIFIED, GUIDE_INSURER, GUIDE_DATE])]}
+    (GUIDE_INSURER, [GUIDE_CHECKLIST, GUIDE_COST, GUIDE_HAIL]),
+    (GUIDE_COST, [GUIDE_CHECKLIST, CERTIFIED, GUIDE_INSURER]),
+    (GUIDE_CHECKLIST, [GUIDE_INSURER, GUIDE_COST, GUIDE_HAIL])]}

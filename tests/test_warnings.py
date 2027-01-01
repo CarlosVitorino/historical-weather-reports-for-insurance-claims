@@ -1,5 +1,6 @@
 """/warnings: NWS and MeteoAlarm parsing, the active/ended bookkeeping, zone projection and the page itself."""
 import gzip
+import html
 import json
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -223,3 +224,42 @@ def test_european_rows_carry_their_map_areas(tmp_path):
     assert path.startswith("M") and path.endswith("Z")
     page = client(tmp_path).get("/warnings/europe/portugal").text
     assert 'data-map-area="/static/warnings/eu/PT.json' in page
+
+
+def test_belgian_rows_carry_the_rmis_french_and_dutch_texts():
+    rows = parse_json(json.loads((FIX / "meteoalarm-belgium.json").read_text()), "belgium")
+    coast = next(r for r in rows if r["area"] == "Coastal zone")
+    assert coast["loc"]["nl"]["area"] == "Kust" and coast["loc"]["fr"]["area"] == "La Côte"
+    assert coast["loc"]["fr"]["text"] and coast["loc"]["fr"]["text"] != coast["text"]
+    assert "meteo.be/fr/" in coast["loc"]["fr"]["url"] and "meteo.be/nl/" in coast["loc"]["nl"]["url"]
+    pt = parse_json(json.loads((FIX / "meteoalarm-portugal.json").read_text()), "portugal")
+    assert all("loc" not in r for r in pt)   # only where the issuer sends French or Dutch
+
+
+def test_belgian_warnings_page_in_three_languages(tmp_path):
+    cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, storm_sync=False,
+                  warnings_sync=False)
+    w = Warnings(tmp_path)
+    w.merge("eu", parse_json(json.loads((FIX / "meteoalarm-belgium.json").read_text()), "belgium"), NOW)
+    w.state["updated"] = "2026-12-17T20:20:00Z"
+    c = TestClient(web.create_app(cfg, warnings=w))
+    fr, nl, en = (c.get(p) for p in ("/be/alertes-meteo", "/be/nl/weerwaarschuwingen", "/be/en/weather-warnings"))
+    assert all(r.status_code == 200 for r in (fr, nl, en))
+    assert "Alertes météo en Belgique" in fr.text and "La Côte" in fr.text and 'data-region="BE"' in fr.text
+    assert "Weerwaarschuwingen in België" in nl.text and "Kust" in nl.text and "Wind" in nl.text
+    assert "Weather warnings in Belgium" in en.text and "Coastal zone" in en.text
+    assert all('data-market="be"' in r.text and "EUMETNET – MeteoAlarm" in r.text for r in (fr, nl, en))
+    assert 'href="/be/verifier"' in fr.text.split('class="wn-rec"')[1]               # what was measured: the check
+    assert 'href="/be/alertes-meteo"' in fr.text and 'href="/be/nl/weerwaarschuwingen"' in nl.text   # menus
+    assert 'hreflang="nl-BE" href="https://reports.test/be/nl/weerwaarschuwingen"' in fr.text
+    sm = c.get("/sitemap.xml").text
+    assert all(f"https://reports.test{p}" in sm
+               for p in ("/be/alertes-meteo", "/be/nl/weerwaarschuwingen", "/be/en/weather-warnings"))
+    i18n = json.loads(html.unescape(nl.text.split('data-i18n="')[1].split('"')[0]))
+    assert i18n["locale"] == "nl-BE" and i18n["order"]["be"] == "/be/nl/bestellen"
+    assert i18n["hazards"]["wind"] == "Wind" and i18n["views"]["active"] == "Nu en binnenkort"
+
+
+def test_belgian_ended_warnings_are_kept_whatever_their_level():
+    assert wxwarnings.keep_ended({"tab": "eu", "region": "BE", "level": 2})
+    assert not wxwarnings.keep_ended({"tab": "eu", "region": "NL", "level": 2})

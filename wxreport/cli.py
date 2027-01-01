@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     w = sub.add_parser("fr-wind", help="French storm pages data (/fr/tempetes): load gusts from Météo-France files.")
     w.add_argument("action", choices=["sync", "latest", "status"])
     w.add_argument("--dep", action="append", help="Only this département (repeatable), e.g. --dep 29")
+    b = sub.add_parser("be-storms", help="Belgian storm pages data (/be/tempetes): the RMI's storm days (also runs "
+                                         "daily inside the server unless BE_STORM_SYNC=0).")
+    b.add_argument("action", choices=["sync", "status"])
     t = sub.add_parser("fr-ads-targets", help="Where a storm hit France recently: the places for the paid storm-surge "
                                               "campaign (towns with 100 km/h gusts or hail, départements under "
                                               "orange/red vigilance).")
@@ -66,6 +69,15 @@ def main(argv: list[str] | None = None) -> int:
         return fr_ads_targets_cmd(a.days, a.csv, not a.no_refresh)
     if a.cmd == "fr-wind":
         return fr_wind_cmd(a.action, a.dep)
+    if a.cmd == "be-storms":
+        from .markets.be import storms as be_storms
+        store = be_storms.StormStore(config.load().data_dir)
+        if a.action == "sync":
+            be_storms.sync(store)
+        days = store.storm_days()
+        print(f"synced {store.synced or 'never'}: {len(days)} storm days"
+              + (f", latest {days[0].day} ({days[0].top['kmh']:.0f} km/h at {days[0].top['name']})" if days else ""))
+        return 0
     if a.cmd == "fr-report":
         from .markets.fr import geocode as fr_geocode, report as fr_report
         try:
