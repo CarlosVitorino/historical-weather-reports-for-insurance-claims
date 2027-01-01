@@ -118,11 +118,23 @@ stations proches ont mesuré des vents de tempête, avant de commander un certif
 
     seuil = Page(
         path=f"{PREFIX}/guides/tempete-100-km-h-assurance", guide=True, parent=("Guides", f"{PREFIX}/guides"),
-        title=f"Tempête et assurance habitation : le seuil de {T1} km/h et comment le prouver",
-        h1=f"Tempête et assurance : le seuil de {T1} km/h", eyebrow="Guide", updated=UPDATED,
+        title=f"Prouver le vent à son assurance après une tempête : le seuil de {T1} km/h",
+        h1=f"Tempête et assurance\u00a0: comment prouver le vent ({T1} km/h)", eyebrow="Guide", updated=date(2027, 1, 1),
         description=f"Pourquoi l'assureur demande des vents de {T1} km/h, quelle station compte, et comment prouver la "
                     "tempête à votre adresse.",
-        body=f"""<p>La garantie tempête est obligatoire dans les contrats qui couvrent l'incendie
+        body=f"""<p><b>Pour prouver à votre assureur la force du vent, joignez à votre déclaration la rafale maximale
+mesurée par les stations Météo-France proches de chez vous, le jour du sinistre.</b> La plupart des contrats demandent
+au moins {T1} km/h. Deux documents donnent cette mesure :</p>
+<table class="ctable"><thead><tr><th></th><th>Certificat d'intempérie de Météo-France</th><th>Notre relevé à l'adresse</th></tr></thead>
+<tbody><tr><td>Qui l'établit</td><td>Météo-France</td><td>Weather Evidence, à partir des données publiques de Météo-France</td></tr>
+<tr><td>Stations</td><td>Celle que Météo-France retient</td><td>Toutes celles à moins de 50 km, avec distance et direction</td></tr>
+<tr><td>Délai</td><td>Quelques jours</td><td>Une minute environ, dès le lendemain de la tempête</td></tr>
+<tr><td>Prix</td><td>Environ 75 à 80 €</td><td>{price}</td></tr>
+<tr><td>À choisir si</td><td>Votre assureur exige un document délivré par Météo-France</td><td>Votre assureur demande une
+preuve des mesures, ou vous voulez vérifier un refus</td></tr></tbody></table>
+<p>Aucun assureur n'est obligé d'accepter l'un ou l'autre : demandez-lui ce qu'il attend avant de payer.</p>
+<h2>Ce que dit la loi</h2>
+<p>La garantie tempête est obligatoire dans les contrats qui couvrent l'incendie
 ({LEGIFRANCE_L122_7}). Mais c'est le <b>contrat</b> qui définit ce qu'est une tempête.</p>
 <h2>Ce que disent la plupart des contrats</h2>
 <p>La plupart des assureurs retiennent des vents d'au moins <b>{T1} km/h</b>, certains {T2} km/h, d'autres aucun
