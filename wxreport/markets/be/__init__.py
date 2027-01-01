@@ -41,6 +41,7 @@ PATHS = {
     "privacy": {"fr": "/be/confidentialite", "nl": "/be/nl/privacy", "en": "/be/en/privacy"},
     "legal": {"fr": "/be/mentions-legales", "nl": "/be/nl/wettelijke-vermeldingen", "en": "/be/en/legal-notice"},
     "multiday": {"fr": "/be/plusieurs-jours", "nl": "/be/nl/meerdere-dagen", "en": "/be/en/several-days"},
+    "storms": {"fr": "/be/tempetes", "nl": "/be/nl/stormen", "en": "/be/en/storms"},
     "warnings": {"fr": "/be/alertes-meteo", "nl": "/be/nl/weerwaarschuwingen", "en": "/be/en/weather-warnings"},
 }
 REPORT_LANGS = LANGS            # the PDF can be printed in any of the three, whatever the page language

@@ -193,6 +193,13 @@ A Belgian edition in French (`/be`), Dutch (`/be/nl`) and English (`/be/en`), in
   logs `consent_be` and the delivery email confirms it.
 - `scripts/be_sample.py` rebuilds the samples and the landing's pictures from the snapshots in
   `tests/fixtures/snapshots` (Veldstraat, Ghent, Storm Eunice, 18 February 2022).
+- `/be/tempetes` (`/be/nl/stormen`, `/be/en/storms`; `storms.py`, `storm_pages.py`): every day an RMI station
+  measured 100 km/h since 2004, a page per storm day and per town (33 towns), each saying whether the town's nearest
+  station reached 100 km/h. The server reads the history once (a few minutes, about 200 small requests) and then new
+  days daily into `DATA_DIR/be_storms.json`; `BE_STORM_SYNC=0` (or `STORM_SYNC=0`) turns that off, and
+  `wxreport be-storms sync` runs it by hand. Until the first load `/be/tempetes` is a short noindex page.
+- `/be/alertes-meteo` (`/be/nl/weerwaarschuwingen`, `/be/en/weather-warnings`): the RMI's warnings from MeteoAlarm,
+  by province, in the RMI's own French or Dutch wording (docs/warnings.md).
 - Hosts the server must reach: `opendata.meteo.be`, `geo.api.vlaanderen.be`, `geoservices.irisnet.be`,
   `geoservices.wallonie.be`.
 

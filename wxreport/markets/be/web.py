@@ -5,6 +5,7 @@ languages (PATHS in __init__.py). Private (noindex): /be/commande/<id>/<token> (
 /be/commandes/<id>/<token> (status), in the order's language (?lang= switches it).
 API for the forms: /api/be/suggest, /api/be/geocode, /api/be/reverse (the regional address services, proxied).
 """
+import os
 import shutil
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -21,7 +22,7 @@ from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)
-from . import check as be_check, site as be_site
+from . import check as be_check, site as be_site, storm_pages, storms
 from .market import MARKET
 
 UPDATED = date(2026, 12, 24)
@@ -50,6 +51,28 @@ def register(app: FastAPI, ctx) -> None:
     check_root = cfg.data_dir / "be_check"
 
     warnings = ctx.warnings
+    storm_store = storms.StormStore(cfg.data_dir)
+    if cfg.storm_sync and os.environ.get("BE_STORM_SYNC", "1").strip() not in ("0", "false", "no"):
+        ctx.on_startup.append(lambda: storms.start(storm_store))   # RMI storm days: full history once, then daily
+
+    def storm_entries():
+        """The storm index, the town pages with a storm day and the indexed storm days, in the three languages."""
+        days = storm_store.storm_days()
+        if not days:
+            return [], {}
+        today, latest = date.today(), days[0].day
+        roles = [(lambda lang: storm_pages.section(lang), latest)]
+        roles += [((lambda lang, tw=tw: storm_pages.town_path(tw, lang)), tds[0].day.day)
+                  for tw in storms.TOWNS if (tds := storms.town_days(tw, days))]
+        roles += [((lambda lang, d=d: storm_pages.day_path(d.day, lang)), d.day)
+                  for d in days if storm_pages.indexable(d, today)]
+        entries, alts = [], {}
+        for fn, lastmod in roles:
+            links = [(HREFLANG[lang], f"{base}{fn(lang)}") for lang in LANGS]
+            for lang in LANGS:
+                entries.append((fn(lang), lastmod))
+                alts[fn(lang)] = links
+        return entries, alts
 
     def sitemap_part():
         entries = [(PATHS[role][lang], UPDATED) for role in PUBLIC_ROLES if role != "check" for lang in LANGS]
@@ -61,7 +84,8 @@ def register(app: FastAPI, ctx) -> None:
         alts = {PATHS[role][lang]: alternates(base, role) for role in PUBLIC_ROLES if role != "check" for lang in LANGS}
         if warnings is not None:
             alts.update({PATHS["warnings"][lang]: alternates(base, "warnings") for lang in LANGS})
-        return entries, alts
+        more, more_alts = storm_entries()
+        return entries + more, alts | more_alts
     ctx.sitemap.append(sitemap_part)
 
     def page(title, body, lang, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
@@ -352,6 +376,52 @@ def register(app: FastAPI, ctx) -> None:
         for lang in LANGS:
             app.add_api_route(path("warnings", lang), warnings_route(lang), methods=["GET"],
                               response_class=HTMLResponse)
+
+    # -- storm pages (storms.py, storm_pages.py) ----------------------------------------------------------------
+    def storm_index(lang: str):
+        def view(request: Request):
+            log_view(request)
+            days = storm_store.storm_days()
+            title, description, body = storm_pages.index_page(days, prices[lang], lang)
+            return page(f"{title} — {BRAND}", body, lang, url=f"{base}{storm_pages.section(lang)}", index=bool(days),
+                        map_assets=True, description=description, here=alt("storms"),
+                        alternates_=alternates(base, "storms"))
+        return view
+
+    def storm_key(lang: str):
+        def view(request: Request, key: str):
+            days = storm_store.storm_days()
+            try:
+                d = date.fromisoformat(key)
+            except ValueError:
+                d = None
+            if d:
+                day = next((x for x in days if x.day == d), None)
+                if not day:
+                    raise HTTPException(404)
+                log_view(request)
+                title, description, body = storm_pages.day_page(day, prices[lang], lang)
+                here = {x: storm_pages.day_path(d, x) for x in LANGS}
+                return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
+                            index=storm_pages.indexable(day, date.today()), description=description, here=here,
+                            alternates_=[(HREFLANG[x], f"{base}{p}") for x, p in here.items()])
+            town = storms.town_by_slug(key, lang)
+            if not town:
+                raise HTTPException(404)
+            log_view(request)
+            jour = request.query_params.get("jour")
+            title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour)
+            here = {x: storm_pages.town_path(town, x) for x in LANGS}
+            return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
+                        index=any_days and not jour, description=description,
+                        here={x: p + (f"?jour={jour}" if jour else "") for x, p in here.items()},
+                        alternates_=[(HREFLANG[x], f"{base}{p}") for x, p in here.items()])
+        return view
+
+    for lang in LANGS:
+        app.add_api_route(storm_pages.section(lang), storm_index(lang), methods=["GET"], response_class=HTMLResponse)
+        app.add_api_route(storm_pages.section(lang) + "/{key}", storm_key(lang), methods=["GET"],
+                          response_class=HTMLResponse)
 
     # -- method and legal pages ---------------------------------------------------------------------------------
     def text_page(role: str, lang: str, eyebrow: str, h1: str, body: str, title: str, description: str):
