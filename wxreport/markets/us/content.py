@@ -105,15 +105,17 @@ check the numbers against the original sources listed on the report's last pages
 
 CERTIFIED = Page(
     path="/certified-weather-records",
-    title=f"Certified NOAA weather records: how to order one, or a {PRICE} report — {BRAND}",
-    h1="Certified weather records: how to get one, and when you don't need it",
+    title=f"Certified weather reports from NOAA: cost and how to order — {BRAND}",
+    h1="Certified weather reports: how to get one from NOAA, and when you need one",
     eyebrow="Certified records",
-    description=f"Only NOAA's NCEI certifies weather records for court, from about $180 and days to arrive. How to order "
-                f"one, and when a {PRICE} address report in a minute is enough for a claim.",
-    updated=date(2026, 12, 22),
+    description=f"A certified weather report is a copy of NOAA records that NCEI authenticates for court: about $180 "
+                f"and days to arrive. How to order one, and when a {PRICE} address report is enough for a claim.",
+    updated=date(2027, 1, 1),
     body=f"""
-<p class="lede">Usually not for a claim, sometimes for a lawsuit. A {BRAND} report is <b>not</b> a certified record. Here
-is the difference, so you can pick what your situation needs.</p>
+<p class="lede">A certified weather report is a copy of NOAA weather records that NOAA's National Centers for
+Environmental Information (NCEI) authenticates for use in court. Only NCEI issues them for NOAA data, from about $180,
+and they take days to arrive. Most insurance claims don't need one; a lawsuit sometimes does. A {BRAND} report is
+<b>not</b> certified: it is a {PRICE} PDF of the same public records for one address and date.</p>
 
 <h2>What "certified" means</h2>
 <p>NOAA's National Centers for Environmental Information (NCEI) can certify copies of its own weather records, so they

@@ -215,6 +215,12 @@ class StormStore:
     def synced(self) -> str | None:
         return self.data.get("synced")
 
+    @property
+    def ready(self) -> bool:
+        """The whole history has been read once. Before that the days are partial, so no page shows totals."""
+        self.refresh()
+        return self.synced is not None
+
     def stations(self) -> dict[str, dict]:
         return {c: {"code": c, "name": v[0], "lat": v[1], "lon": v[2], "alt": v[3], "net": v[4]}
                 for c, v in self.data["stations"].items()}
@@ -280,15 +286,21 @@ def sync(store: StormStore, get=_get, today: date | None = None) -> int:
     return len(todo)
 
 
+RETRY_S = 15 * 60                        # after a failed read (the RMI's server times out now and then)
+
+
 def start(store: StormStore) -> None:
-    """Read the history once, then the new days every day, in a background thread."""
+    """Read the history once, then the new days every day, in a background thread. A failed read is tried again
+    after RETRY_S rather than the next day: one RMI timeout must not leave the history half read for a day."""
     def loop():
         while True:
             try:
                 sync(store)
+                wait = 24 * 3600
             except Exception:  # noqa: BLE001
-                log.exception("be storm sync failed")
-            time.sleep(24 * 3600)
+                log.exception("be storm sync failed; trying again in %d minutes", RETRY_S // 60)
+                wait = RETRY_S
+            time.sleep(wait)
     threading.Thread(target=loop, name="be-storm-sync", daemon=True).start()
 
 

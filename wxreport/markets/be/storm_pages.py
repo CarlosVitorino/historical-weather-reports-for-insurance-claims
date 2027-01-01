@@ -154,17 +154,22 @@ def station_list(gusts: list[dict], lang: str, town: Town | None = None) -> str:
     return f'<ul class="sr-list">{rows}</ul>'
 
 
+def loading_body(h1: str, trail: list, price: str, lang: str, where_: str | None = None) -> str:
+    """While the RMI history is still being read: no totals, which would be partial (and false)."""
+    t = tx(lang)
+    return (f'<div class="page sr-wrap">{crumbs(trail, lang)}'
+            f'<header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p><h1>{escape(h1)}</h1>'
+            f'<p class="lede">{t("Les mesures de l&#39;IRM se chargent. Revenez dans quelques minutes.", "De KMI-metingen worden geladen. Kom over enkele minuten terug.", "The RMI measurements are loading. Please come back in a few minutes.")}</p></header>'
+            f'{cta(lang, price, where_=where_) if where_ else cta(lang, price)}{sources(lang)}</div>')
+
+
 # -- index -----------------------------------------------------------------------------------------------------------
 def index_page(days: list[Day], price: str, lang: str) -> tuple[str, str, str]:
     """(title, description, body)."""
     t, f = tx(lang), Fmt(lang)
     if not days:
-        body = (f'<div class="page sr-wrap">{crumbs([*trail_home(lang)[:1], (trail_home(lang)[1][0], None)], lang)}'
-                f'<header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p>'
-                f'<h1>{t("Les tempêtes en Belgique", "Stormen in België", "Storms in Belgium")}</h1>'
-                f'<p class="lede">{t("Les mesures de l&#39;IRM se chargent. Revenez dans quelques minutes.", "De KMI-metingen worden geladen. Kom over enkele minuten terug.", "The RMI measurements are loading. Please come back in a few minutes.")}</p></header>'
-                f'{cta(lang, price)}{sources(lang)}</div>')
-        return t("Tempêtes en Belgique", "Stormen in België", "Storms in Belgium"), "", body
+        h1 = t("Les tempêtes en Belgique", "Stormen in België", "Storms in Belgium")
+        return h1, "", loading_body(h1, [*trail_home(lang)[:1], (trail_home(lang)[1][0], None)], price, lang)
     first = min(d.day for d in days).year
     big = max(days, key=lambda d: d.top["kmh"])
     latest = days[0]
@@ -351,10 +356,14 @@ def days_list(town: Town, tds: list[TownDay], sel: TownDay, lang: str) -> str:
             f'aria-label="{t("Fermer", "Sluiten", "Close")}" hidden>×</button></h2><div class="sr-dscroll">{groups}</div></nav>')
 
 
-def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str | None = None
+def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str | None = None, loading: bool = False
               ) -> tuple[str, str, str, bool]:
-    """(title, description, body, has storm days)."""
+    """(title, description, body, has storm days). loading: the history is still being read, so say so."""
     t, f = tx(lang), Fmt(lang)
+    if loading:
+        h1 = t(f"{town.name(lang)} : historique des tempêtes", f"{town.name(lang)}: stormgeschiedenis",
+               f"{town.name(lang)}: storm history")
+        return h1, "", loading_body(h1, [*trail_home(lang), (town.name(lang), None)], price, lang, town.name(lang)), False
     tds = town_days(town, days)
     name = escape(town.name(lang))
     first = min((d.day for d in days), default=MIN_DATE).year

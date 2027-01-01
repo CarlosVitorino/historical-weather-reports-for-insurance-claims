@@ -137,6 +137,32 @@ def test_storm_index_before_the_first_load(tmp_path):
     assert r.status_code == 200 and "se chargent" in r.text and 'content="noindex' in r.text
 
 
+def test_no_partial_totals_while_the_history_loads(tmp_path):
+    """Days already read but the history not finished: no totals, no town counts, nothing in the sitemap."""
+    store = loaded(tmp_path)
+    store.data["synced"] = None
+    store.save()
+    cfg = replace(config.load(), base_url="https://reports.test", data_dir=tmp_path, storm_sync=False,
+                  warnings_sync=False)
+    c = TestClient(web.create_app(cfg))
+    index = c.get("/be/tempetes")
+    assert "se chargent" in index.text and 'content="noindex' in index.text and "Jours de tempête" not in index.text
+    town = c.get("/be/tempetes/ostende")
+    assert "se chargent" in town.text and "Aucune station" not in town.text and 'content="noindex' in town.text
+    assert c.get("/be/tempetes/2022-02-18").status_code == 404
+    assert "/be/tempetes" not in c.get("/sitemap.xml").text
+
+
+def test_belgian_pages_carry_full_structured_data(tmp_path):
+    c = client(tmp_path)
+    home = c.get("/be/nl").text
+    assert '"image":"https://reports.test/static/be/exemple-nl-p1.webp"' in home
+    assert '"hasMerchantReturnPolicy"' in home and '"shippingDetails"' in home and '"description"' in home
+    guide = c.get("/be/guides/refus-assurance-tempete").text
+    assert '"@type":"Article"' in guide and '"@type":"BreadcrumbList"' in guide
+    assert '"@type":"Article"' in c.get("/be/attestation-irm-tempete").text
+
+
 def test_belgian_guides_in_three_languages(tmp_path):
     c = client(tmp_path)
     hub = c.get("/be/guides")
