@@ -1,5 +1,6 @@
 """Umami: the tracker only on public pages, nothing in development, and the owner's own browser left out."""
 from dataclasses import replace
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -74,3 +75,38 @@ def test_free_check_pages_carry_the_tracker(tmp_path):
             assert 'src="/u/script.js"' in r.text and "noindex" in r.text, path
     finally:
         site.configure_analytics("", "")
+
+
+def _run_tracker(path: str, script: str) -> str:
+    """Run static/analytics.js in node as if on `path`, then `script`; returns what it prints."""
+    import shutil
+    import subprocess
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    js = (Path(__file__).parent.parent / "wxreport" / "static" / "analytics.js").read_text()
+    prelude = (f"var location = new URL('https://weatherevidence.com{path}'); var window = globalThis;"
+               "var sent = []; window.umami = {track: function (n, d) { sent.push([n, d]); }};"
+               "var document = {addEventListener: function () {}};")
+    out = subprocess.run(["node", "-e", prelude + js + script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+def test_order_keys_never_leave_the_browser_in_any_market():
+    for page, fixed in (("/be/commande/ord_1/SECRET", "/order/confirm"), ("/be/commandes/ord_1/SECRET", "/orders/paid"),
+                        ("/fr/commande/ord_1/SECRET", "/order/confirm"), ("/order/ord_1/SECRET", "/order/confirm"),
+                        ("/orders/ord_1/SECRET", "/orders/paid"), ("/fr/commandes/ord_1/SECRET", "/orders/paid")):
+        url = _run_tracker("/", f"console.log(weScrub('event', {{url: 'https://weatherevidence.com{page}'}}).url)")
+        assert url == "https://weatherevidence.com" + fixed, page
+    # the public order form keeps its own address
+    url = _run_tracker("/", "console.log(weScrub('event', {url: 'https://weatherevidence.com/be/commande'}).url)")
+    assert url == "https://weatherevidence.com/be/commande"
+
+
+def test_events_name_the_market():
+    for page, market in (("/be/verifier", "be"), ("/be/nl/bestellen", "be"), ("/be", "be"), ("/fr/tempetes", "fr"),
+                         ("/fr", "fr"), ("/order", "us"), ("/storm-reports/pa/philadelphia", "us"),
+                         ("/belgium-guide", "us")):
+        got = _run_tracker(page, "weTrack('order_submit'); console.log(sent[0][1].market)")
+        assert got == market, page
