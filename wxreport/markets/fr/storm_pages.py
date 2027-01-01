@@ -21,7 +21,7 @@ from .departements import DEPARTEMENTS
 from .meteofrance import compass_fr as compass
 from .storms import STRONG_KMH, Commune
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, lowland, named_for
+from .wind import EXPOSED, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, day_fr, day_path, hm, lowland, named_for, storm_window
 
 MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -381,11 +381,64 @@ def great_storms(days: list[dict], limit: int = 8, lang: str = "fr") -> str:
 
 
 def storm_index(path: str, heading: str, lede: str, trail: list, table: str, price: str, where: str = "",
-                extra: str = "", lang: str = "fr") -> str:
+                extra: str = "", lang: str = "fr", banner: str = "") -> str:
     return f"""<div class="page sr-wrap">{crumbs(trail, lang)}
-<header class="sr-intro"><p class="eyebrow">{tr(lang)("Tempêtes", "Storms")}</p><h1>{escape(heading)}</h1><p class="lede">{lede}</p></header>
+<header class="sr-intro"><p class="eyebrow">{tr(lang)("Tempêtes", "Storms")}</p><h1>{escape(heading)}</h1><p class="lede">{lede}</p></header>{banner}
 <section class="sr-block sr-tbl">{table}</section>
 {cta(price, where=where, lang=lang)}{extra}{claim_guides(lang)}{SOURCES[lang]}</div>"""
+
+
+def latest_storm(towns: list[tuple[Commune, list[dict]]], lang: str = "fr") -> str:
+    """One sentence that answers "when was the last storm here": the newest storm day and its highest gust."""
+    rows = [(d["day"], d["gust"], c) for c, days in towns for d in days if d["n_storm"] and d["gust"]]
+    if not rows:
+        return ""
+    day, gust, town = max(rows, key=lambda r: (r[0], r[1]))
+    n = named_for(day.isoformat())
+    if lang == "en":
+        return f"Latest storm measured: {'Storm ' + n[1] + ', ' if n else ''}{day_txt(day, 'en')}, {kmh(gust)} near {town.name}."
+    return (f"Dernière tempête mesurée : {'tempête ' + n[1] + ', ' if n else ''}le {day_fr(day)}, {kmh(gust)} près de "
+            f"{town.name}.")
+
+
+def banner(db, national: list[dict], today: date, dep: str, dep_name: str, lang: str = "fr") -> str:
+    """The named storm that is passing or has just passed, on the index and on the pages of the départements it
+    concerns. Before its measurements are out: that the département was under an orange or red wind warning, as
+    Météo-France issued it, and when the gusts come out. After: the day page. Never a forecast."""
+    from . import check as fr_check
+    now = storm_window(today)
+    if not now:
+        return ""
+    _, name, first, last = now
+    t = tr(lang)
+    warned = db.warned(first.isoformat(), min(last, today).isoformat())
+    days = {k: v for k, v in warned.items() if not dep or dep in v}
+    measured = [d for d in national if first.isoformat() <= d["day"] <= last.isoformat()]
+    if dep and not days and not any(r["dep"] == dep and lowland(r["num"], r["alt"]) and r["fxi"] * 3.6 >= STORM_KMH
+                                    for d in measured for r in db.day(d["day"])):
+        return ""
+    title = t(f"Tempête {name}", f"Storm {name}")
+    if measured:
+        d = max(measured, key=lambda x: x["n"])
+        day, n = date.fromisoformat(d["day"]), d["n"]
+        text = t(f"Le {day_fr(day)}, {n} stations de plaine ont mesuré {STORM_KMH} km/h ou plus en France.",
+                 f"On {day_txt(day, 'en')}, {n} lowland stations in France measured {STORM_KMH} km/h or more.")
+        more = (f'<a href="{dpath(d["day"], lang)}">{t("Les rafales station par station", "The gusts station by station")}</a>')
+    elif days and (db.last_day() or "") < max(days):
+        k = max(days)
+        day, level = date.fromisoformat(k), max([days[k][dep]] if dep else days[k].values())
+        where = (t(f"{dep_name} en vigilance", f"{dep_name} was under") if dep else
+                 t(f"{plural(len(days[k]), 'département')} en vigilance", f"{plural(len(days[k]), 'département')} under"))
+        text = t(f"{where} {colour(level)} vent violent le {day_fr(day)}. Météo-France publie les rafales mesurées le "
+                 f"lendemain matin.", f"{where} {'an' if level == 3 else 'a'} {colour(level, 'en')} wind warning on "
+                 f"{day_txt(day, 'en')}. Météo-France publishes the measured gusts the next morning.")
+        more = ""
+    else:
+        return ""
+    check = (f'<a class="btn btn-amber" href="{fr_check.path(lang)}?date={day.isoformat()}">'
+             f'{t("Vérifier mon adresse", "Check my address")}</a>')
+    return (f'<aside class="sr-now" aria-label="{escape(title, quote=True)}"><div><b>{escape(title)}</b><p>{escape(text)} '
+            f'{more}</p></div>{check}</aside>')
 
 
 # -- town page -------------------------------------------------------------------------------------------------------
@@ -488,7 +541,7 @@ def storm_days_list(town: Commune, days: list[dict], selected: dict, lang: str =
 
 
 def town_page(town: Commune, days: list[dict], selected: dict, nearby: list[Commune], national: set[str],
-              price: str, lang: str = "fr") -> str:
+              price: str, lang: str = "fr", banner: str = "") -> str:
     t = tr(lang)
     big = max((d for d in days if d["gust"] is not None), key=lambda d: (d["gust"], d["day"]), default=None)
     hail_days = sum(1 for d in days if d["hail"])
@@ -520,7 +573,7 @@ def town_page(town: Commune, days: list[dict], selected: dict, nearby: list[Comm
     trail = [*trail_home(lang), (town.dep_name, f"{section(lang)}/{town.dep_slug}"), (town.name, None)]
     return f"""<div class="page sr-wrap">{crumbs(trail, lang)}
 <header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Storms")} · {escape(town.dep_name)}</p>
-<h1>{t(f"{name} : historique des tempêtes et de la grêle", f"{name}: storm and hail history")}</h1><p class="lede">{lede}</p></header>
+<h1>{t(f"{name} : historique des tempêtes et de la grêle", f"{name}: storm and hail history")}</h1><p class="lede">{lede}</p></header>{banner}
 <section class="sr-record" aria-label="{name} {t("depuis", "since")} {first_year}"><p class="sr-rk">{name}
 {t("depuis", "since")} {first_year}<span> · {t(f"à moins de {r} km de la mairie", f"within {r} km of the town hall")}</span></p>{record}</section>
 <div class="sr-work">{storm_panel(town, days, selected, national, price, lang)}
@@ -533,8 +586,8 @@ def town_title(town: Commune, days: list[dict], lang: str = "fr") -> str:
     if lang == "en":
         return (f"{town.name} ({town.dep}): storm and hail history, {plural(len(days), 'day')} since "
                 f"{days[-1]['day'].year}")
-    return (f"{town.name} ({town.dep}) : historique des tempêtes et de la grêle, "
-            f"{plural(len(days), 'jour')} depuis {days[-1]['day'].year}")
+    return (f"Tempête {town.name} ({town.dep}) : rafales mesurées, {plural(len(days), 'jour')} depuis "
+            f"{days[-1]['day'].year}")
 
 
 def town_description(town: Commune, days: list[dict], lang: str = "fr") -> str:

@@ -19,6 +19,7 @@ from .store import Store
 
 log = logging.getLogger("wxreport.housekeeping")
 INTERVAL = 24 * 3600
+ALERT_DAYS = 90     # "email me when it is published" requests, as the French privacy page says
 
 
 def purge_drafts(cfg: Settings, store: Store) -> int:
@@ -47,6 +48,7 @@ def backup_db(cfg: Settings, store: Store) -> Path:
 def run_once(cfg: Settings, store: Store) -> dict:
     out = {"drafts_deleted": purge_drafts(cfg, store),
            "ad_clicks_forgotten": store.forget_clicks(WINDOW_DAYS),   # Google's import window is over
+           "alerts_forgotten": store.forget_alerts(ALERT_DAYS),
            "backup": backup_db(cfg, store).name}
     store.log("housekeeping", **out)
     return out

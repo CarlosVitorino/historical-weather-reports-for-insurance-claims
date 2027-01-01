@@ -5,6 +5,7 @@ ADMIN_PASSWORD, HTTP Basic auth).
 import importlib
 import json
 import logging
+import re
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -25,6 +26,9 @@ from .store import Store, now
 # never indexed: order and status pages, the free check's answers, the admin and the API
 PRIVATE_PATHS = ("/admin", "/api/", "/webhooks/", *(p for m in MARKETS.values() for p in m.private_paths))
 VISITOR_COOKIE = "vid"
+# Crawlers and monitors, by their own name: not visitors. They keep full access to every page.
+BOT = re.compile(r"bot\b|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|python-|curl|wget|okhttp|"
+                 r"go-http|axios|scrapy|monitor|uptime", re.I)
 NO_STATS_COOKIE = "nostats"   # set by the "Don't count this browser" switch in /admin
 
 def create_app(cfg: config.Settings | None = None, store: Store | None = None,
@@ -101,6 +105,12 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
         """A visit, with where it came from: referrer host, utm_* tags, and the landing path for content pages.
         Browsers the owner excluded in /admin (cookie nostats=1) are not counted, here or in Umami."""
         if request.cookies.get(NO_STATS_COOKIE) == "1":
+            return
+        if BOT.search(request.headers.get("user-agent") or "bot"):
+            return
+        # Same rule as static/analytics.js: a Chinese browser's first page is not counted, its second is (the site has
+        # no Chinese pages, and these visits are almost all one-page robots).
+        if request.state.new_visitor and (request.headers.get("accept-language") or "").lower().startswith("zh"):
             return
         ref = request.headers.get("referer") or ""
         host = urlparse(ref).hostname or ""
@@ -238,6 +248,16 @@ def create_app(cfg: config.Settings | None = None, store: Store | None = None,
     def admin(days: int = 30):
         from .admin import render_admin
         return HTMLResponse(render_admin(cfg, store, days if days in (1, 7, 30, 90) else 0))
+
+    @app.post("/admin/alerts/{aid}/retry", dependencies=[Depends(admin_auth)])
+    def admin_alert_retry(aid: int):
+        store.retry_alert(aid)     # sent with the next round, within 20 minutes
+        return RedirectResponse("/admin#alerts", status_code=303)
+
+    @app.post("/admin/alerts/{aid}/delete", dependencies=[Depends(admin_auth)])
+    def admin_alert_delete(aid: int):
+        store.cancel_alert(aid)
+        return RedirectResponse("/admin#alerts", status_code=303)
 
     @app.post("/admin/orders/{oid}/retry", dependencies=[Depends(admin_auth)])
     def admin_retry(oid: str):

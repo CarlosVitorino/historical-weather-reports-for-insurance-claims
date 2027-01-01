@@ -17,6 +17,8 @@ RULES = {
     "POST /order/": (20, 600),         # checkout clicks: each one creates a creem checkout session
     "GET /check": (30, 600),           # the free check: a geocoder call, then station files read on demand
     "GET /check/result": (30, 600),
+    "POST /fr/verifier/prevenir": (8, 600),   # "email me when it is published": each one writes a row
+    "POST /fr/en/check/notify": (8, 600),
     "GET /fr/verifier": (30, 600),
     "GET /fr/en/check": (30, 600),
     "GET /fr/verifier/resultat": (30, 600),   # reads Météo-France files (cached) for the answer

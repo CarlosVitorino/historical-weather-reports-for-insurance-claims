@@ -4,11 +4,12 @@
 * the highest vigilance colour (vent violent, orages) issued for each département on the days the pages show.
 
 A national day page (/fr/tempetes/<date>) needs STORM_MIN_STATIONS lowland stations at 100 km/h or more, so nothing
-is written about a storm we have not measured. Named storms only get their name when they are in NAMED (from the
-south-west European naming tables), and only on a storm day measured within a few days of the naming.
+is written about a storm we have not measured. Named storms only get their name when they are in NAMED (the reviewed
+list below for past seasons, names.py for the current one), and only on a storm day measured within a few days of the
+naming.
 
 `wxreport fr-wind sync` fills data/fr_wind.db (a long first run: every département file since HISTORY_FROM);
-the server can refresh the "latest" files daily (FR_WIND_SYNC=1).
+the server refreshes the "latest" files as soon as Météo-France rewrites them, once a day (FR_WIND_SYNC=1, start()).
 """
 import gzip
 import logging
@@ -21,6 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from ...timewin import local_day
 from . import PREFIX, TZ, meteofrance as mf
 from .departements import DEPARTEMENTS
 
@@ -58,6 +60,9 @@ CREATE INDEX IF NOT EXISTS flag_day ON flag(day);
 -- (wind) and orages. Only orange (3) and red (4) are stored; `vigday` lists the days already read.
 CREATE TABLE IF NOT EXISTS vig (day TEXT, dep TEXT, wind INTEGER, orage INTEGER, PRIMARY KEY (day, dep));
 CREATE TABLE IF NOT EXISTS vigday (day TEXT PRIMARY KEY);
+-- Storm names of the current season, from open sources (names.py). last is NULL when only the naming day is known.
+CREATE TABLE IF NOT EXISTS storm_name (name TEXT, first TEXT, last TEXT, by TEXT, source TEXT,
+                                       PRIMARY KEY (name, source));
 """
 
 
@@ -104,25 +109,44 @@ NAMED_BY_IMPACT: list[tuple[str, str, str, int]] = [
 ]
 
 
-def _named() -> tuple[dict[str, tuple[str, date, date]], dict[str, int]]:
+NEW_NAME_SEARCHES = 1000       # a storm named since the searches were read: ahead of the seldom searched ones
+
+
+def _named(extra: list[dict] = ()) -> tuple[dict[str, tuple[str, date, date]], dict[str, int]]:
     """slug → (name, first day, last day), slug → searches. A storm named while an earlier one is still in its
-    window starts the day after it, so no day has two names (Ciarán, then Domingos)."""
-    rows = sorted([(date.fromisoformat(a), date.fromisoformat(a) + timedelta(days=NAMED_SPAN), n, v)
-                   for n, a, v in NAMED_BY_DATE]
-                  + [(date.fromisoformat(a), date.fromisoformat(b), n, v) for n, a, b, v in NAMED_BY_IMPACT])
+    window starts the day after it, so no day has two names (Ciarán, then Domingos). extra: names.py's rows
+    ({name, start, end or None}), left out when the reviewed list already has the storm. A name used again in a later
+    season takes its year in its slug (oscar, then oscar-2027)."""
+    rows = [(date.fromisoformat(a), date.fromisoformat(a) + timedelta(days=NAMED_SPAN), n, v)
+            for n, a, v in NAMED_BY_DATE]
+    rows += [(date.fromisoformat(a), date.fromisoformat(b), n, v) for n, a, b, v in NAMED_BY_IMPACT]
+    for x in extra:
+        if not any(slug(n) == slug(x["name"]) and abs((a - x["start"]).days) <= 30 for a, _, n, _ in rows):
+            rows.append((x["start"], x["end"] or x["start"] + timedelta(days=NAMED_SPAN), x["name"],
+                         NEW_NAME_SEARCHES))
     named, searches, last = {}, {}, None
-    for a, b, name, volume in rows:
+    for a, b, name, volume in sorted(rows):
         if last and a <= last:
             a = last + timedelta(days=1)
         if a > b:
             continue
         key = slug(name)
-        assert key not in named and key not in DEP_BY_SLUG, key   # a reused name needs its own slug (e.g. a year)
+        if key in named or key in DEP_BY_SLUG:
+            key = f"{key}-{a.year}"
         named[key], searches[key], last = (name, a, b), volume, b
     return named, searches
 
 
 NAMED, NAMED_SEARCHES = _named()
+
+
+def use_names(rows: list[dict]) -> None:
+    """Add the stored names of the current season. The two tables are replaced, never changed in place, so a page
+    being built meanwhile reads one version or the other."""
+    global NAMED, NAMED_SEARCHES
+    named, searches = _named(rows)
+    if named != NAMED:
+        NAMED_SEARCHES, NAMED = searches, named
 
 
 class WindDB:
@@ -167,6 +191,32 @@ class WindDB:
                           [(day, dep, w, o) for dep, (w, o) in colours.items() if max(w, o) >= 3])
             c.execute("INSERT OR REPLACE INTO vigday VALUES (?)", (day,))
 
+    def save_names(self, rows: list[dict]) -> None:
+        with closing(self._conn()) as c, c:
+            c.executemany("INSERT OR REPLACE INTO storm_name VALUES (?, ?, ?, ?, ?)",
+                          [(r["name"], r["start"].isoformat(), r["end"].isoformat() if r["end"] else None, r["by"],
+                            r["source"]) for r in rows])
+
+    def names(self) -> list[dict]:
+        with closing(self._conn()) as c:
+            return [{"name": r["name"], "start": date.fromisoformat(r["first"]),
+                     "end": date.fromisoformat(r["last"]) if r["last"] else None, "by": r["by"],
+                     "source": r["source"]} for r in c.execute("SELECT * FROM storm_name ORDER BY first")]
+
+    def last_day(self) -> str | None:
+        """The last whole day the stations' gusts are loaded for (daily_max leaves out a day still incomplete)."""
+        with closing(self._conn()) as c:
+            r = c.execute("SELECT day FROM daymax WHERE hrs >= 20 ORDER BY day DESC LIMIT 1").fetchone()
+            return r["day"] if r else None
+
+    def warned(self, first: str, last: str) -> dict[str, dict[str, int]]:
+        """Day → {département: colour} where a vent violent vigilance was orange (3) or red (4)."""
+        out: dict[str, dict[str, int]] = {}
+        with closing(self._conn()) as c:
+            for r in c.execute("SELECT day, dep, wind FROM vig WHERE day BETWEEN ? AND ? AND wind >= 3", (first, last)):
+                out.setdefault(r["day"], {})[r["dep"]] = r["wind"]
+        return out
+
     def vigilance_days(self) -> set[str]:
         with closing(self._conn()) as c:
             return {r["day"] for r in c.execute("SELECT day FROM vigday")}
@@ -204,10 +254,12 @@ def daily_max(path: Path, since: date) -> tuple[dict, dict]:
         if None in need[:7]:
             return stations, days
         i_num, i_name, i_lat, i_lon, i_alt, i_t, i_fxi, i_q, i_h = need
+        newest = ""
         for line in fh:
             p = line.rstrip("\r\n").split(";")
             if len(p) <= i_fxi or p[i_t][:8] < lo:
                 continue
+            newest = max(newest, p[i_t])
             fxi = mf._f(p[i_fxi])
             if fxi is None:
                 continue
@@ -225,6 +277,13 @@ def daily_max(path: Path, since: date) -> tuple[dict, dict]:
                                     hrs)
             else:
                 days[(num, day)] = (*cur[:3], hrs)
+    # The file stops at about 02:00 UTC of the day it was written: that day's first hours are not its storm. A day is
+    # kept once its last hour is in the file.
+    recent = datetime.now(PARIS).date() - timedelta(days=3)
+    if newest:
+        end = datetime.strptime(newest, "%Y%m%d%H").replace(tzinfo=timezone.utc)
+        days = {(n, d): v for (n, d), v in days.items()
+                if date.fromisoformat(d) < recent or local_day(date.fromisoformat(d), TZ).end_utc <= end}
     return stations, days
 
 
@@ -349,21 +408,68 @@ def sync(db: WindDB, deps: list[str] | None = None, since: date = HISTORY_FROM, 
     return total
 
 
-def start(db: WindDB) -> None:
-    """Refresh the 'latest' files once a day in a background thread."""
+CHECK_EVERY = 20 * 60        # how often the server asks whether yesterday's data is out
+PROBE_DEPS = ("29", "59", "13", "75")   # Météo-France rewrites all its files within minutes; these four stand for them
+
+
+def due(db: WindDB, now: datetime) -> bool:
+    """Whether to read the files now: yesterday is missing and Météo-France has rewritten them since our last read,
+    or nothing was read for a day (late corrections, new stations)."""
+    synced = db.get_meta("synced")
+    if not synced:
+        return True
+    last = datetime.fromisoformat(synced)
+    if now - last >= timedelta(hours=24):
+        return True
+    yesterday = now.astimezone(PARIS).date() - timedelta(days=1)
+    if (db.last_day() or "") >= yesterday.isoformat():
+        return False
+    refs = mf.list_files()
+    stamps = [mf.last_modified(r) for dep in PROBE_DEPS for r in mf.files_for(refs, dep, {yesterday.year}) if r.latest]
+    # all four: a sync started while the files are being written would read some old ones
+    return bool(stamps) and all(s and s > last.timestamp() for s in stamps)
+
+
+def refresh(db: WindDB) -> None:
+    """One whole update: the measurements, the warnings, then the pages and the ones search engines may see."""
+    started = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    from . import storms
+    sync(db, latest_only=bool(db.get_meta("synced")))
+    sync_vigilance(db, storms.vigilance_days_needed(db))
+    db.set_meta("synced", started)        # the start: files rewritten while we were reading are read again
+    data = storms.CACHE.get(db, wait=3600)     # rebuild the pages now, not on a visitor's request
+    if data:    # release today's storm pages even on a day nobody asks for the sitemap
+        storms.release(db, data, date.today())
+
+
+def start(db: WindDB, after: list = ()) -> None:
+    """Keep the storm pages current in a background thread. Every CHECK_EVERY: this season's names and today's
+    warnings, and, as soon as Météo-France publishes a day (once a day, about 06:45 UTC), its measurements and pages.
+    after: called after every round with whether new measurements came in (the emails to people waiting for a day,
+    IndexNow)."""
     def loop():
+        from . import names
+        named_at = 0.0
         while True:
+            new = False
             try:
-                sync(db, latest_only=bool(db.get_meta("synced")))
-                from . import storms
-                sync_vigilance(db, storms.vigilance_days_needed(db))
-                db.set_meta("synced", datetime.now(timezone.utc).replace(microsecond=0).isoformat())
-                data = storms.CACHE.get(db, wait=3600)     # rebuild the pages now, not on a visitor's request
-                if data:    # release today's storm pages even on a day nobody asks for the sitemap
-                    storms.release(db, data, date.today())
+                if time.monotonic() - named_at > 3 * 3600 or not named_at:
+                    names.refresh(db, datetime.now(PARIS).date())
+                    named_at = time.monotonic()
+                today = datetime.now(PARIS).date()
+                if storm_window(today):        # a named storm is passing: its warnings, for the banner
+                    sync_vigilance(db, [today - timedelta(days=1), today])
+                if due(db, datetime.now(timezone.utc)):
+                    refresh(db)
+                    new = True
             except Exception:  # noqa: BLE001
                 log.exception("wind sync failed")
-            time.sleep(24 * 3600)
+            for fn in after:
+                try:
+                    fn(new)
+                except Exception:  # noqa: BLE001
+                    log.exception("after the wind sync: %s failed", getattr(fn, "__name__", fn))
+            time.sleep(CHECK_EVERY)
     threading.Thread(target=loop, name="fr-wind-sync", daemon=True).start()
 
 
@@ -386,6 +492,18 @@ def named_for(day: str) -> tuple[str, str] | None:
         if a <= d <= b:
             return s, name
     return None
+
+
+BANNER_DAYS = 7              # a storm stays in the banner this long after its last day: the time to report damage
+
+
+def storm_window(today: date) -> tuple[str, str, date, date] | None:
+    """(slug, name, first day, last day) of the storm that is passing or has just passed, the newest one."""
+    now = [(a, s, n, b) for s, (n, a, b) in NAMED.items() if a <= today <= b + timedelta(days=BANNER_DAYS)]
+    if not now:
+        return None
+    a, s, n, b = max(now)
+    return s, n, a, b
 
 
 def day_path(day: str) -> str:

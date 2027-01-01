@@ -38,14 +38,14 @@ class Words:
 
 def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str = "", address: str = "",
          variant: str = "hero", max_day: date | None = None, min_day: date | None = None,
-         address_label: str = "", address_ph: str = "", order_href: str = "") -> str:
-    """The check form. variant: hero (dark background, sample link under it), box (inside a page), plain (no
+         address_label: str = "", address_ph: str = "", order_href: str = "", today_ok: bool = False) -> str:
+    """The check form. today_ok: the market answers a day still going on (max_day is then today) by email. variant: hero (dark background, sample link under it), box (inside a page), plain (no
     links under it). The address field gets suggestions from `api`/suggest (static/check.js)."""
     day_v = day.isoformat() if day else ""
     lim = (f' max="{max_day.isoformat()}"' if max_day else "") + (f' min="{min_day.isoformat()}"' if min_day else "")
     kind_f = f'<input type="hidden" name="type" value="{escape(kind, quote=True)}">' if kind else ""
     out = (f'<div class="qcw"><form class="qc qc-{variant}" method="get" action="{action}" data-api="{api}" data-locale="{w.locale}" '
-           f'novalidate>'
+           f'novalidate{" data-today-ok" if today_ok else ""}>'
            f'<label class="qc-addr">{escape(address_label or w.address)}<span class="ac">'
            f'<input name="address" autocomplete="off" required value="{escape(address, quote=True)}" '
            f'placeholder="{escape(address_ph or w.address_ph, quote=True)}" role="combobox" aria-autocomplete="list" '
@@ -89,6 +89,7 @@ class Result:
     # What a yes means for a claim, one or two sentences (which cover usually pays, a deadline if one applies). Only
     # where the data says yes; it never promises a payout: we know the weather, not the damage or the policy.
     claim: str = ""
+    pending: bool = False           # level none because the day is not wholly published yet
 
 
 @dataclass(frozen=True)

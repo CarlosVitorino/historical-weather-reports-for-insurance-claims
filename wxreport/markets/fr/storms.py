@@ -34,9 +34,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import wind
 from .departements import DEPARTEMENTS
 from .vigilance import FIRST_DAY as VIGILANCE_FROM
-from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, NAMED_SEARCHES, STORM_KMH, WindDB, day_path, lowland,
+from .wind import (EXPOSED_SQL, HISTORY_FROM, LOWLAND_MAX_ALT, STORM_KMH, WindDB, day_path, lowland,
                    named_for, slug)
 from ...assets import DATA
 from ...geo import bearing_deg, distance_km as km
@@ -219,18 +220,19 @@ def lookalikes(towns: list[tuple["Commune", list[dict]]]) -> dict[str, "Commune"
     return out
 
 
-_last: tuple = (None, None, [])
+_last: tuple = (None, None, None, [])
 
 
 def candidates(data: dict, today: date) -> list[str]:
     """Every storm page that may be indexed, most important first (see the module docstring).
-    Remembered for the same data and day (pages ask on every request)."""
+    Remembered for the same data, day and storm names (pages ask on every request)."""
     global _last
-    d, t, out = _last
-    if d is data and t == today:
+    d, t, names, out = _last
+    if d is data and t == today and names is wind.NAMED:
         return out
+    names = wind.NAMED
     out = _candidates(data, today)
-    _last = (data, today, out)
+    _last = (data, today, names, out)
     return out
 
 
@@ -253,7 +255,7 @@ def _candidates(data: dict, today: date) -> list[str]:
     by_size = sorted(national, key=lambda d: (-d["n"], d["day"]))
     first = [d for d in by_size if date.fromisoformat(d["day"]) >= fresh]
     named = sorted((d for d in national if named_for(d["day"])),
-                   key=lambda d: (-NAMED_SEARCHES[named_for(d["day"])[0]], -d["n"], d["day"]))
+                   key=lambda d: (-wind.NAMED_SEARCHES[named_for(d["day"])[0]], -d["n"], d["day"]))
     warned = sorted((d for d in national if vig.get(d["day"], 0) >= 3),
                     key=lambda d: (-vig[d["day"]], -d["n"], d["day"]))
     same = lookalikes(data["towns"])
