@@ -418,13 +418,15 @@ def banner(db, national: list[dict], today: date, dep: str, dep_name: str, lang:
                                     for d in measured for r in db.day(d["day"])):
         return ""
     title = t(f"Tempête {name}", f"Storm {name}")
-    if measured:
+    # A warned day whose gusts are not out yet comes first: the day before, often windy too, must not stand for it.
+    waiting = bool(days) and (db.last_day() or "") < max(days)
+    if measured and not waiting:
         d = max(measured, key=lambda x: x["n"])
         day, n = date.fromisoformat(d["day"]), d["n"]
         text = t(f"Le {day_fr(day)}, {n} stations de plaine ont mesuré {STORM_KMH} km/h ou plus en France.",
                  f"On {day_txt(day, 'en')}, {n} lowland stations in France measured {STORM_KMH} km/h or more.")
         more = (f'<a href="{dpath(d["day"], lang)}">{t("Les rafales station par station", "The gusts station by station")}</a>')
-    elif days and (db.last_day() or "") < max(days):
+    elif waiting:
         k = max(days)
         day, level = date.fromisoformat(k), max([days[k][dep]] if dep else days[k].values())
         where = (t(f"{dep_name} en vigilance", f"{dep_name} was under") if dep else

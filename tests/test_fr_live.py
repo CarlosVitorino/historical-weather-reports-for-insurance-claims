@@ -207,6 +207,9 @@ def test_banner_says_what_was_issued_or_measured(tmp_path):
     assert "/fr/verifier?date=2027-01-01" in b
     assert "was under an orange wind warning" in storm_pages.banner(db, [], today, "29", "Finistère", "en")
     assert storm_pages.banner(db, [], today, "13", "Bouches-du-Rhône") == ""
+    eve = [{"day": "2026-12-31", "n": 8, "top": 30}]                     # measured the day before: the warned day leads
+    b = storm_pages.banner(db, eve, today, "29", "Finistère")
+    assert "1er janvier 2027" in b and "8 stations" not in b
     db.load("29", {"1": ("A", 48.0, -4.0, 10.0)}, {("1", "2027-01-01"): (35.0, "x", "1", 24)})
     b = storm_pages.banner(db, [{"day": "2027-01-01", "n": 212, "top": 39}], date(2027, 1, 2), "29", "Finistère")
     assert "212 stations" in b and 'href="/fr/tempetes/2027-01-01"' in b
