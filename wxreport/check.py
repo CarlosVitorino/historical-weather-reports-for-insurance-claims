@@ -10,7 +10,6 @@ the hour-by-hour log, warnings, radar hail, lightning and the PDF itself.
 This module holds the look shared by both markets (the form, the result page) and the US numbers.
 wxreport/markets/fr/check.py holds the French numbers and words.
 """
-import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from html import escape
@@ -73,23 +72,52 @@ def box(title: str, text: str, form_html: str, sticky: str = "", sticky_button: 
 # -- the result page -----------------------------------------------------------------------------------------------
 @dataclass
 class Result:
-    """What the result page shows. The free answer is a verdict: the title says what happened (a threshold such as
-    "above 100 km/h" is fine) and the text adds context, but neither carries a measured value, a station name or a
-    distance: those are what goes into a claim, so they stay in the paid report. The tiles, the strongest item and
-    the neighbouring days are passed whole, and result_page draws them locked (labels only, values blurred), so every
-    market, present or future, gets the same rule without having to remember it."""
+    """What the result page shows, all of it free: a market puts nothing here that the report sells.
+    Free: the verdict, the day in rounded figures (whole degrees; gusts and rain as a range, see band and amount),
+    where the gust sits against the policy thresholds, and the names and distances of the nearest stations.
+    Paid: the exact gust and rain, which station measured what, the times, the directions, every other station, the
+    hour by hour. result_page draws a blurred stand-in for those, never the value."""
     level: str                      # storm | wind | calm | none (no data for that date)
     title: str                      # the verdict, one sentence, without measured values
     text: str                       # context without measured values ("" → Page.locked_note); level none: why
     tiles: list[tuple[str, str, str]] = field(default_factory=list)
-    days: list[tuple[str, str, str, bool]] = field(default_factory=list)   # (label, value, href, current)
-    first_row: tuple[str, str, str] | None = None   # (headline, where, meta) of the strongest item, time withheld
+    days: list[tuple[str, str, str, bool]] = field(default_factory=list)   # (label, rounded value, href, current)
+    rows: list[tuple[str, str, str]] = field(default_factory=list)   # (name, distance, blurred stand-in: "00 km/h")
     more_rows: int = 0              # how many more items the report lists
+    scale: "Scale | None" = None    # the strongest gust against the thresholds
     kind: str = ""                  # the claim type the answer points to (the order form's type), if any
     # What a yes means for a claim, one or two sentences (which cover usually pays, a deadline if one applies). Only
     # where the data says yes; it never promises a payout: we know the weather, not the damage or the policy.
     claim: str = ""
     pending: bool = False           # level none because the day is not wholly published yet
+
+
+@dataclass(frozen=True)
+class Scale:
+    """The strongest gust, as its range, on a line with the thresholds that matter for a claim."""
+    title: str
+    value: float
+    unit: str
+    marks: list[tuple[int, str]]    # (threshold, what it is)
+    step: int = 10
+
+
+def band(v: float, step: int = 10) -> str:
+    """A gust as the range it falls in: 87.3 → "80–90". The exact figure is in the report."""
+    lo = int((v + 1e-6) // step * step)
+    return f"{lo}–{lo + step}"
+
+
+MM_EDGES = (0, 1, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300)
+INCH_EDGES = (0, 0.1, 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12)
+
+
+def amount(v: float, edges: tuple) -> str:
+    """Rain as a range: 24.6 mm → "20–30"."""
+    for lo, hi in zip(edges, edges[1:]):
+        if v < hi - 1e-9:
+            return f"{lo:g}–{hi:g}"
+    return f"{edges[-1]:g}+"
 
 
 @dataclass(frozen=True)
@@ -108,7 +136,7 @@ class Page:
     sample_href: str
     again: str                      # "Check another address or date"
     days_label: str
-    # The free answer drawn as the first page of the report (a preview: the free figures, the rest blurred).
+    # The free answer drawn as the first page of the report (a preview: rounded figures, the rest blurred).
     doc_title: str = "Weather report for the address"
     doc_tag: str = "Preview"
     doc_labels: tuple[str, str, str] = ("Address", "Date", "Sources")
@@ -116,9 +144,8 @@ class Page:
     doc_aria: str = "Preview of your report"
     bar_title: str = "Your PDF report"   # the bar at the bottom of a phone screen while the report button is out of view
     bar_button: str = "Get it"
-    locked: str = "In the report"   # under each tile, in place of the station and distance
-    locked_note: str = "The measured values, the stations and their distance from the address are in the report."
-    day_check: str = "Check this day"   # a neighbouring day's link, in place of its figures
+    locked_note: str = "The exact figures, with the station and the time of each, are in the report."
+    day_check: str = "Check this day"   # a neighbouring day with no figure
     # The claim card under a yes verdict (Result.claim): a question, the claim line, three steps, the report button.
     claim_title: str = "Damage at your home that day?"
     claim_steps: tuple[str, str, str] = ("Take photos of the damage", "Report it to your insurer",
@@ -126,13 +153,20 @@ class Page:
     claim_note: str = "The report shows the weather at your address. Your insurer decides on the damage and the cover."
 
 
-PLACEHOLDER_ROWS = [("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m"),
-                    ("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m")]
+ROWS = 3                            # named stations on the preview; the others are counted
 
 
-def _zeros(v: str) -> str:
-    """'193 km/h' → '000 km/h': the shape of a figure, for a blurred stand-in, without the figure."""
-    return re.sub(r"\d", "0", v)
+def _scale(s: Scale) -> str:
+    lo = (s.value + 1e-6) // s.step * s.step
+    top = max(1.35 * max(m for m, _ in s.marks), lo + 1.5 * s.step)
+    pc = lambda v: f"{100 * v / top:.1f}%"  # noqa: E731
+    over = sum(s.value >= m - 1e-6 for m, _ in s.marks)
+    cls = "hi" if over == len(s.marks) else "mid" if over else "lo"
+    ticks = "".join(f'<i class="vr-tick" style="left:{pc(m)}"></i>' for m, _ in s.marks)
+    key = "".join(f"<li><b>{m} {escape(s.unit)}</b> {escape(t)}</li>" for m, t in s.marks)
+    return (f'<div class="vr-scale vr-scale-{cls}"><h3>{escape(s.title)}</h3><div class="vr-track" aria-hidden="true">'
+            f'<i class="vr-fill" style="width:{pc(lo)}"></i><i class="vr-band" style="left:{pc(lo)};width:{pc(s.step)}"></i>'
+            f'{ticks}</div><ul>{key}</ul></div>')
 
 
 def result_page(address: str | None, r: Result, p: Page, order_href: str, again_form: str, label: str = "") -> str:
@@ -141,24 +175,21 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
     label = label or address or ""
     href = escape(order_href, quote=True)
     def tile(k: str, v: str, s: str) -> str:
-        if v.strip() in ("", "—"):   # nothing measured: nothing to hold back
-            return f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
-        return (f'<div><dt>{escape(k)}</dt><dd><b class="vr-blur" aria-hidden="true">{escape(_zeros(v))}</b>'
-                f'<span>{escape(p.locked)}</span></dd></div>')
+        return f"<div><dt>{escape(k)}</dt><dd><b>{escape(v)}</b><span>{escape(s)}</span></dd></div>"
     tiles = "".join(tile(k, v, s) for k, v, s in r.tiles)
     tiles = f'<dl class="sr-tiles">{tiles}</dl>' if tiles else ""
+    tiles += _scale(r.scale) if r.scale else ""
     days = "".join(f'<a href="{escape(h, quote=True)}"><span>{escape(lbl)}'
-                   f'</span><b>{escape(p.day_check)}</b></a>' for lbl, v, h, cur in r.days if not cur)
+                   f'</span><b>{escape(v if v.strip() not in ("", "—") else p.day_check)}</b></a>' for lbl, v, h, cur in r.days if not cur)
     days = (f'<nav class="vr-days-w" aria-labelledby="vr-days-h"><h2 id="vr-days-h">{escape(p.days_label)}</h2>'
             f'<div class="vr-days">{days}</div></nav>' if days else "")
     rows = ""
-    n_rows = (r.more_rows + 1) if r.first_row else 0   # the strongest item is locked like the rest
-    for head, where, meta in PLACEHOLDER_ROWS[:min(n_rows, len(PLACEHOLDER_ROWS))]:
-        rows += (f'<li class="k-grey vr-blur" aria-hidden="true"><span class="sr-t">00h00</span><div><b>{head}</b>'
-                 f'<span class="sr-pl">{where}</span><span class="sr-ml">{meta}</span></div></li>')
+    for name, where, stand_in in r.rows[:ROWS]:
+        rows += (f'<li class="k-grey"><span class="sr-t vr-blur" aria-hidden="true">{escape(stand_in)}</span>'
+                 f'<div><b>{escape(name)}</b><span class="sr-pl">{escape(where)}</span></div></li>')
     more = (f'<p class="vr-more">{escape(p.doc_more.format(n=r.more_rows, s="s" if r.more_rows > 1 else ""))}</p>' if r.more_rows else "")
     locked = (f'<div class="vr-locked"><h3>{escape(p.list_title)}</h3><p>{escape(p.list_sub)}</p>'
-              f'<div class="vr-rows"><ul class="sr-list">{rows}</ul>{"<div class=vr-fade></div>" if r.more_rows else ""}'
+              f'<div class="vr-rows"><ul class="sr-list">{rows}</ul>'
               f'</div>{more}</div>' if rows else "")
     when, _, src = p.scope.partition(" · ")
     meta = [(p.doc_labels[0], label), (p.doc_labels[1], when), (p.doc_labels[2], src[:1].upper() + src[1:])]

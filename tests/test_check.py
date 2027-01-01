@@ -59,21 +59,24 @@ def test_fr_storm_day(tmp_path):
     assert r.level == "storm" and r.title == "Oui : plus de 100 km/h ont été mesurés près de chez vous ce jour-là."
     assert r.text == "Tempête Ciarán. Vigilance rouge en vigueur dans le département."
     tiles = dict((k, (v, s)) for k, v, s in r.tiles)
-    assert tiles["Plus forte rafale"][0] == "171 km/h" and tiles["Températures"][0] == "8 / 13 °C"
+    assert tiles["Plus forte rafale"][0] == "170–180 km/h" and tiles["Températures"][0] == "8 / 13 °C"
     assert tiles["Observé"][0] == "Orage"                       # the daily flag from fr_wind.db
-    assert [(lbl, v) for lbl, v, _, _ in r.days] == [("mer. 1 nov.", "74 km/h · 14,4 mm"),
-                                                       ("jeu. 2 nov.", "171 km/h · 14,4 mm"),
-                                                       ("ven. 3 nov.", "68 km/h · 14,4 mm")]
-    assert r.first_row[0] == "171 km/h" and r.more_rows == 3 and r.kind == "tempete"
+    assert [(lbl, v) for lbl, v, _, _ in r.days] == [("mer. 1 nov.", "70–80 km/h · 10–20 mm"),
+                                                       ("jeu. 2 nov.", "170–180 km/h · 10–20 mm"),
+                                                       ("ven. 3 nov.", "60–70 km/h · 10–20 mm")]
+    # Named stations with their distance, never what each one measured; the summit doesn't count.
+    assert [n for n, _, _ in r.rows] == ["Brest-Guipavas", "Lanveoc", "Landivisiau"] and r.more_rows == 0 and r.kind == "tempete"
+    assert r.rows[0][1].endswith("km de l'adresse") and all("00 km/h" in x for _, _, x in r.rows)
+    assert [m for m, _ in r.scale.marks] == [80, 100]
 
 
 def test_fr_any_day_gets_the_weather():
     # A quiet day still answers: temperatures, rain, gust, in English too.
     calm = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", lang="en", today=date(2026, 12, 1),
                            sds=sds_for({("29075001", "2023-11-02"): 40}, rain=0.1, temp=12))
-    assert calm.level == "calm" and calm.text == "" and "40 km/h" in dict((k, v) for k, v, _ in calm.tiles)[
-        "Strongest gust"]
-    assert dict((k, s) for k, _, s in calm.tiles)["Temperatures"] == "Summit · 1.5 km"
+    assert calm.level == "calm" and calm.text == "" and dict((k, v) for k, v, _ in calm.tiles)[
+        "Strongest gust"] == "40–50 km/h"
+    assert dict((k, s) for k, _, s in calm.tiles)["Temperatures"] == "at the nearest station"
     # No database at all (a fresh install): the day is still read.
     nodb = fr_check.result(None, *BREST, date(2023, 11, 2), "x", "29", today=date(2026, 12, 1),
                            sds=sds_for({}, rain=0.0, temp=-3))
@@ -119,13 +122,13 @@ def test_fr_check_page(fr_client):
     r = fr_client.get("/fr/verifier", params={"address": "10 rue de siam brest", "date": "2023-11-02"})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
     assert "Oui : plus de 100 km/h ont été mesurés près de chez vous ce jour-là." in r.text
-    for figure in ("171 km/h", "Lanveoc", "14,4 mm", "74 km/h"):                # in the report only
+    for figure in ("171", "156 km/h", "14,4", "74 km/h"):                       # exact values: in the report only
         assert figure not in r.text, figure
+    assert "170–180 km/h" in r.text and "Lanveoc" in r.text and "70–80 km/h" in r.text
     # The report button opens the order form already filled in.
     assert ('href="/fr/commande?address=10+Rue+de+Siam+29200+Brest&amp;loss_date=2023-11-02&amp;lat=48.390400&amp;'
             'lon=-4.486100&amp;type=tempete&amp;from=check"') in r.text
-    # Nothing the report sells is in the page: no gust times, no other station's figures.
-    assert "03h26" not in r.text and "156 km/h" not in r.text and "Brest-Guipavas" not in r.text
+    assert "03h26" not in r.text                                               # nor a gust's time
     en = fr_client.get("/fr/en/check", params={"address": "x", "date": "2023-11-02"})
     assert "Yes: gusts above 100 km/h were measured near your address that day." in en.text and 'href="/fr/en/order?' in en.text
     empty = fr_client.get("/fr/verifier")
@@ -183,11 +186,12 @@ def test_us_weather_any_day():
     assert calm.level == "calm" and calm.title == "Nothing remarkable near this address that day."
     assert calm.text == ""
     tiles = dict((k, (v, s)) for k, v, s in calm.tiles)
-    assert tiles["Temperatures"] == ("50 / 64 °F", "Dallas Addison Ap · 8.0 mi")
-    assert tiles["Strongest gust"] == ("20 mph", "Mckinney Muni Ap · 12.8 mi")
+    assert tiles["Temperatures"] == ("50 / 64 °F", "at the nearest station")
+    assert tiles["Strongest gust"] == ("20–30 mph", "exact value and time in the report")
     assert tiles["Storm reports"] == ("—", "not checked for this date")          # no storms.db: say so, not "none"
-    assert [v for _, v, _, _ in calm.days] == ["20 mph · 0 in"] * 3
-    assert calm.first_row[0] == "20 mph gust" and calm.more_rows == 1
+    assert [v for _, v, _, _ in calm.days] == ["20–30 mph · 0 in"] * 3
+    assert [n for n, _, _ in calm.rows] == ["Dallas Addison Ap", "Mckinney Muni Ap"] and calm.more_rows == 0
+    assert [x for _, _, x in calm.rows] == ["00 °F · 0.00 in", "00 mph · 0:00 PM"]   # no gust hinted where none was
     wind = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), gust_ms=27))
     assert wind.level == "storm" and wind.title == "Yes: a gust above 58 mph was measured near this address that day." and "Mckinney" not in wind.text
     rain = us_check.us_result(None, *PLANO, tz, date(2026, 12, 1), "x", sds=us_sds(date(2026, 11, 30), rain_mm=2.0))
@@ -215,8 +219,9 @@ def test_us_check(us_client, monkeypatch):
                                      "lon": PLANO[1]})
     assert r.status_code == 200 and r.headers["x-robots-tag"] == "noindex, nofollow"
     assert "Yes: a severe storm was reported near this address that day." in r.text and "preliminary" in r.text
-    for figure in ("2.00 in", "That day near the address:", "Mckinney"):        # in the report only
+    for figure in ("2.00 in", "That day near the address:"):        # in the report only
         assert figure not in r.text, figure
+    assert "report</b>" in r.text and "mi from the address" in r.text       # the nearest reports: kind and distance only
     assert 'href="/order?address=1+Main+St%2C+Plano%2C+TX&amp;loss_date=2026-10-21&amp;lat=33.070000' in r.text
     calm = client.get("/check", params={"address": "x", "date": "2025-01-05", "lat": PLANO[0], "lon": PLANO[1]})
     assert "Nothing remarkable near this address that day." in calm.text
@@ -249,22 +254,22 @@ def test_us_hooks(tmp_path):
     assert 'class="qc-direct" href="/order?type=frozen-pipes"' in pipes
 
 
-def test_form_never_holds_paid_rows():
-    r = check.Result("storm", "t", "x", first_row=("2.00 in hail", "1.0 mi N of the address", "NWS"), more_rows=3)
-    html = check.result_page("1 Main St", r, us_check.US_PAGE, "/order", "")
-    assert html.count('class="k-grey vr-blur"') == 4 and "Station name" in html     # placeholders, not data
-    assert "2.00 in hail" not in html and "1.0 mi N" not in html                    # the strongest item is locked too
+def test_figures_are_ranges_that_agree_with_the_thresholds():
+    assert check.band(87.3) == "80–90" and check.band(99.9999999) == "100–110" and check.band(9) == "0–10"
+    assert check.amount(24.6, check.MM_EDGES) == "20–30" and check.amount(30, check.MM_EDGES) == "30–50"
+    assert check.amount(1.5, check.INCH_EDGES) == "1.5–2" and check.amount(400, check.MM_EDGES) == "300+"
 
 
 def test_result_previews_the_report_and_keeps_a_bar_for_phones():
-    r = check.Result("storm", "t", "x", tiles=[("Gust", "61 mph", "KDCA · 3.1 mi")],
-                     first_row=("61 mph gust", "KDCA · 3.1 mi", ""), more_rows=2)
+    r = check.Result("storm", "t", "x", tiles=[("Gust", "60–70 mph", "in the report")],
+                     rows=[("Washington National", "3.1 mi", "00 mph · 0:00 PM")], more_rows=2,
+                     scale=check.Scale("Against the threshold", 61.4, "mph", [(58, "severe")]))
     p = replace(us_check.US_PAGE, scope="Thursday, December 10, 2026 · the nearest weather stations")
     html = check.result_page(None, r, p, "/order?x=1", "", label="1 Main St, Springfield")
     doc = html[html.index('class="vr-doc"'):html.index("</article>")]
     assert "1 Main St, Springfield" in doc and "Thursday, December 10, 2026" in doc and "The nearest weather stations" in doc
-    assert "+ 2 more in the full report" in doc and doc.count("vr-blur") == 4        # the tile's value + 3 placeholder rows
-    assert "61 mph" not in html and "KDCA" not in html and "00 mph" in doc and "In the report" in doc
+    assert "+ 2 more in the full report" in doc and doc.count("vr-blur") == 1        # the row's reading and time
+    assert "60–70 mph" in doc and "Washington National" in doc and "61" not in html     # the exact gust is nowhere
     assert html.count("data-check-order") == 2 and 'data-where="bar"' in html and '<div class="vr-sticky" hidden>' in html
     assert html.index('class="vr-buy') < html.index('class="vr-sticky"')        # check_result reads the first button
 

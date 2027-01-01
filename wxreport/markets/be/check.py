@@ -2,14 +2,15 @@
 
 It reads the RMI stations around the address, live, from the same open-data service the report reads (rmi.collect),
 and keeps the answer on disk (data/be_check) so a second look at the same place and day is instant. It shows the
-headline: did the nearest RMI station reach the 100 km/h of the Royal Decree, the strongest gust within NEAR_KM,
-rain and temperatures. The report keeps what makes it a document: the time of each gust, every station with its
-distance and direction, the map, the hour-by-hour curve, the RMI rows as published, the PDF.
+headline: did the nearest RMI station reach the 100 km/h of the Royal Decree, and the day in rounded figures
+(check.Result). The report keeps what makes it a document: the exact gusts and their times, every station with its
+direction, the map, the hour-by-hour curve, the RMI rows as published, the PDF.
 """
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from ...check import Page, Result, Words, check_href, form as check_form
+from ...check import (MM_EDGES, ROWS, Page, Result, Scale, Words, amount, band, check_href,
+                      form as check_form)
 from ...snapshot import Snapshot
 from ...timewin import local_day
 from . import LOWER_KMH, MIN_DATE, NEAR_KM, PATHS, THRESHOLD_KMH, TZ, path as page_path, rmi, tx
@@ -79,7 +80,8 @@ def summary(sds: list[rmi.StationDay], day: date) -> dict:
     peaks = [(sd, sd.peak_gust(s, e)) for sd in sds]
     peaks = [(sd, p) for sd, p in peaks if p is not None]
     out = {"nearest": None, "nearest_kmh": None, "top": None, "top_kmh": None, "n": 0, "n_storm": 0,
-           "rain": None, "rain_st": None, "tmin": None, "tmax": None, "t_st": None, "any": bool(peaks)}
+           "rain": None, "rain_st": None, "tmin": None, "tmax": None, "t_st": None, "any": bool(peaks),
+           "gust_sts": [sd.station for sd, _ in peaks if sd.station.distance_km <= NEAR_KM * 2]}
     if peaks:
         sd, p = peaks[0]
         out["nearest"], out["nearest_kmh"] = sd.station, kmh(p.gust_ms)
@@ -103,8 +105,13 @@ def summary(sds: list[rmi.StationDay], day: date) -> dict:
     return out
 
 
-def _at(st, f: Fmt) -> str:
-    return f"{st.name} · {f.km(st.distance_km)}"
+def _rain(v: float) -> str:
+    return "0 mm" if v < 0.05 else f"{amount(v, MM_EDGES)} mm"
+
+
+def _deg(v: float) -> str:
+    s = f"{v:.0f}"
+    return "0" if s == "-0" else s
 
 
 def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address: str, lang: str,
@@ -121,26 +128,29 @@ def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address
     u = f.speed_unit
 
     def strip_value(x: dict) -> str:
-        bits = [f"{x['nearest_kmh']} {u}"] if x["nearest_kmh"] is not None else []
+        bits = [f"{band(x['nearest_kmh'])} {u}"] if x["nearest_kmh"] is not None else []
         if x["rain"] is not None:
-            bits.append(f.mm(x["rain"]).replace(f"{t(',', ',', '.')}0 mm", " mm"))
+            bits.append(_rain(x["rain"]))
         return " · ".join(bits) or "—"
     strip = [(f"{WEEKDAYS_SHORT[f.lang].split(',')[d.weekday()]} {d.day} {f.t('months_short').split(',')[d.month - 1]}",
               strip_value(x), check_href(path(lang), address, d, lat, lon), d == day)
              for d, x in by_day.items()]
     nst, nk, top, tk = s["nearest"], s["nearest_kmh"], s["top"], s["top_kmh"]
     none = t("pas de mesure", "geen meting", "no reading")
+    exact = t("valeur exacte et heure dans le relevé", "exacte waarde en uur in het rapport",
+              "exact value and time in the report")
+    near = t("à la station la plus proche", "aan het dichtstbijzijnde station", "at the nearest station")
     tiles = [
         (t("Station la plus proche", "Dichtstbijzijnde station", "Nearest station"),
-         f"{nk} {u}" if nst else "—", _at(nst, f) if nst else none),
+         f"{band(nk)} {u}" if nst else "—", exact if nst else none),
         (t(f"Plus forte rafale à {NEAR_KM} km", f"Hoogste windstoot binnen {NEAR_KM} km",
-           f"Strongest gust within {NEAR_KM} km"), f"{tk} {u}" if top else "—", _at(top, f) if top else none),
+           f"Strongest gust within {NEAR_KM} km"), f"{band(tk)} {u}" if top else "—", exact if top else none),
         (t("Pluie sur la journée", "Neerslag over de dag", "Rain over the day"),
-         f.mm(s["rain"]) if s["rain_st"] else "—", _at(s["rain_st"], f) if s["rain_st"] else none),
+         _rain(s["rain"]) if s["rain_st"] else "—", near if s["rain_st"] else none),
         (t("Températures", "Temperaturen", "Temperatures"),
-         f"{f.num(s['tmin'])} / {f.num(s['tmax'])} °C" if s["t_st"] else "—", _at(s["t_st"], f) if s["t_st"] else none),
+         f"{_deg(s['tmin'])} / {_deg(s['tmax'])} °C" if s["t_st"] else "—", near if s["t_st"] else none),
     ]
-    # The free answer is a verdict (see check.Result): no measured value, station or distance in the words.
+    # The words are a verdict; the figures are rounded (see check.Result).
     if nst is None:
         level = "calm"
         title = t("Aucune rafale publiée par les stations proches ce jour-là.",
@@ -183,14 +193,16 @@ def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address
         title = t("Pas de vent de tempête près de chez vous ce jour-là.",
                   "Geen stormwind in uw buurt die dag.", "No storm-force wind near your address that day.")
         lead = ""
-    first = None
-    if top:
-        first = (f"{tk} {u}", t(f"{top.name} · à {f.km(top.distance_km)}", f"{top.name} · op {f.km(top.distance_km)}",
-                                f"{top.name} · {f.km(top.distance_km)} away"),
-                 t(f"{top.altitude:.0f} m d'altitude", f"{top.altitude:.0f} m hoogte",
-                   f"{top.altitude:.0f} m above sea level") if top.altitude is not None else "")
-    more = max(len([sd for sd in sds if sd.station.distance_km <= NEAR_KM * 2]) - 1, 0) if first else 0
-    r = Result(level, title, lead, tiles, strip, first, more)
+    gusts = s["gust_sts"]
+    r = Result(level, title, lead, tiles, strip,
+               [(st.name, t(f"à {f.km(st.distance_km)} de l'adresse", f"op {f.km(st.distance_km)} van het adres",
+                            f"{f.km(st.distance_km)} from the address"), f"00 {u} · 00:00") for st in gusts[:ROWS]],
+               max(len(gusts) - ROWS, 0))
+    if nst:
+        r.scale = Scale(t("La station la plus proche face aux seuils", "Het dichtstbijzijnde station tegenover de drempels",
+                          "The nearest station against the thresholds"), nk, u,
+                        [(LOWER_KMH, t("beaucoup d'assureurs", "veel verzekeraars", "many insurers")),
+                         (THRESHOLD_KMH, t("minimum légal", "wettelijk minimum", "legal minimum"))])
     if level == "storm":    # what a yes means for a claim (check.Result.claim); Belgian law sets no single deadline
         r.claim = t("Toute assurance incendie habitation couvre la tempête. Déclarez les dégâts à votre assureur dès "
                     "que possible.", "Elke brandverzekering voor uw woning dekt stormschade. Meld de schade zo snel "
@@ -224,9 +236,9 @@ def page(lang: str, price: str, day: date) -> Page:
                 f"{when} · RMI stations around the address"),
         list_title=t("Station par station, dans le relevé", "Station per station, in het rapport",
                      "Station by station, in the report"),
-        list_sub=t("L'heure de chaque rafale, la distance et la direction depuis votre adresse.",
-                   "Het uur van elke windstoot, de afstand en richting vanaf uw adres.",
-                   "The time of each gust, distance and direction from your address."),
+        list_sub=t("La rafale exacte de chaque station, son heure et sa direction depuis votre adresse.",
+                   "De exacte windstoot van elk station, het uur en de richting vanaf uw adres.",
+                   "Each station's exact gust, its time and its direction from your address."),
         buy_kicker=t("Relevé complet · PDF", "Volledig rapport · pdf", "Full report · PDF"),
         buy_title=t("Un document pour appuyer votre déclaration", "Een document om uw schadeaangifte te staven",
                     "A document to support your claim"),
@@ -261,10 +273,9 @@ def page(lang: str, price: str, day: date) -> Page:
         doc_aria=t("Aperçu de votre relevé", "Voorbeeld van uw rapport", "Preview of your report"),
         bar_title=t("Votre relevé PDF", "Uw pdf-rapport", "Your PDF report"),
         bar_button=t("L'obtenir", "Bestellen", "Get it"),
-        locked=t("Dans le relevé", "In het rapport", "In the report"),
-        locked_note=t("Les valeurs mesurées, les stations et leur distance de votre adresse sont dans le relevé.",
-                      "De gemeten waarden, de stations en hun afstand tot uw adres staan in het rapport.",
-                      "The measured values, the stations and their distance from your address are in the report."),
+        locked_note=t("Les valeurs exactes, avec la station et l'heure de chacune, sont dans le relevé.",
+                      "De exacte waarden, met het station en het uur van elke meting, staan in het rapport.",
+                      "The exact figures, with the station and the time of each, are in the report."),
         day_check=t("Vérifier ce jour", "Deze dag controleren", "Check this day"),
         claim_title=t("Des dégâts chez vous ce jour-là ?", "Schade bij u thuis die dag?", "Damage at your home that day?"),
         claim_steps=(t("Photographiez les dégâts", "Maak foto's van de schade", "Take photos of the damage"),

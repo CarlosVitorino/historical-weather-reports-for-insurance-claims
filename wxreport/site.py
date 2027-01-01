@@ -913,7 +913,7 @@ section.vr-claim{margin:0 0 18px;padding:18px 20px;background:#fff;border:1px so
 .vr-days a b i{font-style:normal}
 .vr-days a[aria-current]{border-color:var(--navy-700);box-shadow:inset 0 0 0 1px var(--navy-700);background:var(--navy-100)}
 .vr-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;margin:0 0 20px}
-/* The free answer drawn as page 1 of the report: real address, date and free figures; the paid rows blurred. */
+/* The free answer drawn as page 1 of the report: real address, date and free figures; the paid figures blurred. */
 .vr-doc{position:relative;background:#fff;border:1px solid #d9dfe6;border-radius:var(--r-md);overflow:hidden;
   box-shadow:0 2px 4px rgba(7,17,31,.05),0 16px 36px rgba(7,17,31,.10)}
 .vr-doc-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:2px solid var(--navy-900)}
@@ -928,13 +928,26 @@ section.vr-claim{margin:0 0 18px;padding:18px 20px;background:#fff;border:1px so
 .vr-doc-meta dt{color:var(--muted)}
 .vr-doc-meta dd{margin:0;color:var(--ink);font-weight:550;overflow-wrap:anywhere}
 .vr-doc .sr-tiles{margin:0;border:1px solid var(--rule);border-radius:var(--r-sm);box-shadow:none}
+.vr-doc .sr-tiles dd b{font-size:1.2rem;white-space:nowrap}   /* "190–200 km/h" on one line */
 .vr-locked{position:relative;padding:18px 20px 16px}
 .vr-locked h3{font-size:1rem;margin:0 0 4px;color:var(--ink)}
 .vr-locked>p{margin:0 0 6px;color:var(--muted);font-size:.88rem}
 .vr-rows{position:relative}
 .vr-locked .sr-list{margin:0;padding:0}
 .vr-blur{filter:blur(4px);user-select:none;pointer-events:none}
-.vr-fade{position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(rgba(255,255,255,0),#fff 80%)}
+/* The strongest gust as a range on a line, with the thresholds marked (check.Scale). */
+.vr-scale{margin:18px 0 0}
+.vr-scale h3{font-size:1rem;margin:0 0 10px;color:var(--ink)}
+.vr-track{position:relative;height:12px;border-radius:var(--r-pill);background:var(--navy-100)}
+.vr-track i{position:absolute;top:0;bottom:0}
+.vr-fill{left:0;border-radius:var(--r-pill) 0 0 var(--r-pill);opacity:.35}
+.vr-band{border-radius:3px}
+.vr-scale-lo :is(.vr-fill,.vr-band){background:var(--green)}
+.vr-scale-mid :is(.vr-fill,.vr-band){background:var(--amber)}
+.vr-scale-hi :is(.vr-fill,.vr-band){background:var(--red)}
+.vr-track .vr-tick{top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--navy-900)}
+.vr-scale ul{display:flex;flex-wrap:wrap;gap:4px 20px;margin:10px 0 0;padding:0;list-style:none;font-size:.88rem;color:var(--muted)}
+.vr-scale li b{color:var(--ink);font-weight:600}
 /* rows of the preview: the figure and place on the left, the (withheld) time on the right, also on phones */
 .vr-doc .sr-list li{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 0}
 .vr-doc .sr-list li>div{grid-column:1;grid-row:1}
