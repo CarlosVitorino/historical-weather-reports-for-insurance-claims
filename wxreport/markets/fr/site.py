@@ -399,18 +399,17 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     if lang == "en":
         faq_items = [
             ("Is it an official weather certificate?",
-             "No. The report compiles the data Météo-France publishes, with the station, distance and direction of each "
-             "reading. It is not issued by Météo-France and is not an expert opinion. If your insurer requires "
-             f'Météo-France\'s own certificate, ask Météo-France for it; our <a href="{link(PREFIX + "/guides/certificat-intemperie", "en")}">'
-             'guide to the certificate</a> explains how.'),
+             "It is a report by Weather Evidence, built from the data Météo-France publishes, with the station, distance "
+             "and direction of each reading, to attach to your claim. It is not issued by Météo-France and is not an "
+             "expert opinion."),
             ("Why is the report in French?",
              "It goes to a French insurer, so it uses the terms of French policies and of Météo-France: rafale (gust), "
              "vigilance (warning), arrêté de catastrophe naturelle (natural disaster decree). Its numbers, maps and "
              "charts read the same in any language."),
             ("Will my insurer accept it?",
-             "The insurer decides, under your policy. The report gives the official measurements of the nearest "
-             "stations and the rain at the address, with their sources, to support your claim or a challenge. It "
-             "does not guarantee a payout."),
+             "Attach it to your claim as evidence of the weather that day: Météo-France's measurements at the nearest "
+             "stations and the rain at the address, with the source of every figure, which your insurer can check. You "
+             "can also use it to challenge a refusal."),
             ("Which type of claim should I pick?",
              "The one you are declaring. It only decides what page 1 shows first: every report holds all the "
              "measurements. If unsure, pick \"Other, or not sure\"."),
@@ -432,14 +431,13 @@ def landing(price: str, has_sample: bool, lang: str = "fr") -> str:
     else:
         faq_items = [
             ("Est-ce un certificat d'intempérie officiel ?",
-             "Non. Le relevé reprend les données publiées par Météo-France, avec la station, la distance et la "
-             "direction de chaque mesure. Il n'est pas délivré par Météo-France et n'est pas une expertise. Si votre "
-             f'assureur exige le certificat de Météo-France, demandez-le-lui directement ; notre <a href="{PREFIX}/'
-             'guides/certificat-intemperie">guide du certificat d\'intempérie</a> explique comment.'),
+             "C'est un relevé établi par Weather Evidence à partir des données publiées par Météo-France, avec la station, "
+             "la distance et la direction de chaque mesure, à joindre à votre déclaration. Il n'est pas délivré par "
+             "Météo-France et n'est pas une expertise."),
             ("Mon assureur l'acceptera-t-il ?",
-             "C'est l'assureur qui décide, selon votre contrat. Le relevé donne les mesures officielles des stations "
-             "les plus proches et la pluie à l'adresse, avec leurs sources : de quoi appuyer votre déclaration ou une "
-             "contestation. Il ne garantit pas l'indemnisation."),
+             "Joignez-le à votre déclaration comme preuve du temps qu'il a fait ce jour-là : les mesures de Météo-France "
+             "aux stations les plus proches et la pluie à l'adresse, avec la source de chaque chiffre, que votre assureur "
+             "peut vérifier. Il sert aussi à contester un refus."),
             ("Quel type de sinistre choisir ?",
              "Celui de votre déclaration. Il décide seulement de ce que la première page montre en premier : chaque "
              "relevé contient toutes les mesures. En cas de doute, choisissez « Autre, ou je ne sais pas »."),

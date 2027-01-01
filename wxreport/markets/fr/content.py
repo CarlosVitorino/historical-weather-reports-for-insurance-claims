@@ -89,12 +89,14 @@ certificat délivré par Météo-France, ni une expertise ; Weather Evidence n'e
     certificat = Page(
         path=f"{PREFIX}/guides/certificat-intemperie", guide=True, parent=("Guides", f"{PREFIX}/guides"),
         title="Certificat d'intempérie : à quoi il sert, prix et comment l'obtenir",
-        h1="Certificat d'intempérie : à quoi il sert et comment l'obtenir", eyebrow="Guide", updated=UPDATED,
+        h1="Certificat d'intempérie : à quoi il sert et comment l'obtenir", eyebrow="Guide", updated=date(2027, 1, 1),
         description="Le certificat d'intempérie atteste du vent, de la pluie ou de la grêle à une date et un lieu. "
                     "Qui le délivre, combien il coûte, et l'alternative en une minute.",
         body=f"""<p>Après une tempête, l'assureur peut demander de prouver que le vent a atteint le seuil prévu par le
 contrat, souvent {T1} km/h. Le <b>certificat d'intempérie</b> (aussi appelé attestation d'intempérie ou attestation
 météo) est le document qui rapporte les mesures d'une station météo à une date donnée.</p>
+<p><b>Chez Météo-France, comptez environ 75 à 80 € et quelques jours. <a href="#alternative">Notre relevé à
+l'adresse</a> donne les mesures de Météo-France pour {price}, en une minute environ.</b></p>
 <h2>Qui le délivre ?</h2>
 <p>Météo-France délivre des certificats payants, commandés en ligne sur son site de services. Des prestataires privés
 en établissent aussi, à partir des mêmes données publiques. Ni la mairie ni la préfecture ne délivrent de certificat
@@ -102,14 +104,13 @@ d'intempérie.</p>
 <h2>Combien coûte-t-il ?</h2>
 <p>Comptez environ 75 à 80 € chez Météo-France (66,50 € HT), avec un délai de quelques jours ; les prestataires
 privés sont généralement entre 30 et 50 €. Certains contrats prévoient le remboursement du certificat si le sinistre
-est indemnisé : vérifiez le vôtre. Il n'existe pas de certificat gratuit, mais les mesures elles-mêmes sont publiques
-et gratuites sur {METEO_DATA}.</p>
+est indemnisé : vérifiez le vôtre. Il n'existe pas de certificat gratuit.</p>
 <h2>Que doit-il contenir ?</h2>
 <ul><li>La station de mesure, et sa distance par rapport au bien.</li>
 <li>La date et l'heure des mesures.</li>
 <li>La rafale maximale (vent instantané), pas seulement le vent moyen.</li>
 <li>Pour la pluie : les cumuls horaires.</li></ul>
-<h2>L'alternative : notre relevé à l'adresse</h2>
+<h2 id="alternative">L'alternative : notre relevé à l'adresse</h2>
 <p>Notre relevé n'est pas un certificat délivré par Météo-France. Il reprend les données publiques de Météo-France
 autour de votre adresse : rafales de chaque station à moins de 50 km avec leur distance et leur direction et les
 seuils de {T1} et {T2} km/h, pluie à l'adresse heure par heure, températures, orage, grêle, neige ou brouillard

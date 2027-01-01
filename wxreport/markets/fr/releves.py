@@ -67,7 +67,7 @@ RELEVES = [
         ["Le vent n'est mesuré qu'aux stations : la rafale chez vous a pu être plus forte ou plus faible.",
          "Seules certaines stations mesurent les rafales ; la plus proche peut être à 10 ou 20 km à la campagne.",
          "Une station peut cesser de transmettre pendant la tempête : le relevé le signale, il ne le comble pas.",
-         "Le relevé n'est pas une expertise et ne garantit pas l'indemnisation : l'assureur décide selon le contrat."],
+         "Le relevé n'est pas une expertise."],
         [("Mon assureur parle de 100 km/h : à quelle station ?",
           "Le plus souvent la station Météo-France la plus proche qui mesure les rafales. Le relevé les liste toutes "
           "à moins de 50 km, et dit combien ont atteint 100 km/h et 80 km/h."),
@@ -101,7 +101,7 @@ RELEVES = [
          "tombée à quelques kilomètres.",
          "Les stations ne mesurent pas la taille des grêlons.",
          "Les données de foudre détaillées (impacts) sont commerciales : le relevé ne les contient pas.",
-         "Le relevé n'est pas une expertise et ne garantit pas l'indemnisation."],
+         "Le relevé n'est pas une expertise."],
         [("Le relevé prouve-t-il qu'il a grêlé chez moi ?",
           "Il dit ce que les stations proches ont observé, avec leur distance. Si aucune n'a noté de grêle, cela ne "
           "prouve pas qu'il n'a pas grêlé chez vous : le relevé le dit aussi."),
@@ -132,7 +132,7 @@ RELEVES = [
          "donne les pluviomètres proches et le dit.",
          "La pluie n'explique pas à elle seule une inondation : les crues et le ruissellement dépendent du terrain.",
          "La reconnaissance de catastrophe naturelle dépend d'un arrêté, pas du relevé.",
-         "Le relevé n'est pas une expertise et ne garantit pas l'indemnisation."],
+         "Le relevé n'est pas une expertise."],
         [("Comment connaître la pluie à mon adresse sans pluviomètre ?",
           "Météo-France combine radar et pluviomètres pour estimer la pluie sur chaque carré de 1 km de côté. Le "
           "relevé lit le carré de votre adresse, heure par heure."),
@@ -161,7 +161,7 @@ RELEVES = [
         ["Le relevé donne la température de l'air à la station, pas celle d'une canalisation ou d'une pièce.",
          "Un thermomètre peut être en altitude ou à quelques kilomètres : sa distance et son altitude sont indiquées.",
          "Les contrats demandent souvent d'avoir chauffé ou vidangé : le relevé ne peut pas le montrer.",
-         "Le relevé n'est pas une expertise et ne garantit pas l'indemnisation."],
+         "Le relevé n'est pas une expertise."],
         [("Pourquoi huit jours ?",
           "Une canalisation gèle après plusieurs heures ou jours de froid. Le relevé couvre la semaine avant la date "
           "et la date elle-même, pour montrer la durée du gel."),
@@ -191,7 +191,7 @@ RELEVES = [
         ["Peu de stations mesurent la température de la chaussée ; le relevé dit laquelle et à quelle distance.",
          "Le verglas et le brouillard peuvent être très locaux : un creux ou un pont gèle avant la station.",
          "Le relevé ne dit rien des responsabilités dans l'accident.",
-         "Le relevé n'est pas une expertise et ne garantit pas l'indemnisation."],
+         "Le relevé n'est pas une expertise."],
         [("Comment indiquer un lieu sans adresse ?",
           "Sur le formulaire, placez un point sur la carte : le relevé utilise ces coordonnées."),
          ("L'heure de l'accident apparaît-elle ?",
@@ -226,8 +226,7 @@ EN = {
         limits=["Wind is only measured at stations: the gust at your home may have been stronger or weaker.",
                 "Only some stations measure gusts; the nearest one can be 10 or 20 km away in the countryside.",
                 "A station can stop transmitting during a storm: the report says so, it doesn't fill the gap.",
-                "The report is not an expert opinion and doesn't guarantee a payout: the insurer decides under the "
-                "policy."],
+                "The report is not an expert opinion."],
         faq=[("My insurer mentions 100 km/h: at which station?",
               "Usually the nearest Météo-France station that measures gusts. The report lists every one within 50 km "
               "and says how many reached 100 km/h and 80 km/h."),
@@ -259,7 +258,7 @@ EN = {
         limits=["Only the main stations record hail: a station may miss hail that fell a few kilometres away.",
                 "Stations don't measure hailstone size.",
                 "Detailed lightning data (strikes) is commercial: the report doesn't include it.",
-                "The report is not an expert opinion and doesn't guarantee a payout."],
+                "The report is not an expert opinion."],
         faq=[("Does the report prove it hailed at my home?",
               "It says what nearby stations observed, with their distance. If none recorded hail, that doesn't prove "
               "it didn't hail at your home: the report says so too."),
@@ -290,7 +289,7 @@ EN = {
                 "report uses the nearby gauges and says so.",
                 "Rain alone doesn't explain a flood: rivers and runoff depend on the ground.",
                 "Natural disaster status depends on a decree, not on the report.",
-                "The report is not an expert opinion and doesn't guarantee a payout."],
+                "The report is not an expert opinion."],
         faq=[("How can you know the rain at my address without a gauge?",
               "Météo-France combines radar and rain gauges to estimate the rain on every 1 km square. The report reads "
               "your address's square, hour by hour."),
@@ -319,7 +318,7 @@ EN = {
         limits=["The report gives the air temperature at the station, not inside a pipe or a room.",
                 "A thermometer can be higher up or a few kilometres away: its distance and altitude are shown.",
                 "Policies often require heating or draining: the report can't show that.",
-                "The report is not an expert opinion and doesn't guarantee a payout."],
+                "The report is not an expert opinion."],
         faq=[("Why eight days?",
               "A pipe freezes after hours or days of cold. The report covers the week before the date and the date "
               "itself, to show how long the frost lasted."),
@@ -347,7 +346,7 @@ EN = {
         limits=["Few stations measure the road surface temperature; the report says which one and how far.",
                 "Ice and fog can be very local: a dip or a bridge freezes before the station does.",
                 "The report says nothing about who was at fault.",
-                "The report is not an expert opinion and doesn't guarantee a payout."],
+                "The report is not an expert opinion."],
         faq=[("How do I give a place without an address?",
               "On the order form, place a pin on the map: the report uses those coordinates."),
              ("Does the time of the accident appear?",

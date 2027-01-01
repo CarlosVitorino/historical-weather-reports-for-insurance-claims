@@ -511,9 +511,9 @@ certified copy from NCEI</a>.</li>
 <p><b>Is there a free historical weather report by address?</b> Our <a href="/check">free check</a> shows the
 temperatures, rain and peak gust measured by the nearest stations on a date, and the storm reports near the address. It
 isn't a report to send, but it tells you whether one is worth buying.</p>
-<p><b>Will an insurer accept a $10 report?</b> The insurer decides. Adjusters check claims against the same NOAA and NWS
-records (<a href="/guides/how-insurers-verify-weather-claims">how insurers verify weather claims</a>), so a report that
-cites them lets you see what they will see.</p>
+<p><b>Will an insurer accept a $10 report?</b> Adjusters check claims against NOAA and NWS records
+(<a href="/guides/how-insurers-verify-weather-claims">how insurers verify weather claims</a>). Ours cites those same
+records, with the source of every figure, so your adjuster can check it and you see what they will see.</p>
 <p><b>Is a {PRICE} report certified?</b> No. Only NCEI certifies NOAA records. Ours is not certified and not an expert
 opinion.</p>
 {CTA}""")

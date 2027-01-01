@@ -204,18 +204,14 @@ def _faq(lang: str, price: str) -> list[tuple[str, str]]:
     return [
         (t("Est-ce une attestation officielle de l'IRM ?", "Is dit een officieel attest van het KMI?",
            "Is this an official RMI attestation?"),
-         t(f"Non. Le relevé reprend les données ouvertes publiées par l'IRM, avec la station, la distance et la "
-           f"direction de chaque mesure. Il n'est pas délivré par l'IRM et n'est pas une expertise. Si votre assureur "
-           f"exige l'attestation de l'IRM, demandez-la à clim_info@meteo.be ({RMI_PRICE_EUR} € HTVA selon la liste de "
-           f"prix de l'IRM) ; le relevé vous dit d'avance ce qu'elle montrera.",
-           f"Nee. Het rapport neemt de open data van het KMI over, met het station, de afstand en de richting van elke "
-           f"meting. Het wordt niet door het KMI afgeleverd en is geen expertise. Eist uw verzekeraar het attest van "
-           f"het KMI, vraag het dan aan via clim_info@meteo.be (€ {RMI_PRICE_EUR} excl. btw volgens de prijslijst van "
-           f"het KMI); het rapport vertelt u vooraf wat het zal tonen.",
-           f"No. The report compiles the open data the RMI publishes, with the station, distance and direction of "
-           f"every reading. It is not issued by the RMI and is not an expert opinion. If your insurer requires the "
-           f"RMI's own attestation, ask clim_info@meteo.be for it (€{RMI_PRICE_EUR} excl. VAT on the RMI's price "
-           f"list); the report tells you beforehand what it will show.")),
+         t("C'est un relevé établi par Weather Evidence à partir des données ouvertes de l'IRM, avec la station, la "
+           "distance et la direction de chaque mesure, à joindre à votre déclaration. Il n'est pas délivré par l'IRM et "
+           "n'est pas une expertise.",
+           "Het is een rapport van Weather Evidence op basis van de open data van het KMI, met het station, de afstand en "
+           "de richting van elke meting, om bij uw aangifte te voegen. Het wordt niet door het KMI afgeleverd en is geen "
+           "expertise.",
+           "It is a report by Weather Evidence, built from the RMI's open data, with the station, distance and direction "
+           "of every reading, to attach to your claim. It is not issued by the RMI and is not an expert opinion.")),
         (t("Que dit la loi sur la tempête ?", "Wat zegt de wet over storm?", "What does the law say about storms?"),
          t(f"Pour les « risques simples » (habitations, petits commerces), l'arrêté royal du 24 décembre 1992 fixe le "
            f"minimum de la garantie tempête : une pointe de vent d'au moins {THRESHOLD_KMH} km/h à la station de l'IRM "
@@ -243,23 +239,15 @@ def _faq(lang: str, price: str) -> list[tuple[str, str]]:
            f"distance and direction, and also maps every other station within {NEAR_KM} km: a more exposed station "
            "nearby may have measured more.")),
         (t("Mon assureur l'acceptera-t-il ?", "Zal mijn verzekeraar het aanvaarden?", "Will my insurer accept it?"),
-         t("Vous pouvez le joindre à votre déclaration comme preuve de ce que les stations de l'IRM ont mesuré ; "
-           "votre assureur décide de ce qu'il accepte, selon votre contrat. Le relevé donne les mesures de l'IRM aux stations les plus "
-           "proches, avec leur source et l'heure de chaque rafale : de quoi appuyer votre déclaration ou contester un "
-           "refus. Il ne garantit ni que l'assureur l'accepte comme preuve, ni l'indemnisation. Si votre assureur exige "
-           "l'attestation de l'IRM, il faut la demander à l'IRM ; en cas de doute, posez-lui la question avant "
-           "d'acheter.",
-           "U kunt het bij uw schadeaangifte voegen als bewijs van wat de KMI-stations gemeten hebben; uw "
-           "verzekeraar beslist wat hij aanvaardt, volgens uw polis. Het rapport geeft de KMI-metingen van de dichtstbijzijnde "
-           "stations, met hun bron en het uur van elke windstoot: om uw aangifte te staven of een weigering te "
-           "betwisten. Het garandeert niet dat de verzekeraar het als bewijs aanvaardt, en ook geen vergoeding. Eist uw "
-           "verzekeraar het attest van het KMI, dan moet u dat bij het KMI aanvragen; vraag het bij twijfel na voor u "
-           "koopt.",
-           "You can attach it to your claim as evidence of what the RMI's stations measured; your insurer decides "
-           "what it accepts, under your policy. The report gives the RMI's readings at the nearest stations, with "
-           "their source and the time of each gust, to support your claim or challenge a refusal. It does not "
-           "guarantee that the insurer accepts it as evidence, or a payout. If your insurer requires the RMI's "
-           "attestation, you need to ask the RMI for it; if unsure, ask your insurer before you buy.")),
+         t("Joignez-le à votre déclaration comme preuve de ce que les stations de l'IRM ont mesuré : la station la plus "
+           "proche, sa distance et l'heure de chaque rafale, avec la source de chaque chiffre, que votre assureur peut "
+           "vérifier. Il sert aussi à contester un refus.",
+           "Voeg het bij uw schadeaangifte als bewijs van wat de KMI-stations gemeten hebben: het dichtstbijzijnde station, "
+           "de afstand en het uur van elke windstoot, met de bron van elk cijfer, die uw verzekeraar kan nakijken. U kunt "
+           "er ook een weigering mee betwisten.",
+           "Attach it to your claim as evidence of what the RMI's stations measured: the nearest station, its distance and "
+           "the time of each gust, with the source of every figure, which your insurer can check. You can also use it to "
+           "challenge a refusal.")),
         (t("En quelle langue est le relevé ?", "In welke taal is het rapport?", "Which language is the report in?"),
          t("Vous choisissez : français, néerlandais ou anglais, à la commande. Les chiffres, la carte et les courbes "
            "sont les mêmes.",

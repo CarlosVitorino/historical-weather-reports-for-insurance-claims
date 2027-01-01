@@ -77,25 +77,27 @@ insurer.</p>{c}""")
         path=_g("certificat-intemperie"), guide=True, parent=GUIDES,
         title="Weather certificate (certificat d'intempérie) in France: what it's for, price, how to get one",
         h1="Weather certificate (certificat d'intempérie): what it's for and how to get one", eyebrow="Guide",
-        updated=UPDATED,
+        updated=date(2027, 1, 1),
         description="The French weather certificate states the wind, rain or hail at a place on a date. Who issues "
                     "it, what it costs, and the one-minute alternative.",
         body=f"""<p>After a storm, a French insurer may ask you to prove that the wind reached the threshold in your
 policy, often {T1} km/h. The <b>certificat d'intempérie</b> (also called attestation d'intempérie or attestation
 météo) is the document that reports a weather station's measurements on a given date.</p>
+<p><b>From Météo-France, expect about €75 to €80 and a few days. <a href="#alternative">Our report for the address</a>
+gives Météo-France's measurements for {price}, in about a minute.</b></p>
 <h2>Who issues it?</h2>
 <p>Météo-France issues paid certificates, ordered online on its services site. Private providers also produce them,
 from the same public data. Neither the town hall (mairie) nor the préfecture issues weather certificates.</p>
 <h2>How much does it cost?</h2>
 <p>Expect about €75 to €80 from Météo-France (€66.50 before VAT), with a delay of a few days; private providers are
 usually between €30 and €50. Some policies refund the certificate if the claim is paid: check yours. There is no
-free certificate, but the measurements themselves are public and free on {METEO_DATA}.</p>
+free certificate.</p>
 <h2>What should it contain?</h2>
 <ul><li>The measuring station, and its distance from the property.</li>
 <li>The date and time of the measurements.</li>
 <li>The highest gust (instantaneous wind), not only the mean wind.</li>
 <li>For rain: the hourly totals.</li></ul>
-<h2>The alternative: our report for the address</h2>
+<h2 id="alternative">The alternative: our report for the address</h2>
 <p>Our report is not a certificate issued by Météo-France. It compiles Météo-France's public data around your
 address: the gusts of every station within 50 km with their distance and direction and the {T1} and {T2} km/h
 thresholds, rain at the address hour by hour, temperatures, thunderstorms, hail, snow or fog observed, and the day's
