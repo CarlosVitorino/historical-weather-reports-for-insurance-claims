@@ -448,12 +448,12 @@ the insurer does. {PRICE}.</p>
 
 GUIDE_COST = Page(
     path="/guides/historical-weather-report-cost",
-    title=f"How much does a historical weather report cost? Prices by type and provider (2027) — {BRAND}",
+    title=f"How much does a historical weather report cost? Prices by type (2026) — {BRAND}",
     h1="How much does a historical weather report cost?",
     eyebrow="Guide",
     description="From free to $1,000 and up: what each type of address weather report costs in 2026, what it covers, "
                 "and when NOAA's free data is enough.",
-    updated=date(2027, 1, 1),
+    updated=date(2026, 12, 22),
     guide=True,
     body=f"""
 <p class="lede">From free, if you read NOAA's raw data yourself, to about $10 for a report on one address, $150 for a
@@ -477,30 +477,6 @@ storm details.</td></tr>
 <tr><td>NCEI certified copy</td><td>From $180</td><td>Authenticated raw NOAA records for court, up to 40 pages including
 shipping. Processing takes 5 to 7 business days. See {NCEI_CERT}.</td></tr>
 <tr><td>Consulting meteorologist</td><td>$1,000 and up</td><td>Expert analysis and testimony, quoted per case.</td></tr>
-</tbody></table>
-
-<h2>Prices of named providers</h2>
-<p>What each provider lists on its own website, checked on January 1, 2027. Prices change: check the provider's page
-before you order.</p>
-<table class="ctable ctable-stack"><thead><tr><th>Provider and report</th><th>Price</th><th>What it covers</th></tr></thead><tbody>
-<tr><td>StormAuditor, Weather Report</td><td>$2.99</td><td>Every storm date at an address since October 2021.</td></tr>
-<tr><td>StormIntel (WeatherGuidance), Basic</td><td>$9.95</td><td>Hail and wind history at an address, up to 3
-years.</td></tr>
-<tr class="ours"><td>{BRAND}</td><td>{PRICE}</td><td>One address and one date from {MIN_DATE.year} to yesterday:
-named stations with distance and direction, gusts with their time, storm reports, warnings, radar hail and
-lightning.</td></tr>
-<tr><td>StormRecord</td><td>$9.99</td><td>One address and one local date: weather summary, hourly records, NWS warnings
-and storm events where available.</td></tr>
-<tr><td>StormIntel (WeatherGuidance), Forensic</td><td>$29.95</td><td>Up to 3 years of history, with event maps
-prepared by hand.</td></tr>
-<tr><td>HailTrace, Weather History</td><td>$40</td><td>History of hail, wind, hurricane and tornado events at a
-location.</td></tr>
-<tr><td>WeatherStrike, Basic</td><td>$49.95</td><td>Hail, wind and tornado reports near a location, over up to 7
-years.</td></tr>
-<tr><td>HailTrace, Meteorologist Reviewed</td><td>$150</td><td>A meteorologist's reviewed opinion of one storm
-event.</td></tr>
-<tr><td>HailTrace, Meteorologist Certified</td><td>$1,000</td><td>Detailed analysis of the storm event by a
-meteorologist.</td></tr>
 </tbody></table>
 
 <h2>One date, or every storm at the address?</h2>
