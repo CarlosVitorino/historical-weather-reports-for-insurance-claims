@@ -44,8 +44,8 @@ def collect(snap: Snapshot, citycode: str | None, day: date, margin_days: int = 
         return [], "Commune inconnue : la base des catastrophes naturelles n'a pas été consultée."
     try:
         data = snap.fetch_json("georisques_catnat", URL, {"code_insee": citycode, "page": 1, "page_size": 100})
-    except SourceUnavailable as e:
-        return [], f"Géorisques indisponible ({e})."
+    except SourceUnavailable:
+        return [], "Géorisques indisponible au moment de la production du relevé : arrêtés non consultés."
     out = []
     for x in data.get("data") or []:
         a = Arrete(str(x.get("code_national_catnat") or ""), str(x.get("libelle_risque_jo") or ""),

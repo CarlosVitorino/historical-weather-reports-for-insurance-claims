@@ -139,7 +139,16 @@ class Snapshot:
         return gzip.decompress(raw) if entry["file"].endswith(".gz") else raw
 
     def fetch_json(self, name: str, url: str, params: dict | None = None, **kw):
-        return json.loads(self.fetch(name, url, params, **kw))
+        """fetch(), read as JSON. A page that isn't JSON (a service down for maintenance that redirects to an HTML
+        page, as Géorisques did on 1 January 2027) is a source that is unavailable, not a broken report."""
+        body = self.fetch(name, url, params, **kw)
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            error = "the answer is not JSON (the service may be down for maintenance)"
+            if not (self.offline or self.frozen_at):
+                self.record_error(name, url, error, params)
+            raise SourceUnavailable(error) from e
 
     # -- identity ----------------------------------------------------------------------------
     def freeze(self) -> None:

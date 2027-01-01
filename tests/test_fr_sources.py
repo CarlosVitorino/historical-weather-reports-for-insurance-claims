@@ -87,3 +87,17 @@ def test_comephore_reads_the_address_cell():
     rain = comephore.Rain(True, [comephore.RainHour(datetime(2023, 11, 2, h, tzinfo=timezone.utc), mm, mm)
                                  for h, mm in ((1, 0.4), (2, 3.6), (3, None))])
     assert (rain.total, rain.wettest.t.hour, rain.missing) == (4.0, 2, 1)
+
+
+def test_a_source_in_maintenance_does_not_break_the_report(tmp_path, monkeypatch):
+    """1 January 2027: Géorisques redirected to an HTML maintenance page and every paid French report failed."""
+    from types import SimpleNamespace
+    from wxreport import snapshot
+    from wxreport.markets.fr import catnat
+    page = SimpleNamespace(status_code=200, url="https://maintenance.example", content=b"<!doctype html>Maintenance",
+                           raise_for_status=lambda: None)
+    monkeypatch.setattr(snapshot, "_get", lambda *a, **k: page)
+    snap = snapshot.Snapshot.open({"address": "x", "date": "2026-12-27"}, root=tmp_path)
+    found, note = catnat.collect(snap, "29019", date(2026, 12, 27))
+    assert found == [] and "indisponible" in note
+    assert snap.sources["georisques_catnat"]["status"] == "error"        # asked again on a retry
