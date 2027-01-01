@@ -448,10 +448,14 @@ def start(db: WindDB, after: list = ()) -> None:
     after: called after every round with whether new measurements came in (the emails to people waiting for a day,
     IndexNow)."""
     def loop():
-        from . import names
+        from . import live, names
         named_at = 0.0
         while True:
             new = False
+            try:
+                live.sync_now(db)             # the official warning on top of the storm pages
+            except Exception:  # noqa: BLE001
+                log.exception("latest warning bulletin failed")
             try:
                 if time.monotonic() - named_at > 3 * 3600 or not named_at:
                     names.refresh(db, datetime.now(PARIS).date())

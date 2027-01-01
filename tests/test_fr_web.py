@@ -116,7 +116,7 @@ def test_storm_pages_need_data(env, tmp_path, monkeypatch):
     r = client.get("/fr/tempetes")
     assert 'href="/fr/tempetes/finistere/brest"' in r.text and "Brest</a>" in r.text
     r = client.get("/fr/tempetes/finistere/brest")
-    assert r.status_code == 200 and "Brest : historique des tempêtes" in r.text and "144 km/h" in r.text
+    assert r.status_code == 200 and "Brest\u00a0: historique des tempêtes" in r.text and "144 km/h" in r.text
     assert 'id="storm-map"' in r.text and 'action="/fr/verifier"' in r.text and 'value="2023-11-02"' in r.text
     assert 'content="noindex' in r.text            # one storm day: not indexed until CITY_MIN_DAYS
     assert client.get("/fr/tempetes/finistere").status_code == 200

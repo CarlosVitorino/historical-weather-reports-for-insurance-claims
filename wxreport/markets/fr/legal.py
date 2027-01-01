@@ -160,6 +160,8 @@ accepte plus.</p>
 <ul><li><b>Creem</b> traite le paiement comme marchand officiel. Nous ne voyons jamais vos données de carte.</li>
 <li><b>Resend</b> envoie l'e-mail contenant votre relevé, ou celui que vous avez demandé.</li>
 <li><b>Recherche d'adresse :</b> ce que vous tapez est envoyé à la Géoplateforme de l'IGN (Base Adresse Nationale).</li>
+<li><b>« Autour de moi » :</b> votre position n'est demandée que si vous appuyez sur ce bouton. Votre navigateur
+l'arrondit à environ 1 km ; elle sert seulement à trouver votre commune, sur notre serveur.</li>
 <li><b>Cartes :</b> votre navigateur charge les fonds de carte d'OpenStreetMap et de l'IGN.</li>
 <li><b>Données météo :</b> data.gouv.fr (Météo-France) et Géorisques reçoivent le lieu et la date, jamais votre e-mail.</li>
 <li><b>Notre hébergeur</b> exploite le serveur où le site et vos commandes sont stockés.</li></ul>
@@ -328,6 +330,8 @@ codes are deleted after 90 days, when Google no longer accepts them.</p>
 <ul><li><b>Creem</b> processes the payment as merchant of record. We never see your card details.</li>
 <li><b>Resend</b> sends the email containing your report, or the one you asked for.</li>
 <li><b>Address search:</b> what you type is sent to the IGN Géoplateforme (Base Adresse Nationale).</li>
+<li><b>“Near me”:</b> your position is asked for only if you press that button. Your browser rounds it to about 1 km;
+it is used only to find your town, on our server.</li>
 <li><b>Maps:</b> your browser loads map tiles from OpenStreetMap and IGN.</li>
 <li><b>Weather data:</b> data.gouv.fr (Météo-France) and Géorisques receive the place and date, never your email.</li>
 <li><b>Our web host</b> runs the server where the site and your orders are stored.</li></ul>

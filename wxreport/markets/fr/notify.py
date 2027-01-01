@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 from ... import mailer
 from ...mailer import esc
 from ...snapshot import SourceUnavailable
-from . import EN_PREFIX, PREFIX, checkdata, tr
+from . import EN_PREFIX, PREFIX, checkdata, link, tr
 from . import check as fr_check
 from .wind import PARIS
 
@@ -72,6 +72,27 @@ def form(lang: str, place: dict, error: str = "", email: str = "") -> str:
                    f'One email, for this address and date. No newsletter. <a href="{EN_PREFIX}/privacy">Privacy</a>')}</p></section>"""
 
 
+def town_form(lang: str, town, day: date) -> str:
+    """The email field on a storm page: the gusts near this town (storms.Commune), once that day is published."""
+    t = tr(lang)
+    place = {"address": town.label, "date": day.isoformat(), "lat": f"{town.lat:.6f}", "lon": f"{town.lon:.6f}",
+             "dep": town.dep, "type": "tempete"}
+    hidden = "".join(f'<input type="hidden" name="{k}" value="{escape(v, quote=True)}">' for k, v in place.items())
+    return f"""<form class="na-form" method="post" action="{SIGNUP["en" if lang == "en" else "fr"]}" data-town-notify>{hidden}
+<label><span class="sr-vh">{t("Votre e-mail", "Your email")}</span><input type="email" name="email" required autocomplete="email" inputmode="email"
+ placeholder="{t("Votre e-mail", "Your email")}"></label>
+<label class="na-hp" aria-hidden="true">Site<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="btn btn-amber" type="submit">{t("Recevoir le résultat", "Email me the result")}</button></form>
+<p class="fine">{t(f'Un seul e-mail, gratuit. Pas de newsletter. <a href="{PREFIX}/confidentialite">Confidentialité</a>',
+                   f'One email, free. No newsletter. <a href="{EN_PREFIX}/privacy">Privacy</a>')}</p>"""
+
+
+def town_of(a: dict):
+    """The town whose storm page the request was made on, or None for a street address."""
+    from . import places
+    return places.labelled(a["address"], a["lat"], a["lon"])
+
+
 def done_page(lang: str, a: dict) -> str:
     """After signing up: what will happen and when."""
     t = tr(lang)
@@ -88,6 +109,9 @@ def done_page(lang: str, a: dict) -> str:
 
 def target(a: dict) -> str:
     """The free check the email's button opens. Campaign tags tell /admin and Umami that it came from this email."""
+    town = town_of(a)
+    if town:       # asked on the town's storm page: back to it, on that day
+        return link(town.path, a["lang"]) + "?" + urlencode({"jour": a["day"], "utm_source": "alerte", "utm_medium": "email"})
     q = {"address": a["address"], "date": a["day"], "lat": f"{a['lat']:.6f}", "lon": f"{a['lon']:.6f}",
          "dep": a["dep"] or "", "type": a["kind"] or "", "utm_source": "alerte", "utm_medium": "email"}
     return fr_check.path(a["lang"]) + "?" + urlencode({k: v for k, v in q.items() if v})
@@ -111,6 +135,10 @@ def message(a: dict, base: str, r=None) -> dict:
         head = r.title
         more = " ".join(x for x in (r.text, r.claim) if x)
         button = t("Voir le résultat", "See the result")
+        town = town_of(a)
+        if town:
+            subject = t(f"{town.name}, le {day} : les rafales sont publiées", f"{town.name}, {day}: the gusts are out")
+            button = t("Voir les rafales mesurées", "See the gusts measured")
     why = t("Vous recevez cet e-mail parce que vous l'avez demandé sur weatherevidence.com. C'est le seul que nous "
             "enverrons pour cette demande.", "You get this email because you asked for it on weatherevidence.com. It is "
             "the only one we send for this request.")

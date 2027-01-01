@@ -23,6 +23,14 @@ It is side information next to the reports: we republish what the official servi
 issue, unchanged, and make no forecast of our own. Decided by the founder on 2026-12-17, as an exception to the
 brief's "no real-time or forecast data".
 
+## On the French storm pages
+
+Since 2027-01-01 the département and town pages under `/fr/tempetes` open with the same kind of information: the warning
+in force or announced for the département, with its hours (`wxreport/markets/fr/live.py`). It comes from Météo-France's
+own bulletins (Licence Ouverte), read every 20 minutes, not from MeteoAlarm. It shows the bulletin's time, and nothing
+at all when our latest bulletin is over 26 hours old. Live gusts are not shown: the brief's "no real-time data" still
+holds there, and a day's gusts appear the next morning.
+
 ## Sources
 
 | Tab | Source | Licence | Notes |

@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 from ...site import asset
 from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
 from . import STORMS, home, link, tr, words
+from . import live
 from .departements import DEPARTEMENTS
 from .meteofrance import compass_fr as compass
 from .storms import STRONG_KMH, Commune
@@ -191,7 +192,7 @@ def station_list(stations: list[dict], town: Commune | None, day: date, lang: st
         if s["gust"] is not None and s.get("hrs") and s["hrs"] < 24 and s["gust"] >= STORM_KMH:
             head = t(f"au moins {head}", f"at least {head}")
         if town:
-            where = t(f"{s['km']:.1f} km {direction(s['bearing'])} du centre de {town.name}".replace(".", ","),
+            where = t(f"{s['km']:.1f} km {direction(s['bearing'])} du centre {live.of_town(town.name)}".replace(".", ","),
                       f"{s['km']:.1f} km {direction(s['bearing'], 'en')} of central {town.name}")
         else:
             where = DEPARTEMENTS.get(s["dep"], ("",))[0]
@@ -258,9 +259,13 @@ def _fold(s: str) -> str:
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower().replace("-", " ")
 
 
+def period_start(period: str, today: date) -> date:
+    return {"30d": today - timedelta(days=29), "12m": today - timedelta(days=364), "year": date(today.year, 1, 1),
+            "all": HISTORY_FROM}[period]
+
+
 def table_rows(towns: list[tuple[Commune, list[dict]]], tq: TableQuery, today: date) -> list[tuple[Commune, dict]]:
-    start = {"30d": today - timedelta(days=29), "12m": today - timedelta(days=364), "year": date(today.year, 1, 1),
-             "all": HISTORY_FROM}[tq.period]
+    start = period_start(tq.period, today)
     match = {"all": lambda d: True, "vent": lambda d: d["n_storm"] > 0, "grele": lambda d: bool(d["hail"]),
              "vigilance": lambda d: d["major"]}[tq.kind]
     q = _fold(tq.q.replace(",", " ")).replace("(", " ").replace(")", " ").split()
@@ -355,6 +360,63 @@ def storm_table(path: str, tq: TableQuery, rows: list[tuple[Commune, dict]], tow
     return form + f'<p class="sr-count" role="status">{n} · {periods[tq.period]}{reset}</p>' + table + nav
 
 
+def town_search(lang: str = "fr", dep: str = "", other: bool = False) -> str:
+    """Find any commune of France, by name, postcode or position (storm-town.js). Without JavaScript the form opens
+    the index filtered by that name."""
+    t = tr(lang)
+    label = t("Voir une autre commune", "See another town") if other else t("Et dans votre commune ?", "What about your town?")
+    return f"""<form class="st-find" method="get" action="{section(lang)}" role="search" data-town-search data-lang="{lang}" data-dep="{dep}">
+<label for="st-q">{label}</label><div class="st-fr"><div class="ac"><input id="st-q" name="q" type="search" autocomplete="off" role="combobox"
+ aria-autocomplete="list" aria-expanded="false" aria-controls="st-list" placeholder="{t("Nom ou code postal", "Name or postcode")}">
+<ul id="st-list" role="listbox" hidden></ul></div>
+<button class="btn btn-navy st-near" type="button" hidden>{PIN}<span>{t("Autour de moi", "Near me")}</span></button></div>
+<p class="st-msg" role="status" hidden data-none="{t("Commune introuvable. Essayez le code postal.", "Town not found. Try the postcode.")}"
+ data-far="{t("Votre position n’est pas disponible. Tapez le nom de votre commune.", "Your position is not available. Type the name of your town.")}"></p></form>
+<script defer src="{asset("storm-town.js")}"></script>"""
+
+
+PIN = ('<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" '
+       'fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.4" fill="currentColor"/></svg>')
+
+
+def storms_by_day(path: str, tq: TableQuery, rows: list[tuple[Commune, dict]], latest: dict[str, date],
+                  tops: dict[date, dict], national: set[str], lang: str = "fr") -> str:
+    """A département's storms, one line a day: the highest gust measured in it, and every town it reached.
+    tops: day → live.dep_days' row, for the days at STORM_KMH+ of the period. A day that reached none of the towns
+    followed still counts: it names the station instead."""
+    t = tr(lang)
+    days: dict[date, list[tuple[Commune, dict]]] = {k: [] for k in tops}
+    for c, d in rows:
+        days.setdefault(d["day"], []).append((c, d))
+    gust = {k: max([d["gust"] or 0 for _, d in hit] + ([tops[k]["kmh"]] if k in tops else [])) for k, hit in days.items()}
+    order = sorted(days, key=lambda k: (gust[k], k) if tq.sort == "gust" else (k,), reverse=True)
+    items = ""
+    for k in order:
+        hit = sorted(days[k], key=lambda r: (-(r[1]["gust"] or 0), -r[0].population))
+        n = named_for(k.isoformat())
+        names = [c.name for c, _ in hit]
+        more = len(names) - 3
+        where = (", ".join(names[:3]) + (t(f" et {plural(more, 'autre')}", f" and {plural(more, 'other')}") if more > 0 else "")
+                 if hit else t("Station de ", "Station: ") + tops[k]["station"].title())
+        title = f'{t("Tempête", "Storm")} {n[1]}' if n else short(k, lang)
+        sub = f"{short(k, lang)} · {where}" if n else where
+        hail = f'<span class="sr-tag st-hail">{t("Grêle", "Hail")}</span>' if any(d["hail"] for _, d in hit) else ""
+        tags = (vig_tag(hit[0][1], lang) if hit else "") + hail
+        href = (day_href(hit[0][0], k, latest[hit[0][0].insee], lang) if hit else
+                dpath(k.isoformat(), lang) if k.isoformat() in national else "")
+        inner = (f'<span class="st-l"><b>{escape(title)}</b><small>{escape(sub)}</small>'
+                 f'{f"""<span class="st-tags">{tags}</span>""" if tags else ""}</span>'
+                 f'<span class="st-v">{f"{gust[k]:.0f}<small> km/h</small>" if gust[k] else "—"}</span>')
+        items += f'<li><a href="{href}">{inner}</a></li>' if href else f"<li><div>{inner}</div></li>"
+    periods = filter_labels("period", PERIODS, lang)
+    tabs = "".join(f'<a href="{escape(tq.url(path, period=p, page=1), quote=True)}"{" aria-current=true" if tq.period == p else ""}>'
+                   f'{periods[p]}</a>' for p in ("12m", "all"))
+    body = (f'<ul class="st-days"{" data-more=12" if len(order) > 15 else ""}>{items}</ul>' if items else
+            f'<p class="sr-empty">{t("Aucune rafale à 100 km/h ni grêle sur cette période.", "No 100 km/h gust or hail in this period.")}</p>')
+    return (f'<section class="sr-block"><div class="sr-head"><h2>{t("Toutes les tempêtes", "All the storms")}</h2>'
+            f'<nav class="st-tabs" aria-label="{t("Période", "Period")}">{tabs}</nav></div>{body}</section>')
+
+
 def storm_name(day: str, lang: str = "fr") -> str:
     """'Tempête Ciarán du 2 novembre 2023', 'Storm Ciarán, 2 November 2023', or 'Coup de vent du …' / 'Gale, …'."""
     n = named_for(day)
@@ -388,6 +450,38 @@ def storm_index(path: str, heading: str, lede: str, trail: list, table: str, pri
 {cta(price, where=where, lang=lang)}{extra}{claim_guides(lang)}{SOURCES[lang]}</div>"""
 
 
+def dep_page(path: str, name: str, code: str, trail: list, tq: TableQuery, rows: list, towns: list[Commune], latest: dict,
+             price: str, lang: str, now: str, rank: str, stations: list[dict], tops: dict[date, dict],
+             last: dict | None, national: set[str]) -> str:
+    """A département: what is happening now, the strongest storms, then one line a storm. now, rank: live.py."""
+    t = tr(lang)
+    chips = "".join(f'<li><a href="{town_path(c, lang)}">{escape(c.name)}</a></li>'
+                    for c in sorted(towns, key=lambda c: -c.population))
+    the_map = ""
+    lede = ""
+    if last:
+        last_day = date.fromisoformat(last["day"])
+        n = named_for(last["day"])
+        v, at_ = kmh(last["kmh"]), escape(last["station"].title())
+        lede = t(f"Dernière tempête mesurée : {'tempête ' + n[1] + ', ' if n else ''}le {day_fr(last_day)}, {v} à la station de {at_}.",
+                 f"Latest storm measured: {'Storm ' + n[1] + ', ' if n else ''}{day_txt(last_day, 'en')}, {v} at the {at_} station.")
+    if stations and last:
+        label = t(f"Carte des rafales du {day_fr(last_day)} : {name}", f"Map of the gusts on {day_txt(last_day, 'en')}: {name}")
+        the_map = (f'<section class="sr-block"><h2>{t("Les rafales du", "The gusts on")} {day_txt(last_day, lang)}</h2>'
+                   f'{storm_map(stations, label, lang=lang)}</section>')
+    follow = (f'<section class="sr-block st-gap"><h2>{t("Les communes les plus peuplées", "The largest towns")}</h2>'
+              f'<ul class="sr-chips">{chips}</ul></section>') if chips else ""
+    about = t(f"Une tempête, ici : un jour où une station Météo-France du département ou proche d'une de ses villes a mesuré une rafale d'au "
+              f"moins {STORM_KMH} km/h, ou observé de la grêle, depuis {HISTORY_FROM.year}.",
+              f"A storm, here: a day on which a Météo-France station in the département, or near one of its towns, measured a gust of at "
+              f"least {STORM_KMH} km/h, or observed hail, since {HISTORY_FROM.year}.")
+    return f"""<div class="page sr-wrap">{crumbs(trail, lang)}
+<header class="sr-intro"><h1>{t(f"Tempêtes et rafales\u00a0: {name}", f"Storms and gusts: {name}")}</h1><p class="lede">{lede}</p></header>
+<div class="st-top"><div>{now}{town_search(lang, code)}</div>{rank}</div>
+{storms_by_day(path, tq, rows, latest, tops, national, lang)}<p class="fine">{about}</p>{the_map}{follow}
+{cta(price, lang=lang)}{claim_guides(lang)}{SOURCES[lang]}</div>"""
+
+
 def latest_storm(towns: list[tuple[Commune, list[dict]]], lang: str = "fr") -> str:
     """One sentence that answers "when was the last storm here": the newest storm day and its highest gust."""
     rows = [(d["day"], d["gust"], c) for c, days in towns for d in days if d["n_storm"] and d["gust"]]
@@ -397,8 +491,8 @@ def latest_storm(towns: list[tuple[Commune, list[dict]]], lang: str = "fr") -> s
     n = named_for(day.isoformat())
     if lang == "en":
         return f"Latest storm measured: {'Storm ' + n[1] + ', ' if n else ''}{day_txt(day, 'en')}, {kmh(gust)} near {town.name}."
-    return (f"Dernière tempête mesurée : {'tempête ' + n[1] + ', ' if n else ''}le {day_fr(day)}, {kmh(gust)} près de "
-            f"{town.name}.")
+    return (f"Dernière tempête mesurée : {'tempête ' + n[1] + ', ' if n else ''}le {day_fr(day)}, {kmh(gust)} près "
+            f"{live.of_town(town.name)}.")
 
 
 def banner(db, national: list[dict], today: date, dep: str, dep_name: str, lang: str = "fr") -> str:
@@ -509,17 +603,17 @@ def storm_panel(town: Commune, days: list[dict], selected: dict, national: set[s
               f'<a href="{dpath(d["day"].isoformat(), lang)}">{t("les rafales station par station", "the gusts station by station")}'
               f'</a></p>' if d["day"].isoformat() in national else "")
     kind = "grele" if d["hail"] and not d["n_storm"] else "tempete"
-    label = t(f"Carte des stations Météo-France près de {town.name} le {day_fr(d['day'])}",
+    label = t(f"Carte des stations Météo-France près {live.of_town(town.name)} le {day_fr(d['day'])}",
               f"Map of the Météo-France stations near {town.name} on {day_txt(d['day'], 'en')}")
     count = t(f"{plural(len(d['stations']), 'station')} à moins de {r} km",
               f"{plural(len(d['stations']), 'station')} within {r} km")
     return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
-<header class="sr-ph"><p class="sr-pk">{t("Tempête près de", "Storm near")} {escape(town.name)}</p>
+<header class="sr-ph"><p class="sr-pk">{t(f"Tempête près {live.of_town(town.name)}", f"Storm near {town.name}")}</p>
 <h2 id="storm-title">{long(d["day"], lang)[:1].upper() + long(d["day"], lang)[1:]}</h2><div class="sr-pills">{pills}</div></header>
-{day_strip(town, days, d, lang)}<div class="sr-pb">{figures}{fr_check.box(lang, price, d["day"], kind=kind, sticky=True)}
+{day_strip(town, days, d, lang)}<div class="sr-pb">{figures}
 {storm_map(d["stations"], label, town, lang)}
 <h3 class="sr-pt">{count}</h3>
-{station_list(d["stations"], town, d["day"], lang)}{france}</div>
+{station_list(d["stations"], town, d["day"], lang)}{france}{fr_check.box(lang, price, d["day"], kind=kind, sticky=True)}</div>
 <footer class="sr-pf"><nav class="sr-pager" aria-label="{t("Autres tempêtes près de", "Other storms near")} {escape(town.name)}">{newer}{older}</nav></footer></article>"""
 
 
@@ -542,24 +636,18 @@ def storm_days_list(town: Commune, days: list[dict], selected: dict, lang: str =
             f'aria-label="{t("Fermer", "Close")}" hidden>×</button></h2><div class="sr-dscroll">{groups}</div></nav>')
 
 
-def town_page(town: Commune, days: list[dict], selected: dict, nearby: list[Commune], national: set[str],
-              price: str, lang: str = "fr", banner: str = "") -> str:
+def town_page(town: Commune, days: list[dict], selected: dict | None, nearby: list[Commune], national: set[str],
+              price: str, lang: str = "fr", now: str = "", rank: str = "") -> str:
+    """now, rank: live.py's blocks. A town can have no storm day at all (days empty, selected None): then the ranking
+    of its strongest gusts is the page."""
     t = tr(lang)
     big = max((d for d in days if d["gust"] is not None), key=lambda d: (d["gust"], d["day"]), default=None)
     hail_days = sum(1 for d in days if d["hail"])
     vig_days = sum(1 for d in days if d["major"])
-    first_year = days[-1]["day"].year
+    first_year = HISTORY_FROM.year
     r, name = f"{town.radius_km:.0f}", escape(town.name)
-    lede = t(f"Chaque jour où une station Météo-France à moins de {r} km de la mairie de {name} a mesuré une rafale "
-             f"d'au moins {STORM_KMH} km/h ou observé de la grêle, depuis {first_year}, avec les stations sur une carte.",
-             f"Every day on which a Météo-France station within {r} km of {name} town hall measured a gust of at "
-             f"least {STORM_KMH} km/h or observed hail, since {first_year}, with the stations on a map.")
-    if big:
-        named = named_for(big["day"].isoformat())
-        lede += t(f" La plus forte rafale : {kmh(big['gust'])} le {day_fr(big['day'])}"
-                  f"{' (tempête ' + escape(named[1]) + ')' if named else ''}.",
-                  f" The highest gust: {kmh(big['gust'])} on {day_txt(big['day'], 'en')}"
-                  f"{' (Storm ' + escape(named[1]) + ')' if named else ''}.")
+    lede = t(f"Les rafales mesurées par Météo-France à moins de {r} km de la mairie, depuis {first_year}.",
+             f"The gusts Météo-France measured within {r} km of the town hall, since {first_year}.")
     record = tiles([
         (t("Jours de tempête", "Storm days"), str(len(days)), t(f"rafale {STORM_KMH} km/h+ ou grêle", f"gust {STORM_KMH} km/h+ or hail")),
         (t("Plus forte rafale", "Highest gust"), kmh(big["gust"]) if big else "—",
@@ -573,18 +661,27 @@ def town_page(town: Commune, days: list[dict], selected: dict, nearby: list[Comm
         near_block = (f'<section class="sr-block"><h2>{t("Communes proches", "Nearby towns")}</h2><ul class="sr-chips">{chips}</ul>'
                       f'</section>')
     trail = [*trail_home(lang), (town.dep_name, f"{section(lang)}/{town.dep_slug}"), (town.name, None)]
+    if days:
+        history = f"""<section class="sr-record" aria-label="{name} {t("depuis", "since")} {first_year}"><p class="sr-rk">{name}
+{t("depuis", "since")} {first_year}<span> · {t(f"à moins de {r} km de la mairie", f"within {r} km of the town hall")}</span></p>{record}</section>
+<div class="sr-work" data-bar-from>{storm_panel(town, days, selected, national, price, lang)}
+{storm_days_list(town, days, selected, lang)}</div>
+"""
+    else:
+        history = (f'<p class="st-none">{t(f"Aucune rafale de {STORM_KMH} km/h ni grêle mesurée près {live.of_town(name)} depuis {first_year}.", f"No {STORM_KMH} km/h gust or hail measured near {name} since {first_year}.")}</p>'
+                   + cta(price, lang=lang))
     return f"""<div class="page sr-wrap">{crumbs(trail, lang)}
 <header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Storms")} · {escape(town.dep_name)}</p>
-<h1>{t(f"{name} : historique des tempêtes et de la grêle", f"{name}: storm and hail history")}</h1><p class="lede">{lede}</p></header>{banner}
-<section class="sr-record" aria-label="{name} {t("depuis", "since")} {first_year}"><p class="sr-rk">{name}
-{t("depuis", "since")} {first_year}<span> · {t(f"à moins de {r} km de la mairie", f"within {r} km of the town hall")}</span></p>{record}</section>
-<div class="sr-work">{storm_panel(town, days, selected, national, price, lang)}
-{storm_days_list(town, days, selected, lang)}</div>
-{near_block}{claim_guides(lang)}{SOURCES[lang]}</div>
+<h1>{t(f"{name}\u00a0: historique des tempêtes et de la grêle", f"{name}: storm and hail history")}</h1><p class="lede">{lede}</p></header>
+<div class="st-top"><div>{now}{town_search(lang, town.dep, other=True)}</div>{rank}</div>
+{history}{near_block}{claim_guides(lang)}{SOURCES[lang]}</div>
 <script defer src="{asset("storm-city.js")}"></script>"""
 
 
 def town_title(town: Commune, days: list[dict], lang: str = "fr") -> str:
+    if not days:
+        return (f"{town.name} ({town.dep}): the strongest gusts measured" if lang == "en" else
+                f"Tempête {town.name} ({town.dep}) : les plus fortes rafales mesurées")
     if lang == "en":
         return (f"{town.name} ({town.dep}): storm and hail history, {plural(len(days), 'day')} since "
                 f"{days[-1]['day'].year}")
@@ -594,12 +691,15 @@ def town_title(town: Commune, days: list[dict], lang: str = "fr") -> str:
 
 def town_description(town: Commune, days: list[dict], lang: str = "fr") -> str:
     big = max((d["gust"] or 0 for d in days), default=0)
+    if not days:
+        return (f"The strongest gusts Météo-France has measured near {town.name} since {HISTORY_FROM.year}." if lang == "en"
+                else f"Les plus fortes rafales mesurées par Météo-France près {live.of_town(town.name)} depuis {HISTORY_FROM.year}.")
     if lang == "en":
         out = (f"Gusts and hail measured by Météo-France near {town.name} ({town.dep_name}): "
                f"{plural(len(days), 'storm day')} since {days[-1]['day'].year}")
         out += f", up to {big:.0f} km/h." if big else "."
         return out + f" Latest storm on {day_txt(days[0]['day'], 'en')}: {summary(days[0], 'en')}."
-    out = (f"Rafales et grêle mesurées par Météo-France près de {town.name} ({town.dep_name}) : "
+    out = (f"Rafales et grêle mesurées par Météo-France près {live.of_town(town.name)} ({town.dep_name}) : "
            f"{plural(len(days), 'jour')} de tempête depuis {days[-1]['day'].year}")
     out += f", jusqu'à {big:.0f} km/h." if big else "."
     return out + f" Dernière tempête le {day_fr(days[0]['day'])} : {summary(days[0])}."

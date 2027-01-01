@@ -146,7 +146,14 @@ window.weReadDay = function (text, locale) {
     var bar = document.querySelector(".qc-sticky"), box = document.getElementById("qc-box");
     if (!bar || !box || bar.dataset.ready || !("IntersectionObserver" in window)) return;
     bar.dataset.ready = "1";
-    new IntersectionObserver(function (es) { bar.hidden = es[0].isIntersecting; }).observe(box);
+    // [data-bar-from]: on a storm page the bar waits until the visitor has reached the storm's own card.
+    var from = document.querySelector("[data-bar-from]"), reached = !from, seen = false;
+    function show() { bar.hidden = seen || !reached; }
+    show();
+    new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; show(); }).observe(box);
+    if (from) new IntersectionObserver(function (es) {
+      var e = es[es.length - 1]; reached = e.isIntersecting || e.boundingClientRect.top < 0; show();
+    }).observe(from);
     bar.querySelector("a").addEventListener("click", function (e) {
       e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "center" });
       var f = box.querySelector('input[name="address"]'); if (f) setTimeout(function () { f.focus(); }, 350);

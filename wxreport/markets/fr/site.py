@@ -44,8 +44,9 @@ def _sample_card(lang: str = "fr") -> str | None:
 </div>"""
 
 
-def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
-    """alt: this page's French and English addresses, for the language switch (the two home pages if None)."""
+def nav(price: str, lang: str = "fr", alt: dict | None = None, quiet: bool = False) -> str:
+    """alt: this page's French and English addresses, for the language switch (the two home pages if None).
+    quiet: an outlined order button, on the storm pages people come to read."""
     t = tr(lang)
     fr_only = "" if lang == "fr" else '<small>In French</small>'    # the sample is the French report itself
     links = (f'<a href="{link(PREFIX + "/guides", lang)}"><b>Guides</b></a><a href="{link(PREFIX + "/methodologie", lang)}">'
@@ -67,7 +68,7 @@ def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
               f'<a href="{PREFIX}/alertes-meteo">{t("Alertes météo", "Weather warnings")}</a>'
               f'<a href="{link(PREFIX + "/guides", lang)}">Guides</a><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a>'
               f'</div></details>{NAV_SCRIPT}')
-    return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
+    return (f'{desktop}<a class="btn {"btn-ghost-dark" if quiet else "btn-amber"}" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
             f'{region_switch("fr", lang, alt)}{mobile}')
 
 

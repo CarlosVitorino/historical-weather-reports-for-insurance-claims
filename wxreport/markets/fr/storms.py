@@ -93,13 +93,13 @@ def load_communes(path: Path = COMMUNES_CSV) -> dict[str, Commune]:
 COMMUNES = load_communes()
 
 
-def stations_near(db: WindDB) -> dict[str, list[dict]]:
-    """Commune → the stations within its radius: num, name, lat, lon, alt, distance (km), bearing from the town."""
+def stations_near(db: WindDB, communes: dict[str, Commune] | None = None) -> dict[str, list[dict]]:
+    """Commune (the 20,000+ ones unless given) → the stations within its radius: num, name, lat, lon, alt, distance (km), bearing from the town."""
     with closing(db._conn()) as c:
         stations = [dict(r) for r in c.execute("SELECT num, name, lat, lon, alt, dep FROM station "
                                                "WHERE lat IS NOT NULL AND lon IS NOT NULL")]
     out: dict[str, list[dict]] = {}
-    for t in COMMUNES.values():
+    for t in (COMMUNES if communes is None else communes).values():
         near = []
         for s in stations:
             if abs(s["lat"] - t.lat) > 0.3 or abs(s["lon"] - t.lon) > 0.45:
@@ -112,12 +112,13 @@ def stations_near(db: WindDB) -> dict[str, list[dict]]:
     return out
 
 
-def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
+def all_storm_days(db: WindDB, communes: dict[str, Commune] | None = None) -> dict[str, list[dict]]:
     """Every town's storm days since HISTORY_FROM, newest first. A day:
     {day, gust (km/h, highest lowland gust within the radius), n_storm (lowland stations at STORM_KMH+), hail, orage
     (stations that saw them), stations (every station within the radius with a reading that day), vigilance (max
     colour, wind or thunderstorms; None before the archive starts), vig_wind, vig_orage, major}."""
-    near = stations_near(db)
+    communes = COMMUNES if communes is None else communes
+    near = stations_near(db, communes)
     if not near:
         return {}
     since, ms = HISTORY_FROM.isoformat(), STORM_KMH / 3.6 - 1e-9
@@ -154,7 +155,7 @@ def all_storm_days(db: WindDB) -> dict[str, list[dict]]:
     vig_read = db.vigilance_days()
     out: dict[str, list[dict]] = {}
     for insee, ss in near.items():
-        town = COMMUNES[insee]
+        town = communes[insee]
         days = town_days[insee]
         rows = []
         for day in days:
