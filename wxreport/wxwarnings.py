@@ -103,7 +103,7 @@ LEVELS = {"yellow": 2, "orange": 3, "red": 4}
 HAZARDS = ("wind", "rain", "storm", "snow", "cold", "heat", "flood", "coastal", "fog", "fire", "other")
 
 # Products that only concern boats, beaches or the sea: not useful next to a property report.
-MARINE = re.compile(r"small craft|gale|storm warning$|storm watch$|hurricane force wind|heavy freezing spray|"
+MARINE = re.compile(r"small craft|gale|^storm warning$|^storm watch$|hurricane force wind|heavy freezing spray|"
                     r"hazardous seas|brisk wind|rip current|marine|low water|lake wind|beach hazards|tsunami", re.I)
 NWS_HAZARD = [("tornado", "storm"), ("thunderstorm", "storm"), ("hail", "storm"), ("extreme wind", "wind"),
               ("wind", "wind"), ("blizzard", "snow"), ("ice storm", "snow"), ("winter", "snow"), ("snow", "snow"),
