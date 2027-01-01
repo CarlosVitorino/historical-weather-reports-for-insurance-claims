@@ -26,7 +26,7 @@ from .market import MARKET
 
 UPDATED = date(2026, 12, 24)
 LOCALE = {"fr": "fr_BE", "nl": "nl_BE", "en": "en_BE"}
-PUBLIC_ROLES = ("home", "order", "check", "method", "terms", "privacy", "legal")
+PUBLIC_ROLES = ("home", "order", "check", "method", "attest", "terms", "privacy", "legal")
 
 
 def alternates(base: str, role: str) -> list[tuple[str, str]]:
@@ -341,6 +341,20 @@ def register(app: FastAPI, ctx) -> None:
                                  "80 km/u, ontbrekende metingen en wat het rapport niet kan zeggen.",
                                  "The RMI data used, the nearest station, the 100 and 80 km/h thresholds, missing "
                                  "readings and what the report cannot say.")),
+            methods=["GET"], response_class=HTMLResponse)
+        h1 = t("Attestation de l'IRM après une tempête : prix et comment l'obtenir",
+               "Attest van het KMI na een storm: prijs en hoe u het krijgt",
+               "The RMI's storm certificate: price and how to get one")
+        app.add_api_route(path("attest", lang), text_page(
+            "attest", lang, "Guide", h1, be_site.attestation(lang, prices[lang]),
+            t("Attestation IRM tempête : prix, demande et alternative — ", "Attest KMI storm: prijs, aanvraag en "
+              "alternatief — ", "RMI storm certificate in Belgium: price, request and alternative — ") + BRAND,
+            t("L'IRM ne donne plus la rafale gratuitement par téléphone depuis le 1er octobre 2026. Trois façons "
+              "d'obtenir la rafale à la station la plus proche : données ouvertes, attestation à 62 € HTVA, relevé.",
+              "Het KMI geeft de windstoot sinds 1 oktober 2026 niet meer gratis telefonisch. Drie manieren om de "
+              "windstoot aan het dichtstbijzijnde station te krijgen: open data, attest van € 62 excl. btw, rapport.",
+              "Since 1 October 2026 the RMI no longer gives the gust free by phone. Three ways to get the gust at the "
+              "nearest station: open data, a €62 (excl. VAT) certificate, or a report.")),
             methods=["GET"], response_class=HTMLResponse)
 
     def legal_view(page_path: str):

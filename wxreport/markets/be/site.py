@@ -107,6 +107,8 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
              f'<small>{t("Sources, calculs, limites", "Bronnen, berekening, grenzen", "Sources, calculations, limits")}</small></a>'
              f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener"><b>{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</b>'
              f'<small>{t("Gand, tempête Eunice", "Gent, storm Eunice", "Ghent, Storm Eunice")}</small></a>'
+             f'<a href="{path("attest", lang)}"><b>{t("Attestation de l’IRM", "Attest van het KMI", "RMI certificate")}</b>'
+             f'<small>{t("Prix, demande, alternative", "Prijs, aanvraag, alternatief", "Price, request, alternative")}</small></a>'
              f'<a href="{home}#faq"><b>{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</b></a>')
     from ...multiday import menu_words
     from ...site import CHEVRON
@@ -130,6 +132,7 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
               f'<p class="mnav-h">{t("Ressources", "Info", "Resources")}</p>'
               f'<a href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'
               f'<a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>'
+              f'<a href="{path("attest", lang)}">{t("Attestation de l’IRM", "Attest van het KMI", "RMI certificate")}</a>'
               f'<a href="{home}#faq">{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</a>'
               f'</div></details>{NAV_SCRIPT}')
     return (f'{desktop}<a class="btn btn-amber" href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}'
@@ -148,7 +151,7 @@ def footer(lang: str = "fr") -> str:
       f"{BRAND} is not affiliated with the Royal Meteorological Institute (RMI) or any public body. Reports compile its "
       "open data (CC BY 4.0); they are not official attestations or expert opinions.")}</p></div>
 <div><p class="links"><a href="{be_check.path(lang)}">{t("Vérification gratuite", "Gratis controle", "Free check")}</a><a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>
-<a href="{_home(lang)}#faq">{t("Questions", "Vragen", "Questions")}</a><a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}</a></p>
+<a href="{path("attest", lang)}">{t("Attestation IRM", "Attest KMI", "RMI certificate")}</a><a href="{_home(lang)}#faq">{t("Questions", "Vragen", "Questions")}</a><a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}</a></p>
 <p class="links"><a href="{path("terms", lang)}">{t("Conditions de vente", "Verkoopvoorwaarden", "Terms of sale")}</a><a href="{path("privacy", lang)}">{t("Confidentialité", "Privacy", "Privacy")}</a>
 <a href="{path("legal", lang)}">{t("Mentions légales", "Wettelijke vermeldingen", "Legal notice")}</a>{langs}</p>
 <p>{t("Contact :", "Contact:", "Contact:")} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
@@ -692,3 +695,113 @@ direction.</li>
 <li>The RMI's past warnings (yellow, orange, red): they are not published as open data.</li>
 <li>Whether your insurer must pay: the insurer decides, under your policy.</li></ul>
 <p>The report is not an RMI attestation; {BRAND} is not affiliated with the RMI. It costs {price}.</p>""")
+
+
+RMI_WIND_PAGE = {"fr": "https://www.meteo.be/fr/services/produits-et-services/new-page",
+                 "nl": "https://www.meteo.be/nl/diensten/producten-en-diensten/maximale-windstoten"}
+
+
+def attestation(lang: str, price: str) -> str:
+    """Guide: the RMI's paid wind attestation, what changed on 1 October 2026, and the three ways to get the gust.
+    Facts from the RMI's own page (RMI_WIND_PAGE, read 1 January 2027)."""
+    t = tx(lang)
+    rmi = f'<a href="{RMI_WIND_PAGE["nl" if lang == "nl" else "fr"]}" rel="noopener" target="_blank">' \
+          f'{t("page de l’IRM", "pagina van het KMI", "RMI page (in French)")}</a>'
+    od = '<a href="https://opendata.meteo.be" rel="noopener" target="_blank">opendata.meteo.be</a>'
+    check, order, method_ = be_check.path(lang), path("order", lang), path("method", lang)
+    return t(f"""
+<p class="lede">Après une tempête, votre assureur compare la rafale mesurée à la station de l'IRM la plus proche avec
+{THRESHOLD_KMH} km/h, le seuil de l'arrêté royal du 24 décembre 1992. L'IRM délivre une attestation payante de cette
+mesure : {RMI_PRICE_EUR} € hors TVA, à demander par e-mail. Depuis le 1er octobre 2026, il ne donne plus cette
+information gratuitement par téléphone.</p>
+<h2>Ce qui a changé le 1er octobre 2026</h2>
+<p>Le service « Renseignements météorologiques et climatologiques » de l'IRM n'est plus joignable par téléphone. On ne
+peut donc plus appeler pour connaître gratuitement la vitesse maximale du vent à un endroit. L'IRM renvoie vers ses
+données ouvertes ou vers son attestation payante (voir la {rmi}).</p>
+<h2>Trois façons d'obtenir la rafale</h2>
+<ol><li><b>Gratuit, à faire soi-même :</b> les mesures de toutes les stations sont publiées sur {od}. Il faut trouver
+les stations proches de l'adresse, télécharger leurs séries, convertir les m/s en km/h et lire la rafale maximale de
+la journée.</li>
+<li><b>L'attestation de l'IRM :</b> envoyez un e-mail à clim_info@meteo.be (ou un courrier) avec votre nom, votre
+adresse et, le cas échéant, votre numéro de TVA. Elle coûte {RMI_PRICE_EUR} € hors TVA. C'est le document officiel,
+si votre assureur l'exige.</li>
+<li><b>Notre relevé :</b> la rafale de la station de l'IRM la plus proche et de toutes les stations voisines, avec leur
+distance, leur direction et l'heure de la rafale, comparée à {THRESHOLD_KMH} et {LOWER_KMH} km/h, pour {price}, en une
+minute environ. Ce n'est pas une attestation de l'IRM : c'est une lecture de ses données ouvertes
+(<a href="{method_}">méthode</a>).</li></ol>
+<h2>Laquelle choisir ?</h2>
+<ul><li><b>Vous ne savez pas si le vent a dépassé {THRESHOLD_KMH} km/h :</b> commencez par la
+<a href="{check}">vérification gratuite</a>. Elle vous dit si la station la plus proche a dépassé le seuil.</li>
+<li><b>Vous voulez un document à joindre à votre déclaration :</b> le <a href="{order}">relevé</a> donne la mesure, la
+station, la distance et l'heure, avec la source de chaque chiffre.</li>
+<li><b>L'assureur exige l'attestation de l'IRM, ou le dossier va en justice :</b> demandez l'attestation à l'IRM. Le
+relevé vous dit d'avance ce qu'elle montrera.</li></ul>
+<h2>Ce qu'il faut vérifier dans la mesure</h2>
+<ul><li>La <b>rafale</b> (le vent le plus fort sur 3 secondes), pas le vent moyen.</li>
+<li>La station et sa <b>distance</b> de votre adresse : c'est la station la plus proche qui compte pour le seuil légal.</li>
+<li>La <b>date</b> en heure de Bruxelles, et la veille et le lendemain : une tempête passe souvent minuit.</li>
+<li>Votre contrat : beaucoup d'assureurs interviennent dès {LOWER_KMH} km/h, et le seuil légal prévoit aussi le cas de
+dégâts comparables à des bâtiments voisins.</li></ul>
+<p>{BRAND} n'est pas affilié à l'IRM. Le relevé n'est ni une attestation officielle ni une expertise.</p>""", f"""
+<p class="lede">Na een storm legt uw verzekeraar de windstoot van het dichtstbijzijnde KMI-station naast {THRESHOLD_KMH}
+km/u, de drempel van het koninklijk besluit van 24 december 1992. Het KMI levert een betalend attest van die meting af:
+€ {RMI_PRICE_EUR} excl. btw, aan te vragen per e-mail. Sinds 1 oktober 2026 geeft het die informatie niet meer gratis
+via de telefoon.</p>
+<h2>Wat veranderde op 1 oktober 2026</h2>
+<p>De dienst 'Meteorologische en Klimatologische Inlichtingen' van het KMI is niet meer telefonisch bereikbaar. U kunt
+dus niet meer bellen om gratis de maximale windsnelheid op een plaats te kennen. Het KMI verwijst naar zijn open data of
+naar zijn betalend attest (zie de {rmi}).</p>
+<h2>Drie manieren om de windstoot te krijgen</h2>
+<ol><li><b>Gratis, zelf doen:</b> de metingen van alle stations staan op {od}. U zoekt de stations bij het adres,
+downloadt hun reeksen, rekent m/s om naar km/u en leest de hoogste windstoot van de dag af.</li>
+<li><b>Het attest van het KMI:</b> stuur een e-mail naar clim_info@meteo.be (of een brief) met uw naam, uw adres en,
+indien van toepassing, uw btw-nummer. Het kost € {RMI_PRICE_EUR} excl. btw. Dat is het officiële document, als uw
+verzekeraar het eist.</li>
+<li><b>Ons rapport:</b> de windstoot van het dichtstbijzijnde KMI-station en van alle stations in de buurt, met hun
+afstand, richting en het uur van de windstoot, naast {THRESHOLD_KMH} en {LOWER_KMH} km/u, voor {price}, klaar in
+ongeveer een minuut. Het is geen attest van het KMI, maar een lezing van zijn open data
+(<a href="{method_}">methode</a>).</li></ol>
+<h2>Welke kiezen?</h2>
+<ul><li><b>U weet niet of de wind boven {THRESHOLD_KMH} km/u kwam:</b> begin met de <a href="{check}">gratis
+controle</a>. Die zegt of het dichtstbijzijnde station de drempel haalde.</li>
+<li><b>U wilt een document bij uw schadeaangifte:</b> het <a href="{order}">rapport</a> geeft de meting, het station,
+de afstand en het uur, met de bron van elk cijfer.</li>
+<li><b>De verzekeraar eist het attest van het KMI, of het dossier gaat naar de rechter:</b> vraag het attest aan bij het
+KMI. Het rapport vertelt u vooraf wat het zal tonen.</li></ul>
+<h2>Wat u in de meting controleert</h2>
+<ul><li>De <b>windstoot</b> (de sterkste wind over 3 seconden), niet de gemiddelde wind.</li>
+<li>Het station en zijn <b>afstand</b> tot uw adres: voor de wettelijke drempel telt het dichtstbijzijnde station.</li>
+<li>De <b>datum</b> in Brusselse tijd, en de dag ervoor en erna: een storm loopt vaak over middernacht.</li>
+<li>Uw polis: veel verzekeraars komen al tussen vanaf {LOWER_KMH} km/u, en de wettelijke regel voorziet ook vergelijkbare
+schade aan gebouwen in de buurt.</li></ul>
+<p>{BRAND} is niet verbonden aan het KMI. Het rapport is geen officieel attest en geen expertise.</p>""", f"""
+<p class="lede">After a storm, your insurer compares the gust measured at the nearest RMI station with {THRESHOLD_KMH}
+km/h, the threshold in the Royal Decree of 24 December 1992. The RMI issues a paid certificate of that reading:
+€{RMI_PRICE_EUR} excluding VAT, requested by email. Since 1 October 2026 it no longer gives this information free by
+phone.</p>
+<h2>What changed on 1 October 2026</h2>
+<p>The RMI's "Meteorological and Climatological Information" service can no longer be reached by phone, so you can no
+longer call to get the maximum wind speed at a place for free. The RMI points to its open data or its paid certificate
+(see the {rmi}).</p>
+<h2>Three ways to get the gust</h2>
+<ol><li><b>Free, do it yourself:</b> every station's readings are published on {od}. You find the stations near the
+address, download their series, convert m/s to km/h and read the day's highest gust.</li>
+<li><b>The RMI's certificate:</b> email clim_info@meteo.be (or write) with your name, your address and, if you have one,
+your VAT number. It costs €{RMI_PRICE_EUR} excluding VAT. This is the official document, if your insurer requires it.</li>
+<li><b>Our report:</b> the gust at the nearest RMI station and at every nearby station, with their distance, direction
+and the time of the gust, against {THRESHOLD_KMH} and {LOWER_KMH} km/h, for {price}, in about a minute. It is not an RMI
+certificate but a reading of its open data (<a href="{method_}">method</a>).</li></ol>
+<h2>Which one?</h2>
+<ul><li><b>You don't know whether the wind passed {THRESHOLD_KMH} km/h:</b> start with the <a href="{check}">free
+check</a>. It tells you whether the nearest station passed the threshold.</li>
+<li><b>You want a document to attach to your claim:</b> the <a href="{order}">report</a> gives the reading, the station,
+the distance and the time, with the source of every figure.</li>
+<li><b>The insurer requires the RMI's certificate, or the case goes to court:</b> ask the RMI for it. The report tells
+you beforehand what it will show.</li></ul>
+<h2>What to check in the reading</h2>
+<ul><li>The <b>gust</b> (the strongest wind over 3 seconds), not the average wind.</li>
+<li>The station and its <b>distance</b> from your address: the legal threshold uses the nearest station.</li>
+<li>The <b>date</b> in Brussels time, and the day before and after: storms often cross midnight.</li>
+<li>Your policy: many insurers pay from {LOWER_KMH} km/h, and the legal rule also covers comparable damage to nearby
+buildings.</li></ul>
+<p>{BRAND} is not affiliated with the RMI. The report is not an official certificate or an expert opinion.</p>""")

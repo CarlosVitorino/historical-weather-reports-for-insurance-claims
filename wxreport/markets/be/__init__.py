@@ -37,6 +37,7 @@ PATHS = {
     "order": {"fr": "/be/commande", "nl": "/be/nl/bestellen", "en": "/be/en/order"},
     "check": {"fr": "/be/verifier", "nl": "/be/nl/controleren", "en": "/be/en/check"},
     "method": {"fr": "/be/methode", "nl": "/be/nl/methode", "en": "/be/en/method"},
+    "attest": {"fr": "/be/attestation-irm-tempete", "nl": "/be/nl/attest-kmi-storm", "en": "/be/en/rmi-storm-certificate"},
     "terms": {"fr": "/be/conditions", "nl": "/be/nl/voorwaarden", "en": "/be/en/terms"},
     "privacy": {"fr": "/be/confidentialite", "nl": "/be/nl/privacy", "en": "/be/en/privacy"},
     "legal": {"fr": "/be/mentions-legales", "nl": "/be/nl/wettelijke-vermeldingen", "en": "/be/en/legal-notice"},
