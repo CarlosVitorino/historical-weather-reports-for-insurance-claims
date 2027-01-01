@@ -164,7 +164,7 @@ def loading_body(h1: str, trail: list, price: str, lang: str, where_: str | None
 
 
 # -- index -----------------------------------------------------------------------------------------------------------
-def index_page(days: list[Day], price: str, lang: str) -> tuple[str, str, str]:
+def index_page(days: list[Day], price: str, lang: str, now: str = "") -> tuple[str, str, str]:
     """(title, description, body)."""
     t, f = tx(lang), Fmt(lang)
     if not days:
@@ -201,7 +201,7 @@ def index_page(days: list[Day], price: str, lang: str) -> tuple[str, str, str]:
                     for town, n in sorted(counts, key=lambda x: x[0].name(lang)))
     body = f"""<div class="page sr-wrap">{crumbs([*trail_home(lang)[:1], (trail_home(lang)[1][0], None)], lang)}
 <header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p><h1>{t(f"Les tempêtes en Belgique depuis {first}", f"Stormen in België sinds {first}", f"Storms in Belgium since {first}")}</h1><p class="lede">{lede}</p></header>
-<section class="sr-record">{record}</section>
+{now}<section class="sr-record">{record}</section>
 <section class="sr-block"><h2>{t("Par commune", "Per gemeente", "By town")}</h2>
 <p class="sr-note">{t(f"Le chiffre : les jours où la station de l&#39;IRM la plus proche de la commune a atteint {THRESHOLD_KMH} km/h.", f"Het cijfer: de dagen waarop het KMI-station het dichtst bij de gemeente {THRESHOLD_KMH} km/u haalde.", f"The number: days on which the RMI station nearest the town reached {THRESHOLD_KMH} km/h.")}</p>
 <ul class="sr-chips">{chips}</ul></section>
@@ -356,8 +356,8 @@ def days_list(town: Town, tds: list[TownDay], sel: TownDay, lang: str) -> str:
             f'aria-label="{t("Fermer", "Sluiten", "Close")}" hidden>×</button></h2><div class="sr-dscroll">{groups}</div></nav>')
 
 
-def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str | None = None, loading: bool = False
-              ) -> tuple[str, str, str, bool]:
+def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str | None = None, loading: bool = False,
+              now: str = "") -> tuple[str, str, str, bool]:
     """(title, description, body, has storm days). loading: the history is still being read, so say so."""
     t, f = tx(lang), Fmt(lang)
     if loading:
@@ -375,7 +375,7 @@ def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str 
     if not tds:
         body = (f'<div class="page sr-wrap">{crumbs(trail, lang)}<header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p>'
                 f'<h1>{h1}</h1><p class="lede">{t(f"Aucune station de l&#39;IRM proche de {name} n&#39;a mesuré {THRESHOLD_KMH} km/h depuis {first}.", f"Geen KMI-station bij {name} mat {THRESHOLD_KMH} km/u sinds {first}.", f"No RMI station near {name} has measured {THRESHOLD_KMH} km/h since {first}.")}</p></header>'
-                f'{cta(lang, price, where_=town.name(lang))}{near_block}{sources(lang)}</div>')
+                f'{now or cta(lang, price, where_=town.name(lang))}{near_block}{sources(lang)}</div>')
         return h1, "", body, False
     sel = next((x for x in tds if x.day.day.isoformat() == selected), tds[0])
     rule_days = [x for x in tds if x.rule_met]
@@ -399,7 +399,7 @@ def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str 
         (t("Dernière tempête", "Laatste storm", "Latest storm"), f.date(tds[0].day.day), kmh(tds[0].nearest["kmh"], lang))])
     body = f"""<div class="page sr-wrap">{crumbs(trail, lang)}
 <header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p><h1>{h1}</h1><p class="lede">{lede}</p></header>
-<section class="sr-record" aria-label="{name}"><p class="sr-rk">{name} {t("depuis", "sinds", "since")} {first}</p>{record}</section>
+{now}<section class="sr-record" aria-label="{name}"><p class="sr-rk">{name} {t("depuis", "sinds", "since")} {first}</p>{record}</section>
 <div class="sr-work">{storm_panel(town, tds, sel, price, lang)}
 {days_list(town, tds, sel, lang)}</div>
 {near_block}{sources(lang)}</div>

@@ -870,7 +870,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .st-do{background:#f7f9fb}.st-do ul{margin:0 0 12px;padding-left:18px;font-size:.95rem;line-height:1.65}.st-do .fine{margin-top:auto;font-size:.84rem}
 .st-hook{background:var(--amber-50);border-color:#f3d7a6}.st-hook p{font-size:.95rem}.st-hook>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:auto;padding-top:12px}
 .st-hook .btn{margin:0}.st-hook .fine{font-size:.84rem}.st-hook:only-child{grid-column:1/-1}
-.st-next{margin-top:18px}.st-next h3{margin:0}.st-next .st-warn{margin-top:4px}
+.st-more{padding-top:14px}.st-next{margin-top:18px}.st-next h3{margin:0}.st-next .st-warn{margin-top:4px}
 .st-own{margin-top:16px;font-size:.92rem}.st-own summary{cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .st-own div{margin-top:10px;display:grid;gap:8px;max-width:var(--measure)}
 .sr-pb>.qcbox{margin-top:22px}

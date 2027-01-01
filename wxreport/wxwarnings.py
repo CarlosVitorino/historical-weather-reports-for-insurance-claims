@@ -35,6 +35,7 @@ from .usmap import UA, ZoneShapes, svg_path
 log = logging.getLogger(__name__)
 
 REFRESH = 15 * 60
+US_REFRESH = 5 * 60      # many US warnings (tornado, thunderstorm) last less than an hour
 ENDED_KEEP = timedelta(days=3)
 NWS_URL = "https://api.weather.gov/alerts/active?status=actual&message_type=alert,update"
 # The last days' alerts, for the Ended view: the active feed drops a warning once it ends, so warnings that ended
@@ -148,6 +149,23 @@ def summary(text: str | None, nws: bool = False, limit: int = 300) -> str:
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
 
 
+def _first(p: dict, name: str) -> str:
+    return ((p.get("parameters") or {}).get(name) or [""])[0]
+
+
+def nws_extra(f: dict) -> dict:
+    """What a storm page adds to an alert: the outline the NWS drew (tornado, thunderstorm, flash flood warnings), as
+    [lat, lon] points, and the gust (mph) and hail (inches) it warns of."""
+    out, g = {}, f.get("geometry") or {}
+    if g.get("type") == "Polygon" and g.get("coordinates"):
+        out["shape"] = [[round(lat, 3), round(lon, 3)] for lon, lat in g["coordinates"][0]]
+    if m := re.search(r"\d+", _first(f["properties"], "maxWindGust")):
+        out["gust"] = int(m.group())
+    if (m := re.search(r"\d*\.?\d+", _first(f["properties"], "maxHailSize"))) and float(m.group()) > 0:
+        out["hail"] = m.group()
+    return out
+
+
 def parse_nws(data: dict) -> list[dict]:
     """api.weather.gov alerts GeoJSON → one row per warning and state (a multi-state warning lists in each)."""
     out = []
@@ -179,7 +197,7 @@ def parse_nws(data: dict) -> list[dict]:
                 # The zone's forecast page shows each hazard in force there, with a link to its full text.
                 "url": f"https://forecast.weather.gov/MapClick.php?zoneid={zz[0]}"
                        if (zz := [z for z in zones if z.startswith(st) and z[2] == "Z"]) else office,
-            })
+            } | nws_extra(f))
     return out
 
 
@@ -418,6 +436,7 @@ class Warnings:
             fresh = old["active"]
         else:
             old["ok"] = True
+            old["checked"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         active, ended_now = by_end(fresh, now)
         _, ended_prev = by_end(old["active"], now)   # left the feed after their end time
         keep_from = (now - ENDED_KEEP).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -433,14 +452,15 @@ class Warnings:
         return tuple(sorted((r["id"], r["level"], r["ends"] or "") for tab in ("us", "eu")
                             for r in self.state[tab]["active"]))
 
-    def refresh(self, now: datetime | None = None) -> dict:
+    def refresh(self, now: datetime | None = None, europe: bool = True) -> dict:
+        """Read the feeds again. europe=False: the US only, between two full rounds."""
         now = now or datetime.now(timezone.utc)
         try:
             us = self.fetch_us()
         except (requests.RequestException, ValueError):
             log.warning("warnings: NWS unavailable")
             us = None
-        eu, status = self.fetch_eu()
+        eu, status = self.fetch_eu() if europe else (None, None)
         history = None
         if self._history_at is None or now - self._history_at >= NWS_HISTORY_EVERY:
             try:
@@ -451,11 +471,14 @@ class Warnings:
         with self.lock:
             before = self.signature()
             self.merge("us", us, now, history)
-            self.merge("eu", eu, now)
-            self.state["eu"]["countries"] = status
-            self.state["updated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if europe:
+                self.merge("eu", eu, now)
+                self.state["eu"]["countries"] = status
+            stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if europe:                                 # the time the warnings pages give for both maps
+                self.state["updated"] = stamp
             if self.signature() != before or not self.state.get("changed"):
-                self.state["changed"] = self.state["updated"]
+                self.state["changed"] = stamp
             self._payloads = {}
         for r in self.state["us"]["active"] + self.state["us"]["ended"]:   # shapes for new zones, cached on disk
             for z in r["zones"]:
@@ -484,6 +507,8 @@ class Warnings:
                 for t in ("us", "eu"):
                     rows = {k: [r for r in self.state[t][k] if not region or r["region"] == region]
                             if not tab or t == tab else [] for k in ("active", "ended")}
+                    if t == "us":                      # outlines are for the storm pages (markets/us/live.py)
+                        rows = {k: [{f: x for f, x in r.items() if f != "shape"} for r in v] for k, v in rows.items()}
                     if tab == "eu" and not region:     # warning shapes are drawn on a country's own map only
                         rows = {k: [{f: x for f, x in r.items() if f != "poly"} for r in v] for k, v in rows.items()}
                     out[t] = self.state[t] | rows
@@ -498,12 +523,16 @@ class Warnings:
 
     def start(self) -> threading.Thread:
         def loop():
+            europe_at = None
             while True:
+                due = europe_at is None or time.monotonic() - europe_at >= REFRESH - US_REFRESH / 2
+                if due:
+                    europe_at = time.monotonic()
                 try:
-                    log.info("warnings: %s", self.refresh())
+                    log.info("warnings: %s", self.refresh(europe=due))
                 except Exception:  # noqa: BLE001 — a source down or a bad feed: the next tick retries
                     log.exception("warnings refresh failed")
-                time.sleep(REFRESH)
+                time.sleep(US_REFRESH)
         t = threading.Thread(target=loop, name="warnings", daemon=True)
         t.start()
         return t

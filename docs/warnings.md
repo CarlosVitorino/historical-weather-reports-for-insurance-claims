@@ -96,3 +96,17 @@ Decided by the founder on 2026-12-18, from the plan "Warnings page: SEO and go-l
   end) changed, not the 15-minute fetch time.
 - **Never an empty shell**: with no warning in force the page says so, and every page links to the storm records
   (US storm reports, French storm pages).
+
+## On the US and Belgian storm pages
+
+The same "right now" block opens the US city and state pages and the Belgian town pages and index
+(`wxreport/nowblock.py`, fed by `markets/us/live.py` and `markets/be/live.py`; tests in `tests/test_now_block.py`).
+It reads the warnings already collected for the warnings pages: no new source, page or cost.
+
+- **US**: a city gets the alerts naming its county or forecast zone (`data/us_city_zones.csv`, built by
+  `scripts/make_us_city_zones.py`; run it again when a city is added). When the NWS drew an outline (tornado,
+  thunderstorm, flash flood), the outline must also reach the city's radius. The US feed is read every 5 minutes
+  (`US_REFRESH`), Europe every 15. Advice is from weather.gov/safety. A Watch never gives "take shelter" advice.
+- **Belgium**: a town gets its province's RMI warnings, plus the coast's for Ostend and Knokke-Heist, in the page's language.
+- A storm that has passed stays in the title for 3 days, dated by its own day.
+- If our last reading is over 40 minutes old, the block says nothing about warnings.

@@ -15,11 +15,12 @@ from ...fulfil import order_dir
 from ...geo import distance_mi
 from ...markets import US, home_alternates
 from ... import orders
+from ...nowblock import utcnow
 from ...orders import EMAIL
 from ...snapshot import Snapshot, SourceUnavailable
 from ...timewin import local_day, timezone_for
 from . import check as us_check, checkdata, content as us_content, legal as us_legal, report_pages, reporttypes
-from . import seo as us_seo, site as us_site, storm_pages, storms
+from . import live as us_live, seo as us_seo, site as us_site, storm_pages, storms
 from . import geocode as us_geocode
 from .geocode import AddressNotFound, find, locate, where
 from .report import MIN_DATE
@@ -187,7 +188,9 @@ def register(app: FastAPI, ctx) -> None:
             description = ("When did hail or a tornado hit your city? Dates, hail sizes and places of storm reports "
                            f"near US cities since {storms.HISTORY_FROM}, from NWS and NOAA records.")
         body = storm_pages.storm_index(path, heading, lede, [(n, p) for n, p in trail], table,
-                                       in_state[0][0].state_name if state else "")
+                                       in_state[0][0].state_name if state else "",
+                                       us_live.now_card(warnings.state, us_site.PRICE, utcnow(), *in_state[0], state_page=True)
+                                       if state and not tq.filtered else "")
         crumbs = [(n, p or path) for n, p in trail]
         return storm_page_response(title, body, path, crumbs, description, index=not tq.filtered)
 
@@ -222,7 +225,8 @@ def register(app: FastAPI, ctx) -> None:
         selected = next((d for d in days if d["day"].isoformat() == day), None) if day else days[0]
         if selected is None:
             return RedirectResponse(city.path, status_code=303)
-        body = storm_pages.city_page(city, days, selected, also, nearby, storm_db.get_meta("synced"))
+        body = storm_pages.city_page(city, days, selected, also, nearby, storm_db.get_meta("synced"),
+                                     us_live.now_card(warnings.state, us_site.PRICE, utcnow(), city, days))
         return storm_page_response(
             storm_pages.city_title(city, days), body, city.path,
             [("Home", "/"), ("Storm Reports", sr), (city.state_name, f"{sr}/{state}"), (city.name, city.path)],

@@ -384,12 +384,12 @@ def storm_table(path: str, tq: TableQuery, rows: list[tuple[City, dict]], cities
     return form + count + table + nav
 
 
-def storm_index(path: str, heading: str, lede: str, trail: list, table: str, where: str = "") -> str:
+def storm_index(path: str, heading: str, lede: str, trail: list, table: str, where: str = "", now: str = "") -> str:
     return f"""<div class="page sr-wrap">{crumbs(trail)}
 <header class="sr-intro"><p class="eyebrow">Storm Reports</p><h1>{escape(heading)}</h1>
 <p class="lede">{lede}</p></header>
-<section class="sr-block sr-tbl">{table}</section>
-{cta(where=where)}{claim_guides()}{SOURCES_NOTE}</div>"""
+{now}<section class="sr-block sr-tbl">{table}</section>
+{"" if now else cta(where=where)}{claim_guides()}{SOURCES_NOTE}</div>"""
 
 
 # -- city page -------------------------------------------------------------------------------------
@@ -481,8 +481,8 @@ def storm_days_list(city: City, days: list[dict], selected: dict) -> str:
 
 
 def city_page(city: City, days: list[dict], selected: dict, also: dict[date, list[City]], nearby: list[City],
-              synced: str | None) -> str:
-    """The city's record (fixed), then a workspace: the list of storm days and the picked day as a card."""
+              synced: str | None, now: str = "") -> str:
+    """What is happening now (live.py), the city's record (fixed), then a workspace: the list of storm days and the picked day as a card."""
     big = max((d for d in days if d["max_hail"]), key=lambda d: (d["max_hail"], d["day"]), default=None)
     hail_days = sum(1 for d in days if (d["max_hail"] or 0) >= HAIL_MIN_IN)
     tornado_days = sum(1 for d in days if d["n_tornado"])
@@ -504,7 +504,7 @@ def city_page(city: City, days: list[dict], selected: dict, also: dict[date, lis
                                         (city.state_name, f"{SECTION}/{city.state.lower()}"), (city.name, None)])}
 <header class="sr-intro"><p class="eyebrow">Storm Reports · {escape(city.state_name)}</p>
 <h1>{escape(city.label)} hail storm history</h1><p class="lede">{lede}</p></header>
-<section class="sr-record" aria-label="{escape(city.name)} since {first_year}"><p class="sr-rk">{escape(city.name)} since
+{now}<section class="sr-record" aria-label="{escape(city.name)} since {first_year}"><p class="sr-rk">{escape(city.name)} since
 {first_year}<span> · within {city.radius_mi:.0f} mi of the center</span></p>{record}</section>
 <div class="sr-work">{storm_panel(city, days, selected, also.get(selected["day"], []), synced)}
 {storm_days_list(city, days, selected)}</div>

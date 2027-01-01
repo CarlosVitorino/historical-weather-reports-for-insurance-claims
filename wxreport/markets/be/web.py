@@ -19,10 +19,11 @@ from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
 from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
+from ...nowblock import utcnow
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)
-from . import check as be_check, guides, site as be_site, storm_pages, storms
+from . import check as be_check, guides, live as be_live, site as be_site, storm_pages, storms
 from .market import MARKET
 
 UPDATED = date(2026, 12, 24)
@@ -434,7 +435,8 @@ def register(app: FastAPI, ctx) -> None:
         def view(request: Request):
             log_view(request)
             days = storm_days()
-            title, description, body = storm_pages.index_page(days, prices[lang], lang)
+            title, description, body = storm_pages.index_page(
+                days, prices[lang], lang, be_live.now_card(warnings.state, days, lang, prices[lang], utcnow()))
             return page(f"{title} — {BRAND}", body, lang, url=f"{base}{storm_pages.section(lang)}", index=bool(days),
                         map_assets=True, description=description, here=alt("storms"),
                         alternates_=alternates(base, "storms"))
@@ -462,8 +464,9 @@ def register(app: FastAPI, ctx) -> None:
                 raise HTTPException(404)
             log_view(request)
             jour = request.query_params.get("jour")
+            now = be_live.now_card(warnings.state, days, lang, prices[lang], utcnow(), town, storms.town_days(town, days))
             title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour,
-                                                                       loading=not storm_store.ready)
+                                                                       loading=not storm_store.ready, now=now)
             here = {x: storm_pages.town_path(town, x) for x in LANGS}
             return page(f"{title} — {BRAND}", body, lang, url=f"{base}{here[lang]}", map_assets=True,
                         index=any_days and not jour, description=description,
