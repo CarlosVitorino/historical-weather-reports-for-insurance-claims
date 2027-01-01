@@ -883,6 +883,18 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .vr-verdict b{display:block;color:var(--ink);font-size:1.2rem;letter-spacing:-.02em}
 .vr-verdict span{color:var(--body);font-size:.98rem}
 .vr-wind{background:var(--amber-50);border-color:#f3d7a6}.vr-wind .dot{background:var(--amber);box-shadow:0 0 0 5px rgba(242,169,59,.2)}
+/* Under a yes verdict: what it means for a claim, three steps, the report button (check.Result.claim). */
+section.vr-claim{margin:0 0 18px;padding:18px 20px;background:#fff;border:1px solid var(--rule);border-left:4px solid var(--amber);
+  border-radius:var(--r-lg);display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:center}
+.vr-claim>*{grid-column:1}
+.vr-claim>.btn{grid-column:2;grid-row:1/5}
+.vr-claim h2{margin:0 0 4px;font-size:1.12rem;letter-spacing:-.01em;color:var(--ink)}
+.vr-claim>p{margin:0 0 12px;color:var(--body);font-size:.96rem;line-height:1.5}
+.vr-claim ol{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-wrap:wrap;gap:8px 24px}
+.vr-claim li{counter-increment:s;display:flex;gap:10px;align-items:center;font-size:.94rem;color:var(--ink)}
+.vr-claim li::before{content:counter(s);flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;
+  background:var(--amber-50);border:1px solid #f3d7a6;color:var(--amber-ink);font:600 .78rem/1 var(--mono)}
+.vr-claim .fine{margin:10px 0 0;color:var(--muted);font-size:.82rem;line-height:1.45}
 .vr-calm{background:var(--green-50);border-color:#cfe6d9}.vr-calm .dot{background:var(--green);box-shadow:0 0 0 5px rgba(31,122,77,.15)}
 .vr-none{background:var(--navy-100);border-color:#d3dde8}.vr-none .dot{background:var(--navy-700);box-shadow:0 0 0 5px rgba(28,53,84,.12)}
 .vr-days-w h2{margin:0 0 8px;font:500 .7rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
@@ -966,6 +978,9 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
   .vr-verdict{margin:16px 0 14px;padding:14px 16px;gap:12px}
   .vr-verdict b{font-size:1.08rem;line-height:1.3;margin-bottom:4px}
   .vr-verdict span{display:block;font-size:.92rem;line-height:1.45}
+  section.vr-claim{padding:16px;margin-bottom:16px;display:block}
+  .vr-claim ol{display:grid;margin-bottom:16px}
+  .vr-claim .btn{display:block;width:100%;text-align:center;box-sizing:border-box}
   .vr-wrap:has(.vr-doc) .vr-head>p:last-child{display:none}   /* the date and sources are on the preview */
   .vr-grid{grid-template-columns:minmax(0,1fr);gap:16px}
   .vr-doc-top{padding:11px 16px}

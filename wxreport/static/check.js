@@ -155,13 +155,19 @@ window.weReadDay = function (text, locale) {
     var bar = document.querySelector(".vr-sticky"), buy = document.querySelector(".vr-buy [data-check-order]");
     if (!bar || !buy || bar.dataset.ready || !("IntersectionObserver" in window)) return;
     bar.dataset.ready = "1";
-    var away = false, typing = false;
+    var away = false, typing = false, seen = {};
+    // The claim card's button (under a yes verdict) counts too: the bar only shows when no report button is in view.
+    var buttons = document.querySelectorAll(".vr-claim [data-check-order], .vr-buy [data-check-order]");
     function show() {
       var on = away && !typing;
       bar.hidden = !on;
       document.body.classList.toggle("vr-bar-on", on);
     }
-    new IntersectionObserver(function (es) { away = !es[0].isIntersecting; show(); }).observe(buy);
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { seen[e.target.getAttribute("data-where") || "card"] = e.isIntersecting; });
+      away = !Object.keys(seen).some(function (k) { return seen[k]; }); show();
+    });
+    Array.prototype.forEach.call(buttons, function (b) { io.observe(b); });
     document.addEventListener("focusin", function (e) { if (e.target.matches("input,select,textarea")) { typing = true; show(); } });
     document.addEventListener("focusout", function () { typing = false; setTimeout(show, 50); });
   }

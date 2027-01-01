@@ -86,6 +86,9 @@ class Result:
     first_row: tuple[str, str, str] | None = None   # (headline, where, meta) of the strongest item, time withheld
     more_rows: int = 0              # how many more items the report lists
     kind: str = ""                  # the claim type the answer points to (the order form's type), if any
+    # What a yes means for a claim, one or two sentences (which cover usually pays, a deadline if one applies). Only
+    # where the data says yes; it never promises a payout: we know the weather, not the damage or the policy.
+    claim: str = ""
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,11 @@ class Page:
     locked: str = "In the report"   # under each tile, in place of the station and distance
     locked_note: str = "The measured values, the stations and their distance from the address are in the report."
     day_check: str = "Check this day"   # a neighbouring day's link, in place of its figures
+    # The claim card under a yes verdict (Result.claim): a question, the claim line, three steps, the report button.
+    claim_title: str = "Damage at your home that day?"
+    claim_steps: tuple[str, str, str] = ("Take photos of the damage", "Report it to your insurer",
+                                         "Attach the weather report for your address")
+    claim_note: str = "The report shows the weather at your address. Your insurer decides on the damage and the cover."
 
 
 PLACEHOLDER_ROWS = [("000 km/h", "Station name · 00 km", "00 m"), ("000 km/h", "Station name · 00 km", "00 m"),
@@ -169,9 +177,14 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
            f'<a class="btn btn-amber" href="{href}" data-check-order data-level="{r.level}" data-where="bar">'
            f'{escape(p.bar_button)}</a></div>')
     grid = f'<div class="vr-grid">{card}{buy}</div>' if card else buy
+    steps = "".join(f"<li>{escape(x)}</li>" for x in p.claim_steps)
+    claim = (f'<section class="vr-claim" aria-labelledby="vr-claim-h"><h2 id="vr-claim-h">{escape(p.claim_title)}</h2>'
+             f'<p>{escape(r.claim)}</p><ol>{steps}</ol><a class="btn btn-amber" href="{href}" data-check-order '
+             f'data-level="{r.level}" data-where="claim">{escape(p.buy_button)}</a>'
+             f'<p class="fine">{escape(p.claim_note)}</p></section>' if r.claim else "")
     text = r.text or ("" if r.level == "none" else p.locked_note)
     body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(text)}</span></div></div>
-{grid}{days}
+{claim}{grid}{days}
 <details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>{bar}"""
     return body if address is None else _head(address, p) + f'<div class="vr-body">{body}</div></div>'
 

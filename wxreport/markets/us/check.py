@@ -237,7 +237,11 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
         first = (f"{gust:.0f} mph gust", f"{_st(gst)} · {_mi(gst)} of the address",
                  f"Station {gst.icao or gst.id}")
     more = (s["n"] + len(w["stations"]) - 1) if first else 0
-    return Result(level, title, text, tiles, days, first, more)
+    r = Result(level, title, text, tiles, days, first, more)
+    if level == "storm":    # what a yes means for a claim (check.Result.claim): no promise, no state deadline
+        r.claim = ("Roof, siding, windows, car: homeowners and comprehensive auto policies usually cover wind and hail, "
+                   "often with a separate deductible. Report it promptly: deadlines vary by state and policy.")
+    return r
 
 
 US_PAGE = Page(
@@ -250,7 +254,8 @@ US_PAGE = Page(
                 "Dated, sourced from NOAA and NWS, ready to send"],
     buy_button="", buy_fine="Address and date already filled in: only your email is left. This free check is not a "
     "weather report.", sample="View a sample", sample_href="/#sample", again="Check another address or date",
-    days_label="Neighbouring days")
+    days_label="Neighbouring days",
+    claim_note="The report shows the weather at your address. Your insurer decides on the damage and the coverage.")
 
 
 # -- the US hooks: the homepage hero, the storm pages, the guides ---------------------------------------------------
@@ -266,9 +271,10 @@ def us_box(price: str, day: date | None = None, where: str = "", kind: str = "",
     f = form(US_PATH, US_WORDS, "/api", day=day, kind=kind, variant="box", max_day=date.today() - timedelta(days=1),
              address_label="Your address" if day else "", address_ph="Your address")
     if day:
-        return box("Was your property in this storm?",
-                   f"Enter your address: we tell you for free whether this storm reached it on {day:%B} {day.day}, "
-                   f"{day.year}. The measurements and storm reports, with their distance, are in the {price} report.", f, f"Your address on {day:%b} {day.day}?" if sticky else "", "Check for free")
+        # A storm day: the question is whether the visitor had damage, and which cover usually pays for it.
+        return box(f"Damage at your home on {day:%B} {day.day}?",
+                   "Homeowners policies usually cover wind and hail. Check for free whether this storm reached your "
+                   "address.", f, f"Damage on {day:%b} {day.day}?" if sticky else "", "Check for free")
     return box(f"Check one address{' in ' + where if where else ''} on one date",
                f"Free: whether hail, damaging wind or a storm was reported or measured near it that day. The "
                f"full report, hour by hour with warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky

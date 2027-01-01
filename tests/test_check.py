@@ -267,3 +267,38 @@ def test_result_previews_the_report_and_keeps_a_bar_for_phones():
     assert "61 mph" not in html and "KDCA" not in html and "00 mph" in doc and "In the report" in doc
     assert html.count("data-check-order") == 2 and 'data-where="bar"' in html and '<div class="vr-sticky" hidden>' in html
     assert html.index('class="vr-buy') < html.index('class="vr-sticky"')        # check_result reads the first button
+
+
+def test_claim_card_only_under_a_yes(fr_client, us_client):
+    """A yes verdict gets a card on what it means for a claim: which cover usually pays, three steps, the report
+    button. It never promises a payout, and the French deadline shows only for recent dates."""
+    r = fr_client.get("/fr/verifier", params={"address": "x", "date": "2023-11-02"}).text
+    card = r[r.index('class="vr-claim"'):r.index("</section>", r.index('class="vr-claim"'))]
+    assert "Des dégâts chez vous ce jour-là" in card and "garantie tempête" in card and card.count("<li>") == 3
+    assert 'data-where="claim"' in card and "votre assureur qui en juge" in card
+    assert "5 jours ouvrés" not in card                      # 2023: the declaration deadline is long past
+    assert r.index('class="vr-verdict') < r.index('class="vr-claim"') < r.index('class="vr-buy')
+    for promise in ("droit à", "indemnisation", "entitled"):
+        assert promise not in card
+    calm = fr_client.get("/fr/verifier", params={"address": "x", "date": "2023-06-10"}).text
+    assert 'class="vr-claim"' not in calm
+    us = us_client.get("/check", params={"address": "x", "date": "2026-10-21", "lat": PLANO[0], "lon": PLANO[1]}).text
+    assert 'class="vr-claim"' in us and "deadlines vary by state and policy" in us and "the coverage." in us
+    us_calm = us_client.get("/check", params={"address": "x", "date": "2025-01-05", "lat": PLANO[0], "lon": PLANO[1]})
+    assert 'class="vr-claim"' not in us_calm.text
+
+
+def test_fr_claim_deadline_for_recent_dates(tmp_path):
+    day = date(2023, 11, 2)
+    r = fr_check.result(fr_db(tmp_path), *BREST, day, "x", "29", sds=sds_for(STORM), today=day + timedelta(days=3))
+    assert r.level == "storm" and "au moins 5 jours ouvrés" in r.claim
+    r = fr_check.result(fr_db(tmp_path), *BREST, day, "x", "29", sds=sds_for(STORM), today=day + timedelta(days=60))
+    assert r.claim and "jours ouvrés" not in r.claim
+
+
+def test_storm_day_box_asks_about_damage():
+    fr = fr_check.box("fr", "9,99 €", date(2023, 11, 2), kind="tempete", sticky=True)
+    assert "Des dégâts chez vous le 2 novembre 2023" in fr and "garantie tempête" in fr and "Des dégâts le 2 nov." in fr
+    assert "garantie grêle" in fr_check.box("fr", "9,99 €", date(2023, 11, 2), kind="grele")
+    us = us_check.us_box("$9.99", date(2026, 10, 21), sticky=True)
+    assert "Damage at your home on October 21?" in us and "Damage on Oct 21?" in us

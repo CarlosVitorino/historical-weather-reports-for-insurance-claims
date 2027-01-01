@@ -106,6 +106,7 @@ def test_free_check_answers_in_the_page_language(env):
     q = {"address": ADDRESS, "date": DAY, "lat": "51.0536", "lon": "3.7224"}
     r = client.get("/be/en/check/result", params=q)
     assert r.status_code == 200 and "Yes: the nearest RMI station measured more than 100 km/h" in r.text
+    assert 'class="vr-claim"' in r.text and "Every Belgian home fire policy covers storm damage" in r.text
     assert "112 km/h" not in r.text and "Semmerzake" not in r.text
     assert "report_lang=en" in r.text
     assert client.get("/be/verifier", params=q).status_code == 200
