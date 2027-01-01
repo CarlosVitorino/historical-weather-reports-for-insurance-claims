@@ -50,12 +50,6 @@ def at_path(dep_slug: str, town_slug: str) -> Commune | None:
     return _all()["by_path"].get((dep_slug, town_slug))
 
 
-def labelled(label: str, lat: float, lon: float) -> Commune | None:
-    """The commune an email request was made for from its page: same label ("Le Havre (76)"), same point."""
-    return next((c for _, _, c in _all()["list"]
-                 if c.label == label and abs(c.lat - lat) < 1e-3 and abs(c.lon - lon) < 1e-3), None)
-
-
 def search(q: str, limit: int = 7, dep: str = "") -> list[Commune]:
     """Communes whose name starts with q, then those with a word that does; by postcode when q is digits. Largest
     first, after the exact name (a small namesake elsewhere must not hide the town next door: "Évry") and the

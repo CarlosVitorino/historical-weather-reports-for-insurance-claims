@@ -167,10 +167,10 @@ def register(app: FastAPI, ctx) -> None:
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
              alternates=None, lang="fr", alt=None, storm=False):
-        """storm: a storm page, with its line under the name and a quieter order button. alt: this page's French and English addresses, for the header's language switch."""
+        """storm: a storm page, with its line under the name. alt: this page's French and English addresses, for the header's language switch."""
         return HTMLResponse(site.layout(title, body, refresh, description=description or DESCRIPTION[lang],
                                         map_assets=map_assets, url=url, index=index, jsonld=jsonld, lang=lang,
-                                        nav=fr_site.nav(prices[lang], lang, alt, quiet=storm),
+                                        nav=fr_site.nav(prices[lang], lang, alt),
                                         tagline=tr(lang)("La mémoire des tempêtes", "The memory of storms") if storm else "",
                                         footer=fr_site.footer(lang),
                                         home=home(lang), alternates=alternates))
@@ -605,18 +605,11 @@ def register(app: FastAPI, ctx) -> None:
                     jsonld=[crumbs_ld(base, trail)], lang=lang, alt=alt, storm=True,
                     alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
-    def live_blocks(data: dict, dep: str, dep_name: str, lang: str, town=None, days=()) -> tuple[str, str]:
-        """(right now, the strongest storms) for a town, or for a département."""
+    def live_block(dep: str, dep_name: str, lang: str, town=None) -> str:
+        """What is happening now, for a town or a département."""
         now = datetime.now(wind.PARIS)
-        top = live.strongest(db, town, "" if town else dep)
-        storm = live.passing(db, dep, notify.today(), top)
-        if town:
-            own = {d["day"].isoformat() for d in days}
-            href = lambda day: f"{link(town.path, lang)}?jour={day}#storm" if day in own else ""  # noqa: E731
-        else:
-            href = live.national_href({d["day"] for d in data["national"]}, lang)
-        return (live.now_card(live.warnings_now(db, dep, now), storm, now, dep_name, lang, town),
-                live.ranking(top, storm, town.name if town else dep_name, lang, href))
+        storm = live.passing(db, dep, notify.today(), live.town_days(db, town) if town else live.dep_days(db, dep))
+        return live.now_card(live.warnings_now(db, dep, now), storm, now, dep_name, prices[lang], lang, town)
 
     def storm_list(request: Request, dep_slug: str = "", lang: str = "fr"):
         t = tr(lang)
@@ -699,7 +692,7 @@ def register(app: FastAPI, ctx) -> None:
                                f"mesurées par Météo-France près des communes françaises depuis {y}.")
             extra = storm_pages.great_storms(data["national"], lang=lang)
         if dep_slug and not tq.q:
-            now, rank = live_blocks(data, code, dep, lang)
+            now = live_block(code, dep, lang)
             strong = [r for r in live.dep_days(db, code) if round(r["kmh"]) >= wind.STORM_KMH]
             last = max(strong, key=lambda r: r["day"], default=None)
             since = storm_pages.period_start(tq.period, today).isoformat()
@@ -707,7 +700,7 @@ def register(app: FastAPI, ctx) -> None:
             ours = live.dep_stations(db, code)
             stations = [r | {"gust": r["fxi"] * 3.6} for r in (db.day(last["day"]) if last else []) if r["num"] in ours]
             body = storm_pages.dep_page(path, dep, code, trail, tq, rows, [c for c, _ in mine], latest, prices[lang], lang,
-                                        now, rank, stations, tops, last,
+                                        now, stations, tops, last,
                                         {d["day"] for d in data["national"]})
         else:
             banner = storm_pages.banner(db, data["national"], notify.today(), code, dep if dep_slug else "", lang)
@@ -787,15 +780,16 @@ def register(app: FastAPI, ctx) -> None:
         path = link(town.path, lang)
         selected = next((d for d in days if d["day"].isoformat() == jour), None) if jour else next(iter(days), None)
         if selected is None and not days and not jour:
-            pass                     # no storm day since 2020: the page is the ranking of its strongest gusts
+            pass                     # no storm day since 2020: the page says so, with its strongest gust
         elif selected is None:
             return RedirectResponse(path, status_code=303)
         log_view(request)
         others = [c for c, _ in towns if c.insee != town.insee]
         nearby = sorted(others, key=lambda c: distance_km(town.lat, town.lon, c.lat, c.lon))[:6]
         national = {d["day"] for d in data["national"]}
-        now, rank = live_blocks(data, town.dep, town.dep_name, lang, town, days)
-        body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang, now, rank)
+        now = live_block(town.dep, town.dep_name, lang, town)
+        top = None if days else max(live.town_days(db, town), key=lambda d: d["kmh"], default=None)
+        body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang, now, top)
         # ?jour= shows another storm day; same page, so it is canonical to the town and not indexed.
         return storm_response(
             storm_pages.town_title(town, days, lang) + " — Weather Evidence", body, path,

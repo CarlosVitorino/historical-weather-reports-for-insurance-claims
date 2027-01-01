@@ -25,11 +25,16 @@ brief's "no real-time or forecast data".
 
 ## On the French storm pages
 
-Since 2027-01-01 the département and town pages under `/fr/tempetes` open with the same kind of information: the warning
-in force or announced for the département, with its hours (`wxreport/markets/fr/live.py`). It comes from Météo-France's
-own bulletins (Licence Ouverte), read every 20 minutes, not from MeteoAlarm. It shows the bulletin's time, and nothing
-at all when our latest bulletin is over 26 hours old. Live gusts are not shown: the brief's "no real-time data" still
-holds there, and a day's gusts appear the next morning.
+Since 2027-01-01 the département and town pages under `/fr/tempetes` open with one "right now" block
+(`wxreport/markets/fr/live.py`, `now_card`), which answers in this order: which storm is passing and the warning in force
+with its hours; the highest gust or rain the bulletin expects; what to do; damage at home → our free check and report.
+Météo-France's own text for the département is folded below, unchanged. Founder, 2027-01-01: no ranking of past storms,
+technical facts and advice but no news, the report hook always there, and the search for another place at the end.
+
+It comes from Météo-France's own bulletins (`CDP_CARTE_EXTERNE` and `CDP_TEXTES_VIGILANCE`, Licence Ouverte), read every
+20 minutes, not from MeteoAlarm. It shows the bulletin's time, and no warning at all when our latest bulletin is over 26
+hours old. The advice is our short wording of https://vigilance.meteofrance.fr/fr/consequences-conseils. We show no
+live gusts of our own: the brief's "no real-time data" still holds there, and a day's gusts appear the next morning.
 
 ## Sources
 

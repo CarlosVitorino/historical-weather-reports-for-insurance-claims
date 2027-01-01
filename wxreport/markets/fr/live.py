@@ -1,32 +1,56 @@
-"""The top of a French storm page: what is happening now, and how strong it was compared with every storm since 2020.
+"""The top of a French storm page: what is happening now in the département, in one block (now_card).
 
-* **Now** (now_card): the official Météo-France warning in force or announced for the département, with its hours, as
-  the latest bulletin gives it, and the named storm that is passing. Never a forecast of our own.
-* **The ranking** (ranking): the strongest storms measured near a town, or in a département, and where the current one
-  stands once Météo-France has published its measurements (the next morning).
+* The storm that is passing and the official Météo-France warning with its hours, and what the bulletin expects (the
+  highest gust or rain it names, its own text folded below). Republished, never a forecast of our own.
+* What to do, after Météo-France's advice for that warning, and the way to our free check and report.
 
 sync_now() reads the latest bulletin every round of the storm sync (wind.start) into the meta table ("vig_now").
 """
 import json
 import logging
+import re
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from html import escape
 
 import requests
 
-from . import PREFIX, link, tr
+from . import PREFIX, tr
 from . import meteofrance as mf
 from . import notify, vigilance
 from .places import remembered
 from .storms import COMMUNES, Commune, stations_near
-from .wind import HISTORY_FROM, PARIS, WindDB, day_path, lowland, named_for, storm_window
+from .wind import HISTORY_FROM, PARIS, WindDB, lowland, storm_window
 
 log = logging.getLogger("wxreport.markets.fr.live")
 STALE_HOURS = 26            # Météo-France issues at least two bulletins a day: an older one is not "now"
-TOP = 5
 PHENOMENA_EN = {"1": "violent wind", "2": "rain and flooding", "3": "thunderstorms", "4": "river flooding",
                 "5": "snow and ice", "6": "heatwave", "7": "extreme cold", "8": "avalanches", "9": "coastal flooding"}
+ADVICE_URL = "https://vigilance.meteofrance.fr/fr/consequences-conseils"
+# What to do under an orange or red warning: our short wording of Météo-France's advice (ADVICE_URL, read 2027-01-01).
+ADVICE = {
+    "1": [("Limitez vos déplacements", "Travel as little as possible"),
+          ("Rentrez ou attachez ce que le vent peut emporter", "Bring in or tie down what the wind can carry"),
+          ("Attention aux chutes d'arbres et d'objets", "Watch for falling trees and objects"),
+          ("Ne montez pas sur le toit", "Do not go up on the roof")],
+    "2": [("Éloignez-vous des cours d'eau et des points bas", "Keep away from rivers and low ground"),
+          ("Ne prenez jamais une route inondée", "Never drive into a flooded road"),
+          ("Ne descendez pas au sous-sol", "Do not go down to the basement"),
+          ("Mettez vos biens hors d'eau", "Move your belongings above the water")],
+    "3": [("Abritez-vous dans un bâtiment en dur", "Shelter in a solid building"),
+          ("Éloignez-vous des arbres et des cours d'eau", "Keep away from trees and rivers"),
+          ("Évitez de vous déplacer", "Avoid travelling"),
+          ("Évitez le téléphone et les appareils électriques", "Avoid the phone and electrical appliances")],
+    "5": [("Limitez vos déplacements", "Travel as little as possible"),
+          ("Sur la route : équipements spéciaux, vivres et couvertures", "On the road: winter equipment, food and blankets"),
+          ("Groupe électrogène : toujours dehors", "Generator: always outdoors")],
+    "8": [("Ne sortez pas en montagne", "Do not go out in the mountains"),
+          ("Respectez les consignes des stations", "Follow the ski resorts' safety rules")],
+    "9": [("Éloignez-vous des côtes et des estuaires", "Keep away from the coast and estuaries"),
+          ("Ne prenez pas la mer", "Do not go out to sea"),
+          ("Protégez ce qui peut être inondé", "Protect what could be flooded")]}
+ADVICE["4"] = ADVICE["2"]
+RED = [("Restez chez vous", "Stay at home"), ("N'utilisez pas votre voiture", "Do not use your car")]
 COLOUR = {2: ("jaune", "Yellow"), 3: ("orange", "Orange"), 4: ("rouge", "Red")}
 
 
@@ -52,20 +76,62 @@ def read_bulletin(doc: dict) -> dict:
     return {"issued": (doc.get("meta") or {}).get("product_datetime") or p.get("update_time"), "deps": deps}
 
 
+def read_texts(doc: dict) -> dict:
+    """{dep: {phenomenon: {"next": what is expected, "seen": what was observed}, "": {"next": the situation}}}: the
+    département bulletins' own words, unchanged."""
+    out: dict[str, dict] = {}
+    for b in doc["product"].get("text_bloc_items", []):
+        if b.get("bloc_id") != "BULLETIN_DEPARTEMENTAL":
+            continue
+        for g in b.get("bloc_items", []):
+            for item in g.get("text_items", []):
+                for term in item.get("term_items", []):
+                    for sub in term.get("subdivision_text", []):
+                        title, text = sub.get("bold_text", ""), "\n".join(x.strip() for x in sub.get("text", []) if x.strip())
+                        key = ("next" if title.startswith(("Évolution", "Situation générale")) else
+                               "seen" if title.startswith("Observations") and re.search(r"\d", text) else "")
+                        if key and text and g["id"] in ("DEP_SUIVI", "DEP_SITUATION"):
+                            mine = out.setdefault(b["domain_id"], {}).setdefault(item.get("hazard_code") or "", {})
+                            mine[key] = (mine[key] + "\n" if key in mine else "") + text
+    return out
+
+
+def fetch(folder: str) -> dict:
+    """One bulletin: its warnings, and its texts when that file can be read."""
+    def get(name):
+        r = requests.get(f"{folder}/{name}.json", timeout=60, headers={"User-Agent": mf.USER_AGENT})
+        r.raise_for_status()
+        return r.json()
+    b = read_bulletin(get("CDP_CARTE_EXTERNE"))
+    try:
+        b["texts"] = read_texts(get("CDP_TEXTES_VIGILANCE"))
+    except (requests.RequestException, ValueError, KeyError) as e:
+        log.warning("bulletin texts: %s", e)
+    return b
+
+
+def expected(text: str, pid: str) -> str:
+    """The highest gust (km/h) or rain total (mm) a bulletin expects, or "". Only from sentences about gusts or totals."""
+    word, unit = {"1": ("rafale", "km/h"), "2": ("cumul", "mm")}.get(pid, ("", ""))
+    if not word:
+        return ""
+    found = [int(n) for part in re.split(r"(?<=\.)\s|\n", text) if word in part.lower()
+             for n in re.findall(rf"(\d{{2,3}})\s*{unit}", part)]
+    return f"{max(found)} {unit}" if found else ""
+
+
 def sync_now(db: WindDB) -> None:
     """Keep the latest bulletin. Just after midnight the day has none yet: yesterday's last one covers it."""
     today = datetime.now(PARIS).date()
     dirs = vigilance._bulletin_dirs(today) or vigilance._bulletin_dirs(today - timedelta(days=1))
     if not dirs or db.get_meta("vig_now_url") == dirs[-1]:
         return
-    r = requests.get(f"{dirs[-1]}/CDP_CARTE_EXTERNE.json", timeout=60, headers={"User-Agent": mf.USER_AGENT})
-    r.raise_for_status()
-    db.set_meta("vig_now", json.dumps(read_bulletin(r.json())))
+    db.set_meta("vig_now", json.dumps(fetch(dirs[-1])))
     db.set_meta("vig_now_url", dirs[-1])
 
 
 def warnings_now(db: WindDB, dep: str, now: datetime) -> dict | None:
-    """{"issued", "items": [{pid, colour, begin, end, on}]}: in force first, then announced, highest colour first.
+    """{"issued", "texts", "items": [{pid, colour, begin, end, on}]}: in force first, then announced, highest colour first.
     None when we hold no recent bulletin, so the page says nothing rather than "no warning"."""
     raw = db.get_meta("vig_now")
     if not raw:
@@ -79,10 +145,11 @@ def warnings_now(db: WindDB, dep: str, now: datetime) -> dict | None:
         s, e = vigilance._iso(begin), vigilance._iso(end)
         if e > now:
             items.append({"pid": pid, "colour": colour, "begin": s, "end": e, "on": s <= now})
-    return {"issued": issued, "items": sorted(items, key=lambda x: (not x["on"], -x["colour"], x["begin"], x["pid"]))}
+    return {"issued": issued, "texts": b.get("texts", {}).get(dep, {}),
+            "items": sorted(items, key=lambda x: (not x["on"], -x["colour"], x["begin"], x["pid"]))}
 
 
-# -- the strongest storms --------------------------------------------------------------------------------------------
+# -- the measurements ------------------------------------------------------------------------------------------------
 def _daily_top(db: WindDB, nums: list[str]) -> list[dict]:
     """The highest gust of each day among these stations: {day, kmh, station}."""
     if not nums:
@@ -93,21 +160,6 @@ def _daily_top(db: WindDB, nums: list[str]) -> list[dict]:
             f"""SELECT d.day, MAX(d.fxi) top, s.name FROM daymax d JOIN station s USING (num)
                 WHERE d.num IN ({q}) AND d.fxi IS NOT NULL AND d.day >= ? GROUP BY d.day""",
             (*nums, HISTORY_FROM.isoformat()))]
-
-
-def storms_of(rows: list[dict]) -> list[dict]:
-    """The days as storms, strongest first: a named storm once, at its strongest day, and likewise for an unnamed one
-    that lasted over midnight (the days next to a stronger day belong to it)."""
-    out, taken, names = [], set(), set()
-    for r in sorted(rows, key=lambda r: (-round(r["kmh"]), r["day"])):
-        d, n = date.fromisoformat(r["day"]), named_for(r["day"])
-        if (n and n[0] in names) or (not n and d in taken):
-            continue
-        if n:
-            names.add(n[0])
-        taken |= {d + timedelta(days=i) for i in (-1, 0, 1)}
-        out.append(r | {"name": n[1] if n else "", "slug": n[0] if n else ""})
-    return out
 
 
 def dep_stations(db: WindDB, dep: str) -> set[str]:
@@ -129,32 +181,28 @@ def dep_days(db: WindDB, dep: str) -> list[dict]:
     return remembered(("days", str(db.path), db.get_meta("synced"), dep), build)
 
 
-def strongest(db: WindDB, town: Commune | None = None, dep: str = "") -> list[dict]:
-    """Every storm near a town (lowland stations within its radius) or in a département, strongest first."""
+def town_days(db: WindDB, town: Commune) -> list[dict]:
+    """The same near a town: the lowland stations within its radius."""
     def build():
-        if not town:
-            return storms_of(dep_days(db, dep))
-        return storms_of(_daily_top(db, [s["num"] for s in stations_near(db, {town.insee: town}).get(town.insee, [])
-                                         if lowland(s["num"], s["alt"])]))
-    from . import wind
-    return remembered(("top", str(db.path), db.get_meta("synced"), town.insee if town else "", dep, len(wind.NAMED)),
-                      build)
+        return _daily_top(db, [s["num"] for s in stations_near(db, {town.insee: town}).get(town.insee, [])
+                               if lowland(s["num"], s["alt"])])
+    return remembered(("town tops", str(db.path), db.get_meta("synced"), town.insee), build)
 
 
-def passing(db: WindDB, dep: str, today: date, storms: list[dict]) -> dict | None:
-    """The named storm of the moment here: {name, slug, day, waiting, rank, kmh}. waiting: the département was under an
-    orange or red wind warning on a day whose measurements are not out yet. None when it did not concern this place."""
+def passing(db: WindDB, dep: str, today: date, days: list[dict]) -> dict | None:
+    """The named storm of the moment here: {name, day, waiting, kmh}. waiting: the département was under an orange or
+    red wind warning on a day whose measurements are not out yet. None when it did not concern this place.
+    days: dep_days or town_days."""
     now = storm_window(today)
     if not now:
         return None
-    slug, name, first, last = now
+    _, name, first, last = now
     warned = [k for k, v in db.warned(first.isoformat(), min(last, today).isoformat()).items() if dep in v]
     if warned and (db.last_day() or "") < max(warned):
-        return {"name": name, "slug": slug, "day": date.fromisoformat(max(warned)), "waiting": True}
-    hit = next(((i, s) for i, s in enumerate(storms, 1) if s["slug"] == slug), None)
-    if hit and (warned or hit[1]["kmh"] >= 90):
-        return {"name": name, "slug": slug, "day": date.fromisoformat(hit[1]["day"]), "waiting": False,
-                "rank": hit[0], "kmh": hit[1]["kmh"]}
+        return {"name": name, "day": date.fromisoformat(max(warned)), "waiting": True}
+    hit = max((d for d in days if first.isoformat() <= d["day"] <= last.isoformat()), key=lambda d: d["kmh"], default=None)
+    if hit and (warned or hit["kmh"] >= 90):
+        return {"name": name, "day": date.fromisoformat(hit["day"]), "waiting": False, "kmh": hit["kmh"]}
     return None
 
 
@@ -198,93 +246,98 @@ def _what(it: dict, lang: str) -> str:
     return PHENOMENA_EN.get(it["pid"], "") if lang == "en" else vigilance.PHENOMENA.get(it["pid"], "")
 
 
-def ordinal(n: int, lang: str) -> str:
-    if lang == "en":
-        return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-    return "1re" if n == 1 else f"{n}e"
+def _hook(storm: dict | None, on: bool, today: date, price: str, lang: str) -> str:
+    """Damage at home? To the free check, on the storm's day."""
+    from . import check as fr_check
+    t = tr(lang)
+    day = storm["day"] if storm else today if on else None
+    photos = t("Prenez des photos avant de réparer et prévenez votre assureur sous 5 jours ouvrés. ",
+               "Take photos before you repair, and tell your insurer within 5 working days. ")
+    if day and (not storm or storm["waiting"]):
+        when = t("demain matin", "tomorrow morning") if day >= today else t("dans la journée", "later today")
+        text = photos + t(f"Le relevé des rafales mesurées près de chez vous sera disponible {when}.",
+                          f"The report of the gusts measured near you will be ready {when}.")
+    elif day:
+        text = photos + t("Le relevé des rafales mesurées près de chez vous est disponible.",
+                          "The report of the gusts measured near you is ready.")
+    else:
+        text = t("Voyez si une tempête a touché votre adresse, à la date de votre choix.",
+                 "See whether a storm reached your address, on any date.")
+    href = fr_check.path(lang) + (f"?date={day.isoformat()}" if day else "")
+    return (f'<div class="st-hook"><h3>{t("Des dégâts chez vous\u00a0?", "Damage at your home?")}</h3><p>{text}</p>'
+            f'<a class="btn btn-amber" href="{href}">{t("Vérifier mon adresse", "Check my address")}</a>'
+            f'<p class="fine">{t(f"Vérification gratuite. Relevé PDF\u00a0: {price}.", f"Free check. PDF report: {price}.")}</p></div>')
 
 
-# -- blocks ----------------------------------------------------------------------------------------------------------
-def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, lang: str = "fr",
+def _advice(it: dict | None, lang: str) -> str:
+    if not it or it["colour"] < 3 or it["pid"] not in ADVICE:
+        return ""
+    t = tr(lang)
+    rows = ((RED if it["colour"] == 4 else []) + [x for x in ADVICE[it["pid"]] if it["colour"] < 4 or x not in (
+        ADVICE["1"][0], ADVICE["3"][2])])[:4]
+    items = "".join(f"<li>{escape(t(fr, en))}</li>" for fr, en in rows)
+    return (f'<div class="st-do"><h3>{t("Que faire maintenant", "What to do now")}</h3><ul>{items}</ul>'
+            f'<p class="fine">{t("D’après les", "Based on")} <a href="{ADVICE_URL}" rel="noopener">{t("conseils de Météo-France", "Météo-France’s advice")}</a></p></div>')
+
+
+def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, price: str, lang: str = "fr",
              town: Commune | None = None) -> str:
-    """What is happening: the official warning with its hours, and the storm that is passing. "" when nothing is."""
-    if w is None and storm is None:
-        return ""
-    t = tr(lang)
-    body, level, when = "", 1, t("En ce moment", "Right now")
-    if w and w["items"]:
-        first = w["items"][0]
-        level = first["colour"] if first["on"] else 2
-        when = when if first["on"] else t("À venir", "Coming up")
-        fr, en = COLOUR[first["colour"]]
-        head = t(f"Vigilance {fr} {_what(first, lang)}", f"{en} warning: {_what(first, lang)}")
-        rest = "".join(f'<li><i class="v{it["colour"]}"></i>{escape(t(COLOUR[it["colour"]][0].capitalize(), COLOUR[it["colour"]][1]))} '
-                       f'{escape(_what(it, lang))}, {escape(_spell(it, now, lang))}</li>' for it in w["items"][1:4])
-        body = (f'<h2><i class="v{first["colour"]}"></i>{escape(head)}</h2><p>{escape(dep_name)}, '
-                f'{escape(_spell(first, now, lang))}.</p>' + (f'<ul>{rest}</ul>' if rest else ""))
-    elif w:
-        body = (f'<h2><i class="v1"></i>{t("Aucune vigilance en cours", "No weather warning in force")}</h2>'
-                f'<p>{escape(dep_name)}{t(" : rien de signalé par Météo-France pour aujourd’hui et demain.", ": nothing reported by Météo-France for today and tomorrow.")}</p>')
-    src = ""
-    if w:
-        src = (f'<a class="st-src" href="{PREFIX}/alertes-meteo">{t("Météo-France, bulletin de", "Météo-France, bulletin of")} '
-               f'{hour(w["issued"], lang)}</a>')
-    return (f'<section class="st-now l{level}" aria-label="{when}"><div class="st-k">'
-            f'<span>{when}</span>{src}</div>{body}{_storm_line(storm, lang, town)}</section>')
-
-
-def _storm_line(storm: dict | None, lang: str, town: Commune | None) -> str:
-    if not storm:
-        return ""
-    from .storm_pages import day_txt
-    t = tr(lang)
-    name = escape(storm["name"])
-    near = (t(f"près {of_town(town.name)}", f"near {town.name}") if town else t("dans le département", "in the département"))
-    if not storm["waiting"]:
-        k, v = storm["rank"], f"{storm['kmh']:.0f} km/h"
-        place = (t("la plus forte tempête", "the strongest storm") if k == 1 else
-                 t(f"{ordinal(k, lang)} tempête la plus forte", f"the {ordinal(k, lang)} strongest storm"))
-        line = (t(f"{v} {near}, {place} depuis {HISTORY_FROM.year}.", f"{v} {near}, {place} since {HISTORY_FROM.year}.")
-                if k <= 20 else t(f"{v} {near} au plus fort.", f"{v} {near} at its strongest."))
-        return f'<div class="st-storm"><b>{t("Tempête", "Storm")} {name}</b><p>{escape(line)}</p></div>'
-    day = storm["day"]
-    when = (t("demain matin", "tomorrow morning") if day >= notify.today() else t("dans la journée", "later today"))
-    line = t(f"Quelle a été la plus forte rafale {near} ? Météo-France publie les mesures du {day_txt(day)} {when}.",
-             f"How strong was the wind {near}? Météo-France publishes the measurements for {day_txt(day, 'en')} {when}.")
-    form = notify.town_form(lang, town, day) if town and notify.offered(day) else ""
-    return f'<div class="st-storm"><b>{t("Tempête", "Storm")} {name}</b><p>{escape(line)}</p>{form}</div>'
-
-
-def ranking(storms: list[dict], storm: dict | None, place: str, lang: str, href) -> str:
-    """The TOP strongest storms as bars, and the current one on its own line when it is waiting or lower down.
-    place: "Le Havre" or "Seine-Maritime". href(day) → a page about that day, or ""."""
+    """The storm, the warning and its hours, what is expected, what to do, and our check. Always there, shorter when
+    nothing is happening."""
     from .storm_pages import short
-    if not storms:
-        return ""
     t = tr(lang)
-    full = max(s["kmh"] for s in storms[:TOP])
-
-    def row(i: int | str, s: dict, cls: str = "") -> str:
-        d = date.fromisoformat(s["day"])
-        label = (f'<b>{escape(s["name"])}</b><small>{short(d, lang)}</small>' if s["name"] else f'<b>{short(d, lang)}</b>')
-        to = href(s["day"])
-        inner = (f'<span class="st-n">{i}</span><span class="st-l">{label}</span><span class="st-v">{s["kmh"]:.0f}'
-                 f'<small> km/h</small></span><span class="st-bar"><i style="width:{max(8, 100 * s["kmh"] / full):.0f}%"></i></span>')
-        return f'<li class="{cls}">' + (f'<a href="{escape(to, quote=True)}">{inner}</a>' if to else f"<div>{inner}</div>") + "</li>"
-    mine = storm["slug"] if storm else None
-    rows = "".join(row(i, s, "on" if s["slug"] and s["slug"] == mine else "") for i, s in enumerate(storms[:TOP], 1))
-    if storm and storm["waiting"]:
-        when = t("mesures demain matin", "measured tomorrow") if storm["day"] >= notify.today() else \
-            t("mesures dans la journée", "measured later today")
-        rows += (f'<li class="wait"><div><span class="st-n">?</span><span class="st-l"><b>{escape(storm["name"])}</b>'
-                 f'<small>{short(storm["day"], lang)}</small></span><span class="st-v"><small>{when}</small></span>'
-                 f'<span class="st-bar"></span></div></li>')
-    elif storm and storm["rank"] > TOP:
-        rows += row(storm["rank"], storms[storm["rank"] - 1], "on gap")
-    y = HISTORY_FROM.year
-    return (f'<section class="st-rank"><h2>{escape(place)}{t("\u00a0: les plus fortes tempêtes depuis ", ": the strongest storms since ")}{y}</h2>'
-            f'<ol>{rows}</ol><p class="fine">{t("La plus forte rafale mesurée par une station Météo-France, montagne exclue.", "The highest gust measured at a Météo-France station, mountains excluded.")}</p></section>')
-
-
-def national_href(national: set[str], lang: str):
-    return lambda day: link(day_path(day), lang) if day in national else ""
+    today = now.astimezone(PARIS).date()
+    items = w["items"] if w else []
+    first = items[0] if items else None
+    on = bool(first and first["on"])
+    waiting = bool(storm and storm["waiting"])
+    kicker = (t("En ce moment", "Right now") if on or waiting or not (first or storm) else
+              t("À venir", "Coming up") if not storm else t("Ces derniers jours", "In the last few days"))
+    warning = ""
+    if first:
+        fr, en = COLOUR[first["colour"]]
+        warning = t(f"Vigilance {fr} {_what(first, lang)}", f"{en} warning: {_what(first, lang)}")
+    calm = t("Aucune vigilance en cours", "No weather warning in force")
+    dot = f'<i class="v{first["colour"] if first else 1}"></i>'
+    place = escape(dep_name)
+    if storm:
+        title = t(f"Tempête {storm['name']}", f"Storm {storm['name']}")
+        sub = (f'{dot}{escape(warning)}, {escape(_spell(first, now, lang))}' if first else f"{dot}{calm}" if w else "")
+        head = f"<h2>{escape(title)}</h2>" + (f'<p class="st-w">{sub}</p>' if sub else "")
+    elif first:
+        head = f'<h2>{dot}{escape(warning)}</h2><p>{place}, {escape(_spell(first, now, lang))}</p>'
+    else:
+        head = f'<h2>{dot}{calm}</h2><p>{place}</p>' if w else ""
+    texts = w["texts"] if w else {}
+    mine = (texts.get(first["pid"]) if first else None) or (texts.get("") if first or storm else None) or {}
+    facts = []
+    if first and first["pid"] in texts:
+        v = expected(mine.get("next", ""), first["pid"])
+        if v:
+            facts.append((t("Rafales attendues", "Expected gusts") if first["pid"] == "1" else t("Pluie attendue", "Expected rain"),
+                          t(f"jusqu'à {v}", f"up to {v}")))
+    if waiting:
+        facts.append((t("Rafales mesurées", "Measured gusts"), t("demain matin", "tomorrow morning") if storm["day"] >= today
+                      else t("dans la journée", "later today")))
+    elif storm:
+        facts += [(t("Plus forte rafale", "Highest gust") + (t(f" près {of_town(town.name)}", f" near {town.name}") if town else ""),
+                   f"{storm['kmh']:.0f} km/h"), (t("Mesurée le", "Measured on"), short(storm["day"], lang))]
+    tiles = ('<dl class="st-facts">' + "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts) + "</dl>"
+             if facts else "")
+    others, seen = [], {first["pid"]} if first else set()
+    for it in items[1:]:
+        if it["pid"] not in seen:
+            seen.add(it["pid"])
+            others.append(f'<span><i class="v{it["colour"]}"></i>{escape(_what(it, lang))}, {escape(_spell(it, now, lang))}</span>')
+    also = f'<p class="st-also"><b>{t("Aussi", "Also")}</b> {"".join(others[:3])}</p>' if others else ""
+    own = ""
+    if mine.get("next"):
+        seen_txt = f'<p><b>Déjà observé.</b> {escape(mine["seen"])}</p>' if mine.get("seen") else ""
+        own = (f'<details class="st-own"><summary>{t("Lire le bulletin de Météo-France", "Read Météo-France’s bulletin (in French)")}</summary>'
+               f'<div lang="fr">{seen_txt}{"".join(f"<p>{escape(x)}</p>" for x in mine["next"].splitlines())}</div></details>')
+    src = (f'<a class="st-src" href="{PREFIX}/alertes-meteo">{t("Météo-France, bulletin de", "Météo-France, bulletin of")} '
+           f'{hour(w["issued"], lang)}</a>') if w else ""
+    level = first["colour"] if on else 2 if first else 1
+    return (f'<section class="st-now l{level}" aria-label="{kicker}"><div class="st-k"><span>{kicker}</span>{src}</div>'
+            f'<div class="st-cols"><div>{head}{tiles}{also}{_advice(first, lang)}{own}</div>'
+            f'{_hook(storm, bool(first and first["on"] and first["colour"] > 2), today, price, lang)}</div></section>')

@@ -1,4 +1,4 @@
-"""The top of the French storm pages: the warning in force, the ranking, every commune, one line a storm, the email."""
+"""The French storm pages: what is happening now (storm, warning, bulletin, advice, our check), every commune, one line a storm."""
 import json
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
@@ -46,34 +46,47 @@ def test_a_warning_is_shown_with_its_hours_and_only_while_it_lasts(db):
     db.set_meta("vig_now", json.dumps(live.read_bulletin(doc())))
     w = live.warnings_now(db, "76", NOON)
     assert [(i["colour"], i["on"], i["end"].day) for i in w["items"]] == [(3, True, 2)]     # joined over midnight
-    card = live.now_card(w, None, NOON, "Seine-Maritime")
+    card = live.now_card(w, None, NOON, "Seine-Maritime", "14,99 €")
     assert "Vigilance orange vent violent" in card and "jusqu&#x27;à 6 h demain" in card and "bulletin de 11 h 30" in card
-    assert "Aucune vigilance" in live.now_card(live.warnings_now(db, "75", NOON), None, NOON, "Paris")
+    assert "Aucune vigilance" in live.now_card(live.warnings_now(db, "75", NOON), None, NOON, "Paris", "14,99 €")
     assert live.warnings_now(db, "76", NOON + timedelta(hours=18, minutes=30))["items"] == []
-    early = live.now_card(live.warnings_now(db, "76", NOON - timedelta(hours=4)), None, NOON, "X")
+    early = live.now_card(live.warnings_now(db, "76", NOON - timedelta(hours=4)), None, NOON, "X", "14,99 €")
     assert "À venir" in early and "En ce moment" not in early
     assert live.warnings_now(db, "76", NOON + timedelta(hours=40)) is None                  # too old to be "now"
 
 
-def test_ranking_counts_a_storm_once(db):
-    top = live.strongest(db, dep="76")
-    assert [(s["name"], round(s["kmh"])) for s in top] == [("Ciarán", 172), ("", 140), ("", 127), ("", 110)]
-    town = places.at_path("seine-maritime", "le-havre")
-    assert [round(s["kmh"]) for s in live.strongest(db, town)] == [172, 127, 104]
+def texts():
+    def sub(title, *text):
+        return {"bold_text": title, "text": list(text)}
+    return {"product": {"text_bloc_items": [{"bloc_id": "BULLETIN_DEPARTEMENTAL", "domain_id": "76", "bloc_items": [
+        {"id": "DEP_SUIVI", "text_items": [{"hazard_code": "1", "term_items": [{"subdivision_text": [
+            sub("Observations notables :", "L'événement n'a pas encore débuté."),
+            sub("Évolution prévue :", "Le vent moyen atteint 130 km/h en mer.",
+                "Les rafales atteignent 90 à 110 km/h dans les terres, jusqu'à 120 km/h sur le littoral.")]}]}]}]}]}}
 
 
-def test_a_passing_storm_waits_then_gets_its_rank(db, monkeypatch):
+def test_the_bulletin_says_what_is_expected(db):
+    t = live.read_texts(texts())
+    assert set(t["76"]["1"]) == {"next"}                                # "not started yet" is not an observation
+    assert live.expected(t["76"]["1"]["next"], "1") == "120 km/h"       # gusts only, not the mean wind
+    assert live.expected("Des cumuls de 70 à 100 mm.", "2") == "100 mm" and live.expected("Rafales fortes.", "1") == ""
+    db.set_meta("vig_now", json.dumps(live.read_bulletin(doc()) | {"texts": t}))
+    card = live.now_card(live.warnings_now(db, "76", NOON), None, NOON, "Seine-Maritime", "14,99 €")
+    assert "Rafales attendues" in card and "jusqu&#x27;à 120 km/h" in card and "90 à 110 km/h" in card
+    assert "Que faire maintenant" in card and "/fr/verifier?date=2027-01-01" in card and "14,99 €" in card
+
+
+def test_a_passing_storm_waits_then_gives_its_gust(db, monkeypatch):
     monkeypatch.setattr(wind, "NAMED", wind.NAMED | {"eric": ("Eric", date(2026, 12, 30), date(2027, 1, 2))})
-    assert live.passing(db, "76", date(2027, 1, 1), live.strongest(db, dep="76")) is None    # no warning, no gust
+    assert live.passing(db, "76", date(2027, 1, 1), live.dep_days(db, "76")) is None    # no warning, no gust
     db.load_vigilance("2027-01-01", {"76": (3, 1)})
-    s = live.passing(db, "76", date(2027, 1, 1), live.strongest(db, dep="76"))
-    assert s["waiting"] and "mesures demain matin" in live.ranking(live.strongest(db, dep="76"), s | {"day": notify.today()}, "X",
-                                                                   "fr", lambda d: "")
+    s = live.passing(db, "76", date(2027, 1, 1), live.dep_days(db, "76"))
+    assert s["waiting"] and "demain matin" in live.now_card(None, s, NOON, "Seine-Maritime", "14,99 €")
     db.load("76", {}, {("76481001", "2027-01-01"): (150 / 3.6, "2027-01-01T12:00:00+00:00", "1", 24)})
     db.set_meta("synced", "2027-01-02T07:00:00+00:00")
-    s = live.passing(db, "76", date(2027, 1, 2), live.strongest(db, dep="76"))
-    assert not s["waiting"] and s["rank"] == 2
-    assert "2e tempête la plus forte depuis 2020" in live.now_card(None, s, NOON, "Seine-Maritime")
+    s = live.passing(db, "76", date(2027, 1, 2), live.dep_days(db, "76"))
+    card = live.now_card(None, s, NOON + timedelta(days=1), "Seine-Maritime", "14,99 €")
+    assert not s["waiting"] and "150 km/h" in card and "est disponible" in card and "date=2027-01-01" in card
 
 
 def test_every_commune_can_be_found(client):
@@ -89,7 +102,7 @@ def test_every_commune_can_be_found(client):
 
 def test_pages_for_a_small_town_and_a_departement(client):
     r = client.get("/fr/tempetes/seine-maritime/etretat")       # no page of its own: built on request, not indexed
-    assert r.status_code == 200 and 'content="noindex' in r.text and "les plus fortes tempêtes depuis 2020" in r.text
+    assert r.status_code == 200 and 'content="noindex' in r.text and "Les tempêtes depuis 2020" in r.text
     assert "/etretat<" not in client.get("/sitemap.xml").text
     assert client.get("/fr/tempetes/seine-maritime/atlantis").status_code == 404
     r = client.get("/fr/tempetes/cantal/aurillac")              # no station loaded there: still a page
@@ -99,17 +112,9 @@ def test_pages_for_a_small_town_and_a_departement(client):
     days = r.text[r.text.index('class="st-days"'):r.text.index('st-gap"')]
     assert days.count("<li>") == 4 and ">140<" in days           # one line a day, with the département's own highest gust
     assert "Station de Fecamp" in days                           # a storm that reached none of the larger towns
+    assert r.text.index("st-now") < r.text.index("st-days") < r.text.index("data-town-search")     # now, storms, another place
     assert "La mémoire des tempêtes" in r.text
     assert "All the storms" in client.get("/fr/en/storms/seine-maritime").text
-
-
-def test_the_email_of_a_town_page_leads_back_to_it():
-    town = places.at_path("seine-maritime", "le-havre")
-    a = {"address": town.label, "lat": town.lat, "lon": town.lon, "day": "2027-01-01", "lang": "fr", "dep": "76",
-         "kind": "tempete", "token": "t"}
-    assert notify.target(a).startswith("/fr/tempetes/seine-maritime/le-havre?jour=2027-01-01")
-    assert notify.target(a | {"address": "1 rue de Paris, Le Havre"}).startswith("/fr/verifier?")
-    assert 'value="Le Havre (76)"' in notify.town_form("fr", town, date(2027, 1, 1))
 
 
 def test_french_of():
