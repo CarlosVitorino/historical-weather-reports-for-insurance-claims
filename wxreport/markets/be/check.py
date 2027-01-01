@@ -190,7 +190,13 @@ def result(sds: list[rmi.StationDay], lat: float, lon: float, day: date, address
                  t(f"{top.altitude:.0f} m d'altitude", f"{top.altitude:.0f} m hoogte",
                    f"{top.altitude:.0f} m above sea level") if top.altitude is not None else "")
     more = max(len([sd for sd in sds if sd.station.distance_km <= NEAR_KM * 2]) - 1, 0) if first else 0
-    return Result(level, title, lead, tiles, strip, first, more)
+    r = Result(level, title, lead, tiles, strip, first, more)
+    if level == "storm":    # what a yes means for a claim (check.Result.claim); Belgian law sets no single deadline
+        r.claim = t("Toute assurance incendie habitation couvre la tempête. Déclarez les dégâts à votre assureur dès "
+                    "que possible.", "Elke brandverzekering voor uw woning dekt stormschade. Meld de schade zo snel "
+                    "mogelijk aan uw verzekeraar.", "Every Belgian home fire policy covers storm damage. Report it to "
+                    "your insurer as soon as possible.")
+    return r
 
 
 def _none(lang: str, why: str) -> Result:
@@ -259,4 +265,13 @@ def page(lang: str, price: str, day: date) -> Page:
         locked_note=t("Les valeurs mesurées, les stations et leur distance de votre adresse sont dans le relevé.",
                       "De gemeten waarden, de stations en hun afstand tot uw adres staan in het rapport.",
                       "The measured values, the stations and their distance from your address are in the report."),
-        day_check=t("Vérifier ce jour", "Deze dag controleren", "Check this day"))
+        day_check=t("Vérifier ce jour", "Deze dag controleren", "Check this day"),
+        claim_title=t("Des dégâts chez vous ce jour-là ?", "Schade bij u thuis die dag?", "Damage at your home that day?"),
+        claim_steps=(t("Photographiez les dégâts", "Maak foto's van de schade", "Take photos of the damage"),
+                     t("Déclarez-les à votre assureur", "Meld ze bij uw verzekeraar", "Report it to your insurer"),
+                     t("Joignez le relevé météo de votre adresse", "Voeg het weerrapport van uw adres toe",
+                       "Attach the weather report for your address")),
+        claim_note=t("Le relevé établit la météo à votre adresse. Les dégâts et la garantie, c'est votre assureur qui "
+                     "en juge.", "Het rapport toont het weer op uw adres. Over de schade en de dekking beslist uw "
+                     "verzekeraar.", "The report shows the weather at your address. Your insurer decides on the "
+                     "damage and the cover."))

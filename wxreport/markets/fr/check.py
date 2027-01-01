@@ -124,6 +124,7 @@ THUNDER_WW = {17, 29, *range(91, 100)}                  # perils.THUNDER_WW
 SNOW_WW = {*range(70, 80), 68, 69, 83, 84, 85, 86}      # snow, sleet or snow showers
 HEAVY_RAIN_MM = 30
 FROST_C = 0.0
+CLAIM_RECENT_DAYS = 30                # the claim card names the French 5-working-day deadline only for dates this recent
 
 
 def flags(db, lat: float, lon: float, day: date) -> tuple[set[str], set[str]]:
@@ -287,6 +288,17 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
         first = (kmh(gust), t(f"{stn(top)} · à {fmt_km(top.distance_km, lang)}", f"{stn(top)} · {fmt_km(top.distance_km, lang)} away"),
                  t(f"{top.alt:.0f} m d'altitude", f"{top.alt:.0f} m above sea level") if top.alt is not None else "")
     r = Result(level, title, text, tiles, strip, first, max(len(s["stations"]) - 1, 0) if first else 0)
+    if level == "storm":    # what a yes means for a claim (check.Result.claim)
+        r.claim = (t("Toiture, clôture, arbre tombé : la garantie tempête de votre assurance habitation peut les "
+                     "couvrir.", "Roof, fence, fallen tree: the storm cover in your home insurance may pay for it.")
+                   if gust >= STORM_KMH - 1e-6 else
+                   t("Toiture, vitres, voiture : la garantie grêle de votre assurance habitation, ou l'assurance tous "
+                     "risques de votre voiture, peut les couvrir.", "Roof, windows, car: the hail cover in your home "
+                     "insurance, or your comprehensive car insurance, may pay for it."))
+        if (today - day).days <= CLAIM_RECENT_DAYS:     # the deadline only matters while it can still run
+            r.claim += t(" À déclarer dans le délai de votre contrat : au moins 5 jours ouvrés après avoir constaté "
+                         "les dégâts.", " Declare it within your policy's deadline: at least 5 working days after "
+                         "you notice the damage.")
     r.kind = ("tempete" if gust >= WIND_KMH else "grele" if (s["hail"] or s["thunder"]) else
               "eau" if rain >= HEAVY_RAIN_MM else "gel" if (s["snow"] or frost) else "")
     return r
@@ -343,7 +355,14 @@ def page(lang: str, price: str, day: date) -> Page:
         locked=t("Dans le relevé", "In the report"),
         locked_note=t("Les valeurs mesurées, les stations et leur distance de votre adresse sont dans le relevé.",
                       "The measured values, the stations and their distance from your address are in the report."),
-        day_check=t("Vérifier ce jour", "Check this day"))
+        day_check=t("Vérifier ce jour", "Check this day"),
+        claim_title=t("Des dégâts chez vous ce jour-là ?", "Damage at your home that day?"),
+        claim_steps=(t("Photographiez les dégâts", "Take photos of the damage"),
+                     t("Déclarez-les à votre assureur", "Report it to your insurer"),
+                     t("Joignez le relevé météo de votre adresse", "Attach the weather report for your address")),
+        claim_note=t("Le relevé établit la météo à votre adresse. Les dégâts et la garantie, c'est votre assureur qui "
+                     "en juge.", "The report shows the weather at your address. Your insurer decides on the damage "
+                     "and the cover."))
 
 
 # -- the hooks: heroes, storm pages, guides ----------------------------------------------------------------------------
@@ -374,12 +393,15 @@ def box(lang: str, price: str, day: date | None = None, where: str = "", kind: s
     if day:
         d = f"{'1er' if day.day == 1 else day.day} {MOIS[day.month - 1]} {day.year}" if lang != "en" else \
             f"{day.day} {day:%B %Y}"
-        return check_box(t(f"Et chez vous, le {d}\u00a0?", f"And at your address, on {d}?"),
-                         t(f"Entrez votre adresse : on vous dit gratuitement si la tempête l'a touchée. Les mesures, "
-                           f"station par station, sont dans le relevé à {price}.",
-                           f"Enter your address: we tell you for free whether the storm reached it. The measurements, "
-                           f"station by station, are in the {price} report."), f,
-                         t(f"Et chez vous le {day.day} {MOIS_COURT[day.month - 1]} ?", f"Your address on {day.day} "
+        # A storm day: the question is whether the visitor had damage, and which cover usually pays for it.
+        cover = (t("La garantie grêle de votre assurance habitation peut les couvrir.",
+                   "The hail cover in your home insurance may pay for it.") if kind == "grele" else
+                 t("La garantie tempête de votre assurance habitation peut les couvrir.",
+                   "The storm cover in your home insurance may pay for it."))
+        return check_box(t(f"Des dégâts chez vous le {d}\u00a0?", f"Damage at your home on {d}?"),
+                         cover + t(" Vérifiez gratuitement si la tempête a touché votre adresse.",
+                                   " Check for free whether the storm reached your address."), f,
+                         t(f"Des dégâts le {day.day} {MOIS_COURT[day.month - 1]} ?", f"Damage on {day.day} "
                            f"{day:%b}?") if sticky else "", t("Vérifier gratuitement", "Check for free"))
     return check_box(t(f"Vérifier une adresse{' à ' + where if where else ''} à une date",
                        f"Check an address{' in ' + where if where else ''} on a date"),
