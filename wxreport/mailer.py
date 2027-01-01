@@ -13,12 +13,14 @@ from .config import Settings
 RESEND = "https://api.resend.com/emails"
 
 
-def _send(cfg: Settings, body: dict) -> tuple[bool, str]:
+def _send(cfg: Settings, body: dict, key: str = "") -> tuple[bool, str]:
+    """key: Resend sends a repeated key once (kept 24 h), so a retry after a lost answer is not a second email."""
     if not cfg.email_ready:
         return False, "email not configured"
     try:
         r = requests.post(RESEND, json={"from": cfg.resend_from, "reply_to": SUPPORT_EMAIL, **body}, timeout=30,
-                          headers={"Authorization": f"Bearer {cfg.resend_api_key}"})
+                          headers={"Authorization": f"Bearer {cfg.resend_api_key}"}
+                          | ({"Idempotency-Key": key} if key else {}))
     except requests.RequestException as e:
         return False, f"Resend unreachable: {e}"
     if r.status_code >= 300:
@@ -35,6 +37,11 @@ def send_report(cfg: Settings, order: dict, pdf: bytes, link: str) -> tuple[bool
         from .multiday.pages import report_email
         return _send(cfg, report_email(order, where, pdf, link))
     return _send(cfg, of(order).report_email(order, where, pdf, link))
+
+
+def send_notice(cfg: Settings, body: dict, key: str) -> tuple[bool, str]:
+    """An email a visitor asked for (markets/fr/notify.py)."""
+    return _send(cfg, body, key)
 
 
 def send_alert(cfg: Settings, subject: str, text: str) -> tuple[bool, str]:

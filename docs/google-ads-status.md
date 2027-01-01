@@ -116,6 +116,10 @@ for our own ads or use Ad Preview: an impression with no click lowers the expect
 
 ## Log
 
+- **2027-01-01:** paused the keyword `"relevé météo"` (Attestation, criterion 401015127797) through the google-ads Python
+  library, on the owner's decision. Since 17 Dec: 221 impressions, 25 clicks, 12,27 €, no sale; in the last two days it
+  brought 18 of the 25 ad visitors and one completed check. The searches are mostly people looking for a weather
+  station's readings. The campaign's 5 €/day now goes to the remaining Attestation terms. Status read back: PAUSED.
 - **2026-12-22:** review of the first 5 days of serving (17–22 Dec): 66,17 €, 46 clicks, 0 sales. Fuite toiture took
   55,93 € (39 clicks), but 31 of its 33 visitors left the guide without acting: the searches are coverage questions
   ("fuite de toit assurance habitation", "assurance toiture maison"), not proof requests. Attestation: 10,24 € for

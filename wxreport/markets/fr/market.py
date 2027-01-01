@@ -35,4 +35,4 @@ MARKET = Market(code="fr", name="France", prefix=PREFIX, currency="EUR", languag
                 prices_include_tax=True, setup_check=setup_check,
                 standard=standard.build, units=METRIC,
                 package=__package__, homes=(("fr-FR", PREFIX), ("en-FR", EN_PREFIX)),
-                private_paths=(f"{PREFIX}/commande/", f"{PREFIX}/commandes/", f"{PREFIX}/verifier", f"{EN_PREFIX}/check"))
+                private_paths=(f"{PREFIX}/commande/", f"{PREFIX}/commandes/", f"{PREFIX}/verifier", f"{EN_PREFIX}/check", f"{PREFIX}/alerte/"))

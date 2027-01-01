@@ -109,6 +109,9 @@ def privacy(cfg: Settings) -> Page:
         ("L'adresse, le point sur la carte et la date indiqués", "Produire le relevé", "Avec la commande"),
         ("Le relevé et les données dont il est issu", "Vous permettre de le retélécharger ; une référence désigne "
          "toujours le même fichier", "Avec la commande"),
+        ("Si vous demandez à être prévenu de la publication d'une journée : votre e-mail, l'adresse, la date, et si vous "
+         "avez ouvert le lien", "Vous envoyer l'unique e-mail demandé, avec le résultat", "90 jours au plus, ou "
+         "jusqu'à ce que vous l'effaciez par le lien de l'e-mail"),
         ("Votre achat : montant, date, numéro de commande Creem", "Notre comptabilité", "Durée légale"),
         ("Un identifiant de visiteur aléatoire, les pages vues, le site d'origine", "Comprendre comment on trouve "
          "le site et où la commande échoue", "Jusqu'à suppression des anciennes statistiques"),
@@ -155,7 +158,7 @@ relatives aux données publicitaires</a>). Les codes de clic sont supprimés au 
 accepte plus.</p>
 <h2>Qui d'autre voit vos données</h2>
 <ul><li><b>Creem</b> traite le paiement comme marchand officiel. Nous ne voyons jamais vos données de carte.</li>
-<li><b>Resend</b> envoie l'e-mail contenant votre relevé.</li>
+<li><b>Resend</b> envoie l'e-mail contenant votre relevé, ou celui que vous avez demandé.</li>
 <li><b>Recherche d'adresse :</b> ce que vous tapez est envoyé à la Géoplateforme de l'IGN (Base Adresse Nationale).</li>
 <li><b>Cartes :</b> votre navigateur charge les fonds de carte d'OpenStreetMap et de l'IGN.</li>
 <li><b>Données météo :</b> data.gouv.fr (Météo-France) et Géorisques reçoivent le lieu et la date, jamais votre e-mail.</li>
@@ -277,6 +280,9 @@ def privacy_en(cfg: Settings) -> Page:
         ("The address, the point on the map and the date you gave", "Produce the report", "With the order"),
         ("The report and the data it comes from", "Let you download it again; a reference always means the same "
          "file", "With the order"),
+        ("If you ask to be told when a day is published: your email, the address, the date, and whether you opened the "
+         "link", "Send the one email you asked for, with the result", "90 days at most, or until you erase it with the "
+         "link in the email"),
         ("Your purchase: amount, date, Creem order number", "Our accounts", "Legal period"),
         ("A random visitor id, the pages viewed, the referring site", "Understand how people find the site and where "
          "ordering fails", "Until old statistics are deleted"),
@@ -320,7 +326,7 @@ receives (<a href="https://business.safety.google/adsservices/" rel="noopener">G
 codes are deleted after 90 days, when Google no longer accepts them.</p>
 <h2>Who else sees your data</h2>
 <ul><li><b>Creem</b> processes the payment as merchant of record. We never see your card details.</li>
-<li><b>Resend</b> sends the email containing your report.</li>
+<li><b>Resend</b> sends the email containing your report, or the one you asked for.</li>
 <li><b>Address search:</b> what you type is sent to the IGN Géoplateforme (Base Adresse Nationale).</li>
 <li><b>Maps:</b> your browser loads map tiles from OpenStreetMap and IGN.</li>
 <li><b>Weather data:</b> data.gouv.fr (Météo-France) and Géorisques receive the place and date, never your email.</li>

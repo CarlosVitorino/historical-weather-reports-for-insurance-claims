@@ -7,7 +7,7 @@
    Events are fixed words, never anything a visitor typed. The funnel, in order (each carries market: us | fr | be):
      check_submit   the free check form is sent (passed check.js's checks)   where: hero | storm_card | storm_page | guide | page | result
      check_blocked  the free check form was refused, with the reason shown   why: address | date | format | future | past
-     check_result   a free check answer is shown     level: storm | wind | calm | none | error   (here or check.js)
+     check_result   a free check answer is shown     level: storm | wind | calm | none | pending | error   (here or check.js)
      check_order    the report button on a free check result   level: storm | wind | calm | none, where: card | bar
      order_cta      a link to the order page        where: header | menu | hero | storm_card | storm_page | guide | page
      order_submit   the order form is sent           (pressed, not succeeded)
@@ -18,15 +18,36 @@
    Order pages hold the order's id and key in their address: weScrub replaces it, whatever the market.
    Not part of the funnel:
      sample_report  the sample PDF is opened         where: nav | menu | page
+     check_notify   "email me when this day is published" is sent, from a check whose day is not out yet (France)
      storm_day      another storm day on a city page via: chip | list | pager | latest   (storm-city.js)
      storm_filter   the Storm Reports filters        (storm-filters.js)
 
    A browser the owner switched off in /admin (localStorage umami.disabled) sends nothing: the tracker checks it. */
 (function () {
   "use strict";
+  /* Robots that run the page like a browser (a wave from 31 December 2026: a thousand one-page visits a day, Chinese
+     browsers on servers) are not counted until someone moves, taps, types or scrolls. Only automated browsers and
+     Chinese-language ones wait for that, since the site has no Chinese pages; a real visitor among them is counted
+     from the first touch. The order pages never wait: a payment is always counted. Nothing is ever blocked. */
+  var ORDER_KEY = /^\/(orders?|fr\/commandes?|be\/commandes?)\//;
+  var human = false, held = false;
+  try { human = sessionStorage.getItem("we_human") === "1"; } catch (e) {}
+  var suspect = !ORDER_KEY.test(location.pathname) &&
+    (navigator.webdriver === true || /^zh\b/i.test(navigator.language || "") || /Headless/i.test(navigator.userAgent));
+  function seen(e) {
+    if (human || !e.isTrusted) return;
+    human = true;
+    try { sessionStorage.setItem("we_human", "1"); } catch (x) {}
+    if (held && window.umami && typeof window.umami.track === "function") window.umami.track();   // the page view held back
+  }
+  if (suspect && !human) ["pointermove", "pointerdown", "touchstart", "keydown", "wheel"].forEach(function (n) {
+    addEventListener(n, seen, { passive: true, capture: true });
+  });
+
   var KEEP = /^(q|state|period|kind|sort|page|day|loss_date|type|utm_[a-z]+)$/;
 
   window.weScrub = function (_type, payload) {
+    if (suspect && !human) { held = true; return false; }
     try {
       var url = new URL(payload.url, location.origin);
       var kept = new URLSearchParams();
@@ -89,10 +110,12 @@
     var buy = document.querySelector("[data-check-order]");
     if (buy && !document.querySelector(".vr-body[data-load]"))
       weTrack("check_result", { level: buy.getAttribute("data-level") || "none" });
+    else if (document.querySelector("form[data-notify]")) weTrack("check_result", { level: "pending" });
   });
 
   document.addEventListener("submit", function (e) {
     if (e.target && e.target.id === "order-form") weTrack("order_submit");
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute("data-notify")) weTrack("check_notify");
   }, true);
   // The free check: listened to after check.js (bubbling, on the document), so a form it refused is told apart.
   document.addEventListener("submit", function (e) {

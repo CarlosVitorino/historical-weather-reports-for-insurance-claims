@@ -91,6 +91,14 @@ def run_once(cfg: Settings, sitemap_xml: str, force: bool = False) -> int:
     return len(changed)
 
 
+_wake = threading.Event()
+
+
+def wake() -> None:
+    """New pages are out (a storm day was published): submit now instead of waiting for tomorrow's run."""
+    _wake.set()
+
+
 def start(cfg: Settings, sitemap: Callable[[], str]) -> threading.Thread | None:
     if not enabled(cfg):
         return None
@@ -102,7 +110,8 @@ def start(cfg: Settings, sitemap: Callable[[], str]) -> threading.Thread | None:
                 log.info("indexnow: %d URLs submitted", run_once(cfg, sitemap()))
             except Exception:  # noqa: BLE001 — a failed submission retries tomorrow with the same URLs
                 log.exception("indexnow failed")
-            time.sleep(INTERVAL)
+            _wake.wait(INTERVAL)
+            _wake.clear()
 
     t = threading.Thread(target=loop, name="indexnow", daemon=True)
     t.start()

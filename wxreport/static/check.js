@@ -28,6 +28,7 @@ window.weReadDay = function (text, locale) {
       date: "Choisissez la date du sinistre.",
       format: "Date non reconnue : écrivez-la jj/mm/aaaa, par exemple {ex}.",
       future: "Les relevés d'une journée sont publiés le lendemain : choisissez une date jusqu'au {max}.",
+      ahead: "Cette date est dans le futur : choisissez une date jusqu'au {max}.",
       past: "Les relevés commencent le {min} : choisissez une date à partir de ce jour."
     },
     nl: {
@@ -35,6 +36,7 @@ window.weReadDay = function (text, locale) {
       date: "Kies de datum van de schade.",
       format: "Datum niet herkend: schrijf ze als dd/mm/jjjj, bijvoorbeeld {ex}.",
       future: "De metingen van een dag verschijnen de dag erna: kies een datum tot {max}.",
+      ahead: "Die datum ligt in de toekomst: kies een datum tot {max}.",
       past: "De metingen beginnen op {min}: kies die dag of later."
     },
     en: {
@@ -42,6 +44,7 @@ window.weReadDay = function (text, locale) {
       date: "Choose the date of the loss.",
       format: "Date not recognised: type it as {ph}, for example {ex}.",
       future: "A day's records are published the next day: choose a date up to {max}.",
+      ahead: "That date is in the future: choose a date up to {max}.",
       past: "Records start on {min}: choose that day or later."
     }
   };
@@ -109,7 +112,7 @@ window.weReadDay = function (text, locale) {
     function block(e, why, field, vars) {
       e.preventDefault();
       form.dataset.blocked = why;                       // analytics.js sends it as check_blocked
-      var text = words[why];
+      var text = words[why === "future" && form.hasAttribute("data-today-ok") ? "ahead" : why];
       Object.keys(vars || {}).forEach(function (k) { text = text.replace("{" + k + "}", vars[k]); });
       err.textContent = text; err.hidden = false;
       var lab = field.closest("label"); if (lab) lab.classList.add("qc-bad");
@@ -208,7 +211,8 @@ window.weReadDay = function (text, locale) {
     }).then(function (html) {
       clearInterval(timer); box.innerHTML = html; box.removeAttribute("aria-busy");
       var buy = box.querySelector("[data-check-order]");
-      if (window.weTrack) weTrack("check_result", { level: buy ? buy.getAttribute("data-level") || "none" : "none" });
+      if (window.weTrack) weTrack("check_result", { level: buy ? buy.getAttribute("data-level") || "none" :
+        box.querySelector("form[data-notify]") ? "pending" : "none" });
     }).catch(function () {
       if (window.weTrack) weTrack("check_result", { level: "error" });
       clearInterval(timer);
@@ -277,7 +281,8 @@ window.weReadDay = function (text, locale) {
         h += '<button type="button" data-d="' + iso(d) + '"' + (inRange(d) ? "" : " disabled") + (on ? ' aria-pressed="true"' : "") +
           ' tabindex="-1">' + dd + "</button>";
       }
-      var yest = new Date(max);
+      var yest = new Date(max);                       // max is today where the answer can come by email
+      if (form.hasAttribute("data-today-ok")) yest.setDate(yest.getDate() - 1);
       h += '</div><div class="qc-cal-foot"><button type="button" class="qc-cal-y1" data-d="' + iso(yest) + '">' + t.y +
         '</button><button type="button" class="qc-cal-ok"' + (sel ? "" : " disabled") + ">" + t.ok + "</button></div>";
       cal.innerHTML = h;

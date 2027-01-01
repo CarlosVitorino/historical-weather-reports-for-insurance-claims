@@ -175,13 +175,48 @@ def _retry(fn, tries: int = 4, wait: float = 2.0):
             time.sleep(wait * 2 ** i)
 
 
+# Météo-France rewrites the "latest" files once a day (about 06:45 UTC, with the hours up to about 02:00 UTC), so a
+# copy taken at 05:00 misses most of yesterday although it is only hours old. A copy is checked against the store's
+# Last-Modified at most every RECHECK_S; when the store doesn't answer, LATEST_MAX_AGE_H decides as before.
+RECHECK_S = 20 * 60
+_checked: dict[str, tuple[float, float]] = {}      # file name → (when we asked, its Last-Modified as a timestamp)
+
+
+def last_modified(ref: FileRef) -> float | None:
+    """When Météo-France last rewrote this file (Unix time), asked at most every RECHECK_S. None: no answer."""
+    from email.utils import parsedate_to_datetime
+    asked, stamp = _checked.get(ref.name, (0.0, 0.0))
+    if time.time() - asked < RECHECK_S:
+        return stamp or None
+    try:
+        r = requests.head(ref.url, timeout=8, allow_redirects=True, headers={"User-Agent": USER_AGENT})
+        r.raise_for_status()
+        stamp = parsedate_to_datetime(r.headers["Last-Modified"]).timestamp()
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        stamp = 0.0
+    _checked[ref.name] = (time.time(), stamp)
+    return stamp or None
+
+
+def is_fresh(ref: FileRef, path: Path) -> bool:
+    """True when the cached copy can be used: an older period's file always, a "latest" one until it is rewritten."""
+    if not path.exists():
+        return False
+    if not ref.latest:
+        return True
+    got = path.stat().st_mtime
+    if time.time() - got >= LATEST_MAX_AGE_H * 3600:
+        return False
+    stamp = last_modified(ref)
+    return stamp is None or stamp <= got
+
+
 def download(ref: FileRef) -> tuple[Path, str]:
     """The file in the shared cache (downloading it if missing or stale), and when it was retrieved."""
     d = cache_dir()
     d.mkdir(parents=True, exist_ok=True)
     path = d / ref.name
-    fresh = path.exists() and (not ref.latest or time.time() - path.stat().st_mtime < LATEST_MAX_AGE_H * 3600)
-    if not fresh:
+    if not is_fresh(ref, path):
         tmp = path.with_suffix(".part")
 
         def fetch():

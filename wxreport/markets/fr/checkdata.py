@@ -59,13 +59,38 @@ def ready(lat: float, lon: float, dep: str | None, day: date) -> bool:
         return False
     for ref in refs:
         path = mf.cache_dir() / ref.name
-        if not path.exists():
-            return False
-        if ref.latest and (datetime.now().timestamp() - path.stat().st_mtime) > mf.LATEST_MAX_AGE_H * 3600:
+        if not mf.is_fresh(ref, path):
             return False
         if not _extract_path(ref, path, day).exists():
             return False
     return bool(refs)
+
+
+PUBLISH_LAG_H = 4        # a file holds the hours up to this long before it was written (measured: 4 h 45 min)
+
+
+def complete(sds: list["mf.StationDay"], day: date) -> bool:
+    """True when the day's last hour is in: Météo-France's daily file stops at about 02:00 UTC, so until the next
+    one it holds only the first hours of the day, which would read as a calm day."""
+    end = local_day(day, TZ).end_utc
+    return any(h.t >= end for sd in sds for h in sd.hours)
+
+
+def published(lat: float, lon: float, dep: str | None, day: date) -> bool:
+    """Whether Météo-France has published the whole day, from the files' dates alone (no download). True when the
+    store doesn't answer: an order is not refused because of a failed question."""
+    end = local_day(day, TZ).end_utc
+    if datetime.now(timezone.utc) - end > timedelta(hours=LATE_AFTER_H):
+        return True
+    try:
+        stamps = [mf.last_modified(r) for r in _files(lat, lon, dep, day) if r.latest]
+    except (requests.RequestException, ValueError):
+        return True
+    known = [s for s in stamps if s]
+    return not known or min(known) >= (end + timedelta(hours=PUBLISH_LAG_H)).timestamp()
+
+
+LATE_AFTER_H = 72        # past this, a day still missing its last hours is a closed station, not a late file
 
 
 def stations(lat: float, lon: float, dep: str | None, day: date) -> list["mf.StationDay"]:

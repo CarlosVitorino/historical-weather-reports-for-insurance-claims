@@ -13,12 +13,12 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from ... import adclicks, check, seo, site, warnings_page
+from ... import adclicks, check, indexnow, seo, site, warnings_page
 from ...fulfil import order_dir
 from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from . import (EN_PATHS, EN_PREFIX, KINDS, MIN_DATE, PREFIX, TZ, content, content_en, geocode, home, kind_of, lang_of,
                legal, link, order_path, pair, price_label, price_text, releves, storm_pages, storms, tr, wind)
-from . import check as fr_check, checkdata, site as fr_site
+from . import check as fr_check, checkdata, notify, site as fr_site
 from .departements import DEPARTEMENTS
 from ...timewin import local_day
 from ...assets import STATIC
@@ -147,7 +147,12 @@ def register(app: FastAPI, ctx) -> None:
     warnings = ctx.warnings
     db = ctx.resources.get("wind_db") or wind.WindDB(cfg.data_dir / "fr_wind.db")
     if os.environ.get("FR_WIND_SYNC", "0").strip() in ("1", "true", "yes"):
-        ctx.on_startup.append(lambda: wind.start(db))   # French storm pages: daily maximum gusts from Météo-France
+        store.reset_alerts()
+        # French storm pages: daily maximum gusts from Météo-France, as soon as a day is published;
+        # after each round: the emails to people waiting for a day, and Bing told about a storm day just published
+        ctx.on_startup.append(lambda: wind.start(db, [lambda new: notify.send_due(cfg, store, db),
+                                                      lambda new: indexnow.wake() if new else None]))
+    wind.use_names(db.names())        # this season's storm names, read before the last restart (names.py)
     ctx.on_startup.append(lambda: storms.CACHE.get(db, wait=0))   # storm pages: work them out in the background
     base = cfg.base_url
 
@@ -261,10 +266,10 @@ def register(app: FastAPI, ctx) -> None:
         address = " ".join((q.get("address") or "").split())[:200]
         date_ = q.get("date") or ""
         kind = q.get("type") if q.get("type") in KINDS else ""
-        yesterday = date.today() - timedelta(days=1)
+        today = notify.today()
         w = fr_check.words(lang)
         f = lambda **k: check.form(fr_check.path(lang), w, fr_check.api(lang), kind=kind, variant="plain",  # noqa: E731
-                                   max_day=yesterday, min_day=MIN_DATE, **k)
+                                   max_day=today, min_day=MIN_DATE, today_ok=True, **k)
         title = t("Vérification gratuite d'une adresse — Weather Evidence", "Free check for an address in France — "
                   "Weather Evidence")
         alt = {"fr": fr_check.path("fr") + (f"?{request.url.query}" if request.url.query else ""),
@@ -288,15 +293,15 @@ def register(app: FastAPI, ctx) -> None:
                 f(address=address, day=d0), error, t("Vérification gratuite", "Free check"))
             return page(title, body, lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
 
-        if not address and not date_:
+        if not address:      # also a link that only carries the day (the storm banner)
             return ask()
         try:
             day = date.fromisoformat(date_)
         except ValueError:
             return ask(t("Indiquez la date du sinistre.", "Enter the date of the loss."), "bad_date")
-        if day > yesterday:
-            return ask(t("Choisissez une date passée : la vérification porte sur des journées terminées.",
-                         "Pick a past date: the check covers days that are over."), "future_date")
+        if day > today:
+            return ask(t("Cette date est dans le futur. Choisissez la date du sinistre.",
+                         "That date is in the future. Pick the date of the loss."), "future_date")
         if day < MIN_DATE:
             return ask(t(f"Les relevés couvrent les dates depuis {MIN_DATE.year}.",
                          f"Reports cover dates from {MIN_DATE.year}."), "date_too_old")
@@ -318,7 +323,17 @@ def register(app: FastAPI, ctx) -> None:
         P = fr_check.page(lang, prices[lang], day)
 
         def answer(address_or_none):
-            r = fr_check.result(db, lat, lon, day, label, dep, kind, lang)
+            r = (fr_check._none(lang, "pending") if day == today
+                 else fr_check.result(db, lat, lon, day, label, dep, kind, lang))
+            place = {"address": label, "date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
+                     "dep": dep or "", "type": kind}
+            if r.pending:    # nothing to sell yet: the answer, and the report after it, come by email
+                store.log("check", request.state.vid, market="fr", level="pending")
+                head = (f'<div class="vr-verdict vr-none"><i class="dot"></i><div><b>{escape(r.title)}</b>'
+                        f'<span>{escape(r.text)}</span></div></div>')
+                body = (head + notify.form(lang, place) + f'<details class="vr-again"><summary>{escape(P.again)}'
+                        f'</summary>{f(address=label)}</details>')
+                return body if address_or_none is None else check._head(address_or_none, P) + f'<div class="vr-body">{body}</div></div>'
             store.log("check", request.state.vid, market="fr", level=r.level)
             oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}",
                   "type": kind or r.kind, "from": "check"}
@@ -328,7 +343,7 @@ def register(app: FastAPI, ctx) -> None:
 
         if partial:      # the answer alone, loaded into the page by static/check.js
             return HTMLResponse(answer(None), headers={"X-Robots-Tag": "noindex, nofollow"})
-        if day < checkdata.FREE_FROM or checkdata.ready(lat, lon, dep, day):
+        if day == today or day < checkdata.FREE_FROM or checkdata.ready(lat, lon, dep, day):
             return page(title, answer(label), lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
         pq = {"address": label, "date": day.isoformat(), "lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "dep": dep or "",
               "type": kind}
@@ -344,6 +359,92 @@ def register(app: FastAPI, ctx) -> None:
                                   t("La lecture des mesures a échoué. Réessayez dans quelques minutes.",
                                     "Reading the measurements failed. Please try again in a few minutes."))
         return page(title, body, lang=lang, alt=alt, url=f"{base}{fr_check.path(lang)}")
+
+    # -- "email me when it is published" (notify.py) ---------------------------------------------------------------
+    def alert_signup(request: Request, lang: str, address: str, day_: str, lat: str, lon: str, dep: str, kind: str,
+                     email: str, website: str):
+        t = tr(lang)
+        heading = t("C'est noté", "You're on the list")
+        address, email = " ".join(address.split())[:200], email.strip()[:200]
+        try:
+            day, flat, flon = date.fromisoformat(day_), float(lat), float(lon)
+        except ValueError:
+            return RedirectResponse(fr_check.path(lang), status_code=303)
+        if not address or not notify.offered(day) or not geocode.in_metropole(flat, flon):
+            return RedirectResponse(fr_check.path(lang), status_code=303)
+        place = {"address": address, "date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
+                 "dep": dep if dep in DEPARTEMENTS else "", "type": kind if kind in KINDS else ""}
+
+        def again(error: str, reason: str):
+            store.log("alert_error", request.state.vid, reason=reason, market="fr")
+            return inner(t("Recevoir la réponse par e-mail", "Get the answer by email"), address,
+                         notify.form(lang, place, error, email), lang=lang)
+        if website:          # a field people don't see: a robot filled it in
+            return inner(heading, heading, "", lang=lang)
+        if not orders.EMAIL.match(email):
+            return again(t("Indiquez une adresse e-mail valide.", "Enter a valid email address."), "bad_email")
+        a = store.add_alert(notify.MAX_WAITING, visitor=request.state.vid, market="fr", lang=lang, email=email,
+                            address=address, lat=flat, lon=flon, dep=place["dep"] or None, day=day.isoformat(),
+                            kind=place["type"] or None)
+        if a is None:
+            return again(t("Cette adresse e-mail a déjà plusieurs demandes en attente.",
+                           "This email already has several requests waiting."), "too_many")
+        store.log("alert_signup", request.state.vid, market="fr", day=day.isoformat())
+        return inner(heading, heading, notify.done_page(lang, a), eyebrow=t("Vérification gratuite", "Free check"),
+                     lang=lang)
+
+    @app.post(notify.SIGNUP["fr"], response_class=HTMLResponse)
+    def fr_alert(request: Request, address: str = Form(""), date: str = Form(""), lat: str = Form(""),
+                 lon: str = Form(""), dep: str = Form(""), type: str = Form(""), email: str = Form(""),
+                 website: str = Form("")):
+        return alert_signup(request, "fr", address, date, lat, lon, dep, type, email, website)
+
+    @app.post(notify.SIGNUP["en"], response_class=HTMLResponse)
+    def fr_alert_en(request: Request, address: str = Form(""), date: str = Form(""), lat: str = Form(""),
+                    lon: str = Form(""), dep: str = Form(""), type: str = Form(""), email: str = Form(""),
+                    website: str = Form("")):
+        return alert_signup(request, "en", address, date, lat, lon, dep, type, email, website)
+
+    def alert_or_404(token: str) -> dict:
+        a = store.alert(token)
+        if not a or a["market"] != "fr":
+            raise HTTPException(404)
+        return a
+
+    @app.get(notify.LINK + "/{token}")
+    def fr_alert_open(token: str):
+        """The button in the email: note the click, then the free check with everything filled in."""
+        a = alert_or_404(token)
+        if a["status"] == "cancelled":
+            return RedirectResponse(fr_check.path(a["lang"]), status_code=303)
+        if a["status"] in ("sent", "nodata"):
+            store.open_alert(a["id"])
+        return RedirectResponse(notify.target(a), status_code=303)
+
+    @app.get(notify.LINK + "/{token}/stop", response_class=HTMLResponse)
+    def fr_alert_stop(token: str):
+        """Asks first: mail filters open links on their own, and must not delete anything."""
+        a = alert_or_404(token)
+        t = tr(a["lang"])
+        if a["status"] == "cancelled":
+            return alert_gone(a["lang"])
+        h = t("Supprimer votre e-mail", "Delete your email")
+        return inner(h, h, f'<div class="panel"><p>{escape(a["email"])}<br>{escape(a["address"])}</p>'
+                     f'<form method="post" action="{notify.LINK}/{a["token"]}/stop"><div class="actions">'
+                     f'<button class="btn btn-navy" type="submit">{t("Supprimer", "Delete")}</button></div></form></div>',
+                     lang=a["lang"])
+
+    def alert_gone(lang: str):
+        h = tr(lang)("E-mail supprimé", "Email deleted")
+        return inner(h, h, f'<div class="panel"><p>{tr(lang)("Votre e-mail et votre adresse sont effacés. Vous ne recevrez rien.", "Your email and address are erased. You will not receive anything.")}</p></div>', lang=lang)
+
+    @app.post(notify.LINK + "/{token}/stop", response_class=HTMLResponse)
+    def fr_alert_stopped(token: str):
+        a = alert_or_404(token)
+        if a["status"] != "cancelled":
+            store.cancel_alert(a["id"])
+            store.log("alert_cancelled", market="fr")
+        return alert_gone(a["lang"])
 
     @app.get(fr_check.PATHS["fr"], response_class=HTMLResponse)
     def fr_check_page(request: Request):
@@ -409,7 +510,7 @@ def register(app: FastAPI, ctx) -> None:
                          for r in rel)
             more = f'<div class="more"><h2>{t("À lire aussi", "Read next")}</h2><ul class="glist">{li}</ul></div>'
         trail = [(t("Accueil", "Home"), home(lang)), *([p.parent] if p.parent else []), (p.h1, p.path)]
-        updated = (f"Mis à jour le {p.updated.day} {wind.MOIS[p.updated.month - 1]} {p.updated.year}" if lang == "fr"
+        updated = (f"Mis à jour le {wind.day_fr(p.updated)}" if lang == "fr"
                    else f"Updated {p.updated.day} {p.updated:%B %Y}")
         body = (f'<article class="page page-text article">{crumbs_html(trail, lang)}<p class="eyebrow">{escape(p.eyebrow)}</p>'
                 f'<h1>{escape(p.h1)}</h1><p class="updated">{updated}</p>{p.body}{more}</article>')
@@ -523,23 +624,27 @@ def register(app: FastAPI, ctx) -> None:
                                  lang)
         y = wind.HISTORY_FROM.year
         if dep_slug:
-            dep = mine[0][0].dep_name
+            dep, code = mine[0][0].dep_name, mine[0][0].dep
+            now = wind.storm_window(notify.today())      # a named storm measured here in the last days leads the title
+            hit = now and any(now[2] <= x["day"] <= now[3] and x["n_storm"] for _, d in mine for x in d)
+            storm_word = t("Tempête", "Storm") + (f" {now[1]}," if hit else "")
             trail = [*storm_pages.trail_home(lang), (dep, None)]
             if lang == "en":
-                heading = f"{dep}: storms and hail by town"
-                title = f"Storms and hail in {dep} ({mine[0][0].dep}), France, by town — Weather Evidence"
-                lede = (f"Every day of {storms.STORM_KMH} km/h gusts or hail near {escape(names)} since {y}, from "
+                heading = f"{dep}: storms, gusts and hail by town"
+                title = f"{storm_word} {dep} ({code}), France: gusts measured and latest storm"
+                lede = (f"{storm_pages.latest_storm(mine, lang)} Every day of {storms.STORM_KMH} km/h gusts or hail near {escape(names)} since {y}, from "
                         f"Météo-France stations. Pick a row to see the stations on a map.")
-                description = (f"Gusts and hail measured by Météo-France near {names} ({dep}) since {y}: dates, "
-                               f"gusts and stations.")
+                description = (f"{storm_pages.latest_storm(mine, lang)} Gusts and hail measured by Météo-France in "
+                               f"{len(mine)} towns since {y}, with a free check of your address.")
             else:
-                heading = f"{dep} : tempêtes et grêle par commune"
-                title = f"Tempêtes et grêle dans le département {dep} ({mine[0][0].dep}) par commune — Weather Evidence"
-                lede = (f"Chaque jour de rafales à {storms.STORM_KMH} km/h ou de grêle près de {escape(names)} depuis "
+                heading = f"{dep} : tempêtes, rafales et grêle par commune"
+                title = f"{storm_word} {dep} ({code}) : rafales mesurées et dernière tempête"
+                lede = (f"{storm_pages.latest_storm(mine, lang)} Chaque jour de rafales à {storms.STORM_KMH} km/h ou de grêle près de {escape(names)} depuis "
                         f"{y}, d'après les stations Météo-France. Choisissez une ligne pour voir les "
                         f"stations sur une carte.")
-                description = (f"Rafales et grêle mesurées par Météo-France près de {names} ({dep}) depuis "
-                               f"{y} : dates, rafales et stations.")
+                description = (f"{storm_pages.latest_storm(mine, lang)} Rafales et grêle mesurées par Météo-France "
+                               f"près de {storm_pages.plural(len(mine), 'commune')} depuis {y}. Vérifiez votre "
+                               f"adresse gratuitement.")
             extra = ""
         else:
             trail = [storm_pages.trail_home(lang)[0], (t("Tempêtes", "Storms"), None)]
@@ -561,8 +666,10 @@ def register(app: FastAPI, ctx) -> None:
                 description = ("Quand une tempête ou la grêle a-t-elle touché votre commune ? Dates, rafales et grêle "
                                f"mesurées par Météo-France près des communes françaises depuis {y}.")
             extra = storm_pages.great_storms(data["national"], lang=lang)
+        banner = storm_pages.banner(db, data["national"], notify.today(), mine[0][0].dep if dep_slug else "",
+                                    mine[0][0].dep_name if dep_slug else "", lang)
         body = storm_pages.storm_index(path, heading, lede, trail, table, prices[lang],
-                                       mine[0][0].dep_name if dep_slug else "", extra, lang)
+                                       mine[0][0].dep_name if dep_slug else "", extra, lang, banner)
         # The index is always indexed; a département page once one of its towns is (storms.release).
         ok = released(db) if dep_slug else set()
         listed = not dep_slug or any(c.path in ok for c, _ in mine)
@@ -640,7 +747,8 @@ def register(app: FastAPI, ctx) -> None:
         others = [c for c, _ in towns if c.insee != town.insee]
         nearby = sorted(others, key=lambda c: distance_km(town.lat, town.lon, c.lat, c.lon))[:6]
         national = {d["day"] for d in data["national"]}
-        body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang)
+        body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang,
+                                     storm_pages.banner(db, data["national"], notify.today(), town.dep, town.dep_name, lang))
         # ?jour= shows another storm day; same page, so it is canonical to the town and not indexed.
         return storm_response(
             storm_pages.town_title(town, days, lang) + " — Weather Evidence", body, path,
@@ -736,6 +844,12 @@ def register(app: FastAPI, ctx) -> None:
         if local_day(day, TZ).end_utc > datetime.now(timezone.utc):
             return fail("date_not_over", t("Cette date n'est pas encore terminée. Les relevés portent sur des jours "
                                            "passés.", "That day isn't over yet. Reports cover past days."))
+        if not checkdata.published(loc.lat, loc.lon, None, day):     # never sell a report on a few hours of the day
+            return fail("not_published", t(
+                "Météo-France n'a pas encore publié toute cette journée : les mesures arrivent le lendemain matin, en "
+                "général vers 8 ou 9 h. La vérification gratuite peut vous prévenir par e-mail.",
+                "Météo-France hasn't published the whole of that day yet: the measurements come out the next morning, "
+                "usually around 8 or 9 am. The free check can email you when they do."))
         store.update(o["id"], lat=loc.lat if flat is not None else None, lon=loc.lon if flon is not None else None,
                      matched_address=loc.matched_address or v["address"], county=loc.commune or None,
                      site_lat=loc.lat, site_lon=loc.lon)

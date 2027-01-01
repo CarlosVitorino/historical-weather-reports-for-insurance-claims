@@ -48,6 +48,45 @@ def _ts(s: str | None) -> str:
     return datetime.fromisoformat(s).strftime("%Y-%m-%d %H:%M")
 
 
+ALERT_STATUS = {"waiting": "waiting for the data", "sending": "sending", "sent": "sent", "nodata": "sent: no data",
+                "failed": "failed", "cancelled": "deleted by the visitor"}
+
+
+def _alerts(rows: list[dict]) -> str:
+    """"Email me when my day is published" (France): each request from sign-up to sale."""
+    n = lambda f: sum(1 for r in rows if f(r))  # noqa: E731
+    sent = n(lambda r: r["status"] in ("sent", "nodata"))
+    opened, ordered = n(lambda r: r["opened_at"]), n(lambda r: r["order"])
+    paid = n(lambda r: r["order"] and r["order"]["paid_at"])
+    kpis = [("Signed up", len(rows)), ("Waiting", n(lambda r: r["status"] in ("waiting", "sending"))),
+            ("Emails sent", sent), ("Clicked the email", f"{opened} ({_pct(opened, sent)})"),
+            ("Started an order", ordered), ("Paid", paid), ("Failed", n(lambda r: r["status"] == "failed"))]
+    kpi = "".join(f'<div class="kpi"><b>{v}</b><span>{k}</span></div>' for k, v in kpis)
+    out = ""
+    for r in rows:
+        post = lambda what, label: (f'<form class="inline" method="post" action="/admin/alerts/{r["id"]}/{what}">'  # noqa: E731
+                                    f'<button>{label}</button></form>')
+        act = (post("retry", "Try again") if r["status"] == "failed" else "") + (
+            post("delete", "Delete") if r["status"] != "cancelled" else "")
+        err = f'<br><span class="muted">{escape(r["error"][:160])}</span>' if r["error"] else ""
+        cls = {"sent": "s-ready", "failed": "s-failed"}.get(r["status"], "")
+        where = f'{r["lat"]:.4f}, {r["lon"]:.4f} · dép. {r["dep"] or "?"}' if r["lat"] is not None else ""
+        o = r["order"]
+        order = (f'{"paid" if o["paid_at"] else o["status"]}<br><span class="muted">{o["id"]}</span>' if o else "")
+        out += (f'<tr><td>{_ts(r["created_at"])}</td><td class="{cls}">{ALERT_STATUS.get(r["status"], r["status"])}{err}</td>'
+                f'<td>{escape(r["email"])}<br><span class="muted">{escape(r["market"])}/{escape(r["lang"])}</span></td>'
+                f'<td class="wrapok">{escape(r["address"])}<br><span class="muted">{where}</span></td><td>{r["day"]}'
+                f'<br><span class="muted">{escape(r["kind"] or "")}</span></td><td>{r["tries"] or ""}</td>'
+                f'<td>{_ts(r["done_at"])}</td><td>{escape(r["level"] or "")}</td><td>{_ts(r["opened_at"])}</td>'
+                f'<td>{order}</td><td>{act}</td></tr>')
+    out = out or '<tr><td colspan="11" class="muted">No requests yet.</td></tr>'
+    return f"""<h2 id="alerts">Email me when my day is published (France)</h2><div class="kpis" style="margin:0 0 .75rem">{kpi}</div>
+<div class="wrap"><table><tr><th>Asked (UTC)</th><th>Status</th><th>Email</th><th>Location</th><th>Date of loss</th>
+<th>Tries</th><th>Done (UTC)</th><th>Answer sent</th><th>Clicked</th><th>Order</th><th></th></tr>{out}</table></div>
+<p class="muted">Sent by the server on its own: it looks every 20 minutes, and Météo-France publishes a day the next morning.
+Requests are erased after 90 days. Order: the latest one placed with the same email after asking.</p>"""
+
+
 def render_admin(cfg: Settings, store: Store, days: int) -> str:
     st = store.stats(days or None)
     c = st["counts"]
@@ -138,6 +177,7 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
 <p class="muted">Cost per sale = the campaign's spend in Google Ads ÷ Paid. Paid comes from creem's signed webhook.</p>
 <h2>Pages viewed</h2><div class="wrap"><table><tr><th>Page</th><th>Visitors</th><th>Views</th></tr>{pages}</table></div>
 <h2>Why order forms were rejected</h2><div class="wrap"><table><tr><th>Reason</th><th>Count</th></tr>{errs}</table></div>
+{_alerts(store.alerts(days or None))}
 <h2 id="orders">Orders <span class="muted" style="font-weight:400;font-size:.9rem">({escape(by_status)})</span></h2>
 <div class="wrap"><table><tr><th>Created (UTC)</th><th>Status</th><th>Location</th><th>Loss date</th><th>Email</th>
 <th>Paid</th><th>Report ID</th><th>Email</th><th></th></tr>{orders}</table></div>

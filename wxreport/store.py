@@ -44,6 +44,27 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS events_kind ON events(kind);
+-- "Email me when my day is published" (markets/fr/notify.py has the statuses).
+CREATE TABLE IF NOT EXISTS alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    visitor TEXT,
+    market TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    email TEXT NOT NULL,
+    address TEXT NOT NULL,
+    lat REAL, lon REAL, dep TEXT,
+    day TEXT NOT NULL,
+    kind TEXT,
+    status TEXT NOT NULL,          -- waiting | sending | sent | nodata | failed | cancelled
+    tries INTEGER NOT NULL DEFAULT 0,
+    level TEXT,                    -- the verdict that was sent: storm | wind | calm | none
+    error TEXT,
+    done_at TEXT,                  -- sent, given up or cancelled
+    opened_at TEXT                 -- first click on the email's button
+);
+CREATE INDEX IF NOT EXISTS alerts_status ON alerts(status, day);
 CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
 """
 
@@ -104,6 +125,81 @@ class Store:
                 return False
             except sqlite3.IntegrityError:
                 return True
+
+    # -- alerts: "email me when my day is published" ---------------------------------------
+    def add_alert(self, max_waiting: int, **f) -> dict | None:
+        """A new request, or the same one if it was already made. None: this email has too many open requests."""
+        with self._conn() as c:
+            same = c.execute("""SELECT * FROM alerts WHERE lower(email)=lower(?) AND day=? AND address=?
+                                AND status IN ('waiting','sending')""", (f["email"], f["day"], f["address"])).fetchone()
+            if same:
+                return dict(same)
+            n = c.execute("SELECT COUNT(*) FROM alerts WHERE lower(email)=lower(?) AND status='waiting'",
+                          (f["email"],)).fetchone()[0]
+            if n >= max_waiting:
+                return None
+            row = {"token": secrets.token_urlsafe(18), "created_at": now(), "status": "waiting", **f}
+            cur = c.execute(f"INSERT INTO alerts ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
+                            list(row.values()))
+            return dict(c.execute("SELECT * FROM alerts WHERE id=?", (cur.lastrowid,)).fetchone())
+
+    def alert(self, token: str) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("SELECT * FROM alerts WHERE token=?", (token,)).fetchone()
+            return dict(r) if r else None
+
+    def due_alerts(self, last_day: str) -> list[dict]:
+        with self._conn() as c:
+            return [dict(r) for r in c.execute(
+                "SELECT * FROM alerts WHERE status='waiting' AND day<=? ORDER BY id", (last_day,))]
+
+    def claim_alert(self, aid: int) -> bool:
+        with self._conn() as c:
+            return c.execute("UPDATE alerts SET status='sending' WHERE id=? AND status='waiting'", (aid,)).rowcount == 1
+
+    def finish_alert(self, aid: int, status: str, tries: int, level: str | None, error: str | None) -> None:
+        with self._conn() as c:
+            c.execute("""UPDATE alerts SET status=?, tries=?, level=?, error=?, done_at=?
+                         WHERE id=? AND status='sending'""",
+                      (status, tries, level, error, None if status == "waiting" else now(), aid))
+
+    def reset_alerts(self) -> None:
+        """After a restart: requests whose sending was interrupted wait again (the email's key prevents a double)."""
+        with self._conn() as c:
+            c.execute("UPDATE alerts SET status='waiting' WHERE status='sending'")
+
+    def retry_alert(self, aid: int) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE alerts SET status='waiting', tries=0, error=NULL, done_at=NULL WHERE id=? "
+                      "AND status='failed'", (aid,))
+
+    def open_alert(self, aid: int) -> None:
+        with self._conn() as c:
+            c.execute("UPDATE alerts SET opened_at=? WHERE id=? AND opened_at IS NULL", (now(), aid))
+
+    def cancel_alert(self, aid: int) -> None:
+        """Erase who and where; the row stays, so the counts stay right."""
+        with self._conn() as c:
+            c.execute("""UPDATE alerts SET status='cancelled', email='', address='', lat=NULL, lon=NULL, visitor=NULL,
+                         error=NULL, done_at=? WHERE id=?""", (now(), aid))
+
+    def forget_alerts(self, days: int) -> int:
+        cut = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat()
+        with self._conn() as c:
+            return c.execute("DELETE FROM alerts WHERE created_at < ?", (cut,)).rowcount
+
+    def alerts(self, days: int | None = None, limit: int = 300) -> list[dict]:
+        """The requests, newest first, each with the furthest order the same email placed after asking."""
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).replace(microsecond=0).isoformat() if days else ""
+        with self._conn() as c:
+            rows = [dict(r) for r in c.execute("SELECT * FROM alerts WHERE created_at>=? ORDER BY id DESC LIMIT ?",
+                                               (since, limit))]
+            for r in rows:
+                o = c.execute("""SELECT id, status, paid_at, amount_cents, currency FROM orders
+                                 WHERE lower(email)=lower(?) AND created_at>=? ORDER BY paid_at IS NULL, created_at DESC
+                                 LIMIT 1""", (r["email"], r["created_at"])).fetchone() if r["email"] else None
+                r["order"] = dict(o) if o else None
+        return rows
 
     # -- orders ----------------------------------------------------------------------------
     def create_order(self, market: str, **fields) -> dict:

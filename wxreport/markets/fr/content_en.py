@@ -4,6 +4,8 @@ address. Same facts and sources as wxreport/markets/fr/content.py, which stays t
 French legal terms (garantie tempête, catastrophe naturelle, Code des assurances) are kept in French beside the
 English, since that is what the claimant will read in their policy and their insurer's letters.
 """
+from datetime import date
+
 from ...content import Page
 from . import EN_PREFIX, MIN_DATE, PREFIX, THRESHOLDS_KMH, link
 from . import check as fr_check
@@ -102,11 +104,24 @@ winds, before you order a certificate or contest a refusal.</p>{c}""")
 
     seuil = Page(
         path=_g("tempete-100-km-h-assurance"), guide=True, parent=GUIDES,
-        title=f"Storm and home insurance in France: the {T1} km/h threshold and how to prove it",
-        h1=f"Storms and insurance in France: the {T1} km/h threshold", eyebrow="Guide", updated=UPDATED,
+        title=f"Proving the wind to a French insurer after a storm: the {T1} km/h threshold",
+        h1=f"Storms and insurance in France: how to prove the wind ({T1} km/h)", eyebrow="Guide",
+        updated=date(2027, 1, 1),
         description=f"Why French insurers ask for {T1} km/h winds, which station counts, and how to prove the storm "
                     "at your address.",
-        body=f"""<p>Storm cover (garantie tempête) is compulsory in French policies that cover fire ({L122_7}). But it
+        body=f"""<p><b>To prove the wind to a French insurer, attach to your claim the highest gust measured by the
+Météo-France stations near you on the day of the loss.</b> Most policies ask for at least {T1} km/h. Two documents give
+that measurement:</p>
+<table class="ctable"><thead><tr><th></th><th>Météo-France's weather certificate</th><th>Our report for the address</th></tr></thead>
+<tbody><tr><td>Issued by</td><td>Météo-France</td><td>Weather Evidence, from Météo-France's public data</td></tr>
+<tr><td>Stations</td><td>The one Météo-France selects</td><td>All those within 50 km, with distance and direction</td></tr>
+<tr><td>Time</td><td>A few days</td><td>About a minute, from the day after the storm</td></tr>
+<tr><td>Price</td><td>About €75 to €80</td><td>{price}</td></tr>
+<tr><td>Choose it if</td><td>Your insurer insists on a document issued by Météo-France</td><td>Your insurer asks for proof of
+the measurements, or you want to check a refusal</td></tr></tbody></table>
+<p>No insurer has to accept either one: ask yours what it expects before you pay.</p>
+<h2>What the law says</h2>
+<p>Storm cover (garantie tempête) is compulsory in French policies that cover fire ({L122_7}). But it
 is the <b>policy</b> that defines what a storm is.</p>
 <h2>What most policies say</h2>
 <p>Most insurers require winds of at least <b>{T1} km/h</b>, some {T2} km/h, others no figure at all. Many accept a

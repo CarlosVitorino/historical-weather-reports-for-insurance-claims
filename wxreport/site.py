@@ -843,6 +843,14 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .qcbox>b{display:block;color:var(--ink);font-size:1.02rem;margin:0 0 2px}
 .qcbox>p{margin:0 0 12px;color:var(--muted);font-size:.88rem;line-height:1.5}
 .qcbox.qc-page{padding:18px;margin-top:22px}
+.na-form{display:flex;gap:10px;align-items:flex-end;margin:0 0 10px}.na-form label{flex:1;min-width:0;margin:0}
+.na-form input{width:100%;box-sizing:border-box}.na-form .btn{min-height:48px;white-space:nowrap}
+.na-form .na-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sr-now{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:0 0 22px;padding:14px 18px;
+  border-radius:var(--r-lg);background:var(--amber-50);border:1px solid #f3d7a6}
+.sr-now b{color:var(--ink);font-size:1.05rem}.sr-now p{margin:2px 0 0;font-size:.92rem;line-height:1.5;max-width:var(--measure)}
+.sr-now .btn{flex:none}
+@media (max-width:640px){.sr-now,.na-form{flex-direction:column;align-items:stretch}}
 .cta .qcbox{max-width:760px;margin:0 auto}
 .cta-check .qc{margin:0 auto;text-align:left;max-width:760px}
 .hero-check{margin-top:clamp(20px,4vh,32px)}

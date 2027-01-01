@@ -214,6 +214,8 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
             sds = checkdata.stations(lat, lon, dep, day)
         except SourceUnavailable:
             return _none(lang, "down")
+    if (today - day).days <= 3 and not checkdata.complete(sds, day):
+        return _none(lang, "pending")      # never a verdict on the first hours of a day
     days = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
     by_day = {}
     for d in days:
@@ -306,7 +308,7 @@ def result(db, lat: float, lon: float, day: date, address: str, dep: str | None 
 
 def _none(lang: str, why: str) -> Result:
     """No answer. why: old (before checkdata.FREE_FROM), down (Météo-France unreachable), empty (no station
-    within RADIUS_KM had a reading that day). The report reads the same files later, so it still works."""
+    within RADIUS_KM had a reading that day), pending (Météo-France has not published the whole day yet). The report reads the same files later, so it still works."""
     t = tr(lang)
     full = t("Le relevé complet lit les fichiers horaires de Météo-France pour toute date depuis 2000 jusqu'à hier.",
              "The full report reads Météo-France's hourly files for any date from 2000 to yesterday.")
@@ -316,6 +318,13 @@ def _none(lang: str, why: str) -> Result:
     if why == "down":
         return Result("none", t("Météo-France ne répond pas pour le moment.", "Météo-France isn't answering right now."),
                       t("Réessayez dans quelques minutes. ", "Please try again in a few minutes. ") + full)
+    if why == "pending":
+        return Result("none", t("Les mesures de cette journée ne sont pas encore publiées.",
+                                "The measurements for this day are not published yet."),
+                      t("Météo-France publie une journée complète le lendemain matin, en général vers 8 ou 9 h. "
+                        "D'ici là, nous ne donnons pas de réponse sur quelques heures seulement.",
+                        "Météo-France publishes a whole day the next morning, usually around 8 or 9 am. Until then we "
+                        "don't give an answer based on a few hours only."), pending=True)
     return Result("none", t("Aucune station Météo-France proche n'a de mesure ce jour-là.",
                             "No nearby Météo-France station has a reading for that day."),
                   t(f"Aucune mesure à moins de {RADIUS_KM} km. ", f"No reading within {RADIUS_KM} km. ") + full)
@@ -372,8 +381,10 @@ def page(lang: str, price: str, day: date) -> Page:
 CHECK_KINDS = ("", "full", *KINDS)
 
 
-def yesterday() -> date:
-    return date.today() - timedelta(days=1)
+def last_day() -> date:
+    """The last day the form takes: today, whose answer is sent by email once it is published (notify.py)."""
+    from .notify import today
+    return today()
 
 
 def hero(lang: str, kind: str = "", sample_href: str = "", order_href: str = "") -> str:
@@ -381,13 +392,13 @@ def hero(lang: str, kind: str = "", sample_href: str = "", order_href: str = "")
     if sample_href:
         w = Words(*[sample_href if f == "sample_href" else getattr(w, f) for f in Words.__dataclass_fields__])
     return check_form(path(lang), w, api(lang), kind="" if kind == "full" else kind, variant="hero",
-                      max_day=yesterday(), min_day=MIN_DATE, order_href=order_href)
+                      max_day=last_day(), min_day=MIN_DATE, order_href=order_href, today_ok=True)
 
 
 def box(lang: str, price: str, day: date | None = None, where: str = "", kind: str = "", sticky: bool = False) -> str:
     t = tr(lang)
-    f = check_form(path(lang), words(lang), api(lang), day=day, kind=kind, variant="box", max_day=yesterday(),
-                   min_day=MIN_DATE, address_label=t("Votre adresse", "Your address"),
+    f = check_form(path(lang), words(lang), api(lang), day=day, kind=kind, variant="box", max_day=last_day(),
+                   min_day=MIN_DATE, today_ok=True, address_label=t("Votre adresse", "Your address"),
                    address_ph=t(f"Votre adresse à {where}", f"Your address in {where}") if where else
                    t("Votre adresse", "Your address"))
     if day:
