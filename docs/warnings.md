@@ -2,7 +2,10 @@
 
 `/warnings` (US site, English, US tab first) and `/fr/alertes-meteo` (French site, Europe tab first) show the
 official weather warnings in force and coming up, as a map or a list, with a left sidebar for the view, hazard, level
-and one or more countries or states (a Filters sheet on phones). It is side information next to the reports: we republish what the official services
+and one or more countries or states (a Filters sheet on phones). The Belgian site has its own page, Belgium only, in its three languages: `/be/alertes-meteo`, `/be/nl/weerwaarschuwingen`,
+`/be/en/weather-warnings` (`warnings_page.be_page`). It shows the RMI's warnings by province, with the RMI's own French
+or Dutch text, area names and warnings page when the feed carries them (`loc` on each row), and its ended warnings at
+every level, like France's, because the Belgian report can follow. It is side information next to the reports: we republish what the official services
 issue, unchanged, and make no forecast of our own. Decided by the founder on 2026-12-17, as an exception to the
 brief's "no real-time or forecast data".
 

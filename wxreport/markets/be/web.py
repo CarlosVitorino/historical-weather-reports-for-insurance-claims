@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from ... import BRAND, check, orders, site
+from ... import BRAND, check, orders, site, warnings_page
 from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
@@ -49,10 +49,18 @@ def register(app: FastAPI, ctx) -> None:
     prices = {lang: price_text(cents, lang) for lang in LANGS}
     check_root = cfg.data_dir / "be_check"
 
+    warnings = ctx.warnings
+
     def sitemap_part():
         entries = [(PATHS[role][lang], UPDATED) for role in PUBLIC_ROLES if role != "check" for lang in LANGS]
+        if warnings is not None:
+            changed = warnings.state.get("changed") or warnings.state.get("updated")
+            day = date.fromisoformat(changed[:10]) if changed else datetime.now(timezone.utc).date()
+            entries += [(PATHS["warnings"][lang], day) for lang in LANGS]
         entries += [(f"/static/be/exemple-{lang}.pdf", UPDATED) for lang in LANGS if be_site.has_sample()]
         alts = {PATHS[role][lang]: alternates(base, role) for role in PUBLIC_ROLES if role != "check" for lang in LANGS}
+        if warnings is not None:
+            alts.update({PATHS["warnings"][lang]: alternates(base, "warnings") for lang in LANGS})
         return entries, alts
     ctx.sitemap.append(sitemap_part)
 
@@ -316,6 +324,34 @@ def register(app: FastAPI, ctx) -> None:
         app.add_api_route(be_check.path(lang), check_route(lang, False), methods=["GET"], response_class=HTMLResponse)
         app.add_api_route(be_check.part_path(lang), check_route(lang, True), methods=["GET"],
                           response_class=HTMLResponse)
+
+    # -- weather warnings (MeteoAlarm, from the RMI): side information, docs/warnings.md ------------------------
+    def warnings_route(lang: str):
+        t = tx(lang)
+        records = {"fr": ("Ce que les stations de l'IRM ont mesuré chez vous :", path("check", "fr"), "vérifier gratuitement"),
+                   "nl": ("Wat de KMI-stations bij u hebben gemeten:", path("check", "nl"), "gratis controleren"),
+                   "en": ("What the RMI's stations measured at your address:", path("check", "en"), "check for free")}
+
+        def view(request: Request):
+            log_view(request)
+            return page(t("Alertes météo en Belgique : vent, orages, pluie — IRM", "Weerwaarschuwingen in België: "
+                          "wind, onweer, regen — KMI", "Weather warnings in Belgium: wind, storms, rain — RMI")
+                        + f" — {BRAND}",
+                        warnings_page.be_page(warnings.state, lang, records), lang,
+                        url=f"{base}{path('warnings', lang)}", index=True, here=alt("warnings"),
+                        alternates_=alternates(base, "warnings"),
+                        description=t("Les alertes météo officielles de l'IRM en cours et à venir, province par "
+                                      "province : vent, orages, pluie, neige et verglas, d'après MeteoAlarm.",
+                                      "De officiële weerwaarschuwingen van het KMI, nu en binnenkort, per provincie: "
+                                      "wind, onweer, regen, sneeuw en ijzel, via MeteoAlarm.",
+                                      "The RMI's official weather warnings in force and coming up, province by "
+                                      "province: wind, thunderstorms, rain, snow and ice, from MeteoAlarm."))
+        return view
+
+    if warnings is not None:
+        for lang in LANGS:
+            app.add_api_route(path("warnings", lang), warnings_route(lang), methods=["GET"],
+                              response_class=HTMLResponse)
 
     # -- method and legal pages ---------------------------------------------------------------------------------
     def text_page(role: str, lang: str, eyebrow: str, h1: str, body: str, title: str, description: str):

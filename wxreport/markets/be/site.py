@@ -118,6 +118,7 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
                f'<div class="ndrop-panel">{reports}</div></details>'
                f'<a class="hide-sm" href="{be_check.path(lang)}">{t("Vérifier", "Controleren", "Check")}</a>'
                f'<a class="hide-sm" href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'
+               f'<a class="hide-sm" href="{path("warnings", lang)}">{t("Alertes", "Waarschuwingen", "Warnings")}</a>'
                f'<details class="ndrop"><summary>{t("Ressources", "Info", "Resources")}{CHEVRON}</summary>'
                f'<div class="ndrop-panel">{links}</div></details>')
     mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
@@ -129,6 +130,7 @@ def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
               f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</a>'
               f'<p class="mnav-h">{t("Ressources", "Info", "Resources")}</p>'
               f'<a href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'
+              f'<a href="{path("warnings", lang)}">{t("Alertes météo", "Weerwaarschuwingen", "Weather warnings")}</a>'
               f'<a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>'
               f'<a href="{home}#faq">{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</a>'
               f'</div></details>{NAV_SCRIPT}')
@@ -148,7 +150,7 @@ def footer(lang: str = "fr") -> str:
       f"{BRAND} is not affiliated with the Royal Meteorological Institute (RMI) or any public body. Reports compile its "
       "open data (CC BY 4.0); they are not official attestations or expert opinions.")}</p></div>
 <div><p class="links"><a href="{be_check.path(lang)}">{t("Vérification gratuite", "Gratis controle", "Free check")}</a><a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>
-<a href="{_home(lang)}#faq">{t("Questions", "Vragen", "Questions")}</a><a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}</a></p>
+<a href="{_home(lang)}#faq">{t("Questions", "Vragen", "Questions")}</a><a href="{path("warnings", lang)}">{t("Alertes météo", "Weerwaarschuwingen", "Weather warnings")}</a><a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}</a></p>
 <p class="links"><a href="{path("terms", lang)}">{t("Conditions de vente", "Verkoopvoorwaarden", "Terms of sale")}</a><a href="{path("privacy", lang)}">{t("Confidentialité", "Privacy", "Privacy")}</a>
 <a href="{path("legal", lang)}">{t("Mentions légales", "Wettelijke vermeldingen", "Legal notice")}</a>{langs}</p>
 <p>{t("Contact :", "Contact:", "Contact:")} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
