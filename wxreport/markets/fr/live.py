@@ -265,8 +265,8 @@ def _hook(storm: dict | None, on: bool, today: date, price: str, lang: str) -> s
                  "See whether a storm reached your address, on any date.")
     href = fr_check.path(lang) + (f"?date={day.isoformat()}" if day else "")
     return (f'<div class="st-hook"><h3>{t("Des dégâts chez vous\u00a0?", "Damage at your home?")}</h3><p>{text}</p>'
-            f'<a class="btn btn-amber" href="{href}">{t("Vérifier mon adresse", "Check my address")}</a>'
-            f'<p class="fine">{t(f"Vérification gratuite. Relevé PDF\u00a0: {price}.", f"Free check. PDF report: {price}.")}</p></div>')
+            f'<div><a class="btn btn-amber" href="{href}">{t("Vérifier mon adresse", "Check my address")}</a>'
+            f'<p class="fine">{t(f"Vérification gratuite. Relevé PDF\u00a0: {price}.", f"Free check. PDF report: {price}.")}</p></div></div>')
 
 
 def _advice(it: dict | None, lang: str) -> str:
@@ -301,13 +301,26 @@ def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, p
     dot = f'<i class="v{first["colour"] if first else 1}"></i>'
     place = escape(dep_name)
     if storm:
-        title = t(f"Tempête {storm['name']}", f"Storm {storm['name']}")
-        sub = (f'{dot}{escape(warning)}, {escape(_spell(first, now, lang))}' if first else f"{dot}{calm}" if w else "")
-        head = f"<h2>{escape(title)}</h2>" + (f'<p class="st-w">{sub}</p>' if sub else "")
+        head = f"<h2>{escape(t('Tempête', 'Storm'))} {escape(storm['name'])}</h2>"
+        if w and not first:
+            head += f'<p class="st-w">{dot}{calm}</p>'
     elif first:
         head = f'<h2>{dot}{escape(warning)}</h2><p>{place}, {escape(_spell(first, now, lang))}</p>'
     else:
         head = f'<h2>{dot}{calm}</h2><p>{place}</p>' if w else ""
+    # One row a hazard: name, then hours. Without a storm the first one is already the title.
+    rows, seen = "", set()
+    for it in items:
+        if it["pid"] in seen or len(seen) > 3:
+            continue
+        seen.add(it["pid"])
+        if it is first and not storm:
+            continue
+        name = f"{t(*COLOUR[it['colour']]).capitalize()}{t(chr(160) + ':', ':')} {_what(it, lang)}"
+        rows += (f'<li><i class="v{it["colour"]}"></i><span>{escape(name)}</span>'
+                 f'<span>{escape(_spell(it, now, lang))}</span></li>')
+    if rows:
+        head += f'<ul class="st-warn">{rows}</ul>'
     texts = w["texts"] if w else {}
     mine = (texts.get(first["pid"]) if first else None) or (texts.get("") if first or storm else None) or {}
     facts = []
@@ -324,12 +337,6 @@ def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, p
                    f"{storm['kmh']:.0f} km/h"), (t("Mesurée le", "Measured on"), short(storm["day"], lang))]
     tiles = ('<dl class="st-facts">' + "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts) + "</dl>"
              if facts else "")
-    others, seen = [], {first["pid"]} if first else set()
-    for it in items[1:]:
-        if it["pid"] not in seen:
-            seen.add(it["pid"])
-            others.append(f'<span><i class="v{it["colour"]}"></i>{escape(_what(it, lang))}, {escape(_spell(it, now, lang))}</span>')
-    also = f'<p class="st-also"><b>{t("Aussi", "Also")}</b> {"".join(others[:3])}</p>' if others else ""
     own = ""
     if mine.get("next"):
         seen_txt = f'<p><b>Déjà observé.</b> {escape(mine["seen"])}</p>' if mine.get("seen") else ""
@@ -339,5 +346,5 @@ def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, p
            f'{hour(w["issued"], lang)}</a>') if w else ""
     level = first["colour"] if on else 2 if first else 1
     return (f'<section class="st-now l{level}" aria-label="{kicker}"><div class="st-k"><span>{kicker}</span>{src}</div>'
-            f'<div class="st-cols"><div>{head}{tiles}{also}{_advice(first, lang)}{own}</div>'
-            f'{_hook(storm, bool(first and first["on"] and first["colour"] > 2), today, price, lang)}</div></section>')
+            f'<div class="st-cols"><div>{head}</div>{tiles}</div>'
+            f'<div class="st-cols st-boxes">{_advice(first, lang)}{_hook(storm, bool(first and first["on"] and first["colour"] > 2), today, price, lang)}</div>{own}</section>')
