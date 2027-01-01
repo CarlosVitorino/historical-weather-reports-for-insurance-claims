@@ -852,7 +852,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 /* French storm pages (markets/fr/live.py, storm_pages.py): what is happening now, one line a storm, another place */
 .sr-wrap .st-now{padding:18px 20px 20px;border-radius:var(--r-lg);background:#fff;border:1px solid var(--rule);border-top:5px solid #5aa27b;margin:0 0 32px;box-shadow:var(--shadow)}
 .sr-wrap .st-now.l0{border-top-color:var(--navy-700)}.sr-wrap .st-now.l2{border-top-color:#f0c419}.sr-wrap .st-now.l3{border-top-color:#ee7f1b}.sr-wrap .st-now.l4{border-top-color:#cf2f2f}
-.st-k{display:flex;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--muted);margin:0 0 10px}
+.st-k{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;white-space:nowrap;font-size:.82rem;color:var(--muted);margin:0 0 10px}
 .st-k>span{font-weight:600;color:var(--ink)}.st-src{color:var(--muted)}
 .st-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;align-items:center}
 .st-now h2{font-size:1.6rem;letter-spacing:-.02em;line-height:1.2;margin:0 0 6px}
