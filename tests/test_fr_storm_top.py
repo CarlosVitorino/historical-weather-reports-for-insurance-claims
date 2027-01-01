@@ -86,7 +86,7 @@ def test_a_passing_storm_waits_then_gives_its_gust(db, monkeypatch):
     db.set_meta("synced", "2027-01-02T07:00:00+00:00")
     s = live.passing(db, "76", date(2027, 1, 2), live.dep_days(db, "76"))
     card = live.now_card(None, s, NOON + timedelta(days=1), "Seine-Maritime", "14,99 €")
-    assert not s["waiting"] and "150 km/h" in card and "est disponible" in card and "date=2027-01-01" in card
+    assert not s["waiting"] and "150 km/h" in card and "est disponible" in card and 'value="2027-01-01"' in card
 
 
 def test_each_line_says_its_own_day(db):
@@ -99,7 +99,7 @@ def test_each_line_says_its_own_day(db):
     tomorrow = item("3", 2, NOON + timedelta(hours=18), 12)
     c = card([tomorrow], eric)                                                         # passed, something else coming
     assert "Right now" not in c and "Today, 1 January<" in c and "The orange wind warning is over" in c
-    assert "Gusts measured today" in c and "out tomorrow morning" in c and "today's measurements" in c
+    assert "Gusts measured today" in c and "out tomorrow morning" in c and "today&#x27;s measurements" in c
     assert c.index("Storm Eric") < c.index("Coming up") < c.index("Yellow: thunderstorms")
     c = card([item("1", 3, NOON - timedelta(hours=1), 5), tomorrow], eric)             # still blowing
     assert c.index("Right now") < c.index("Storm Eric") < c.index("Orange: violent wind") < c.index("Coming up")

@@ -226,7 +226,8 @@ def register(app: FastAPI, ctx) -> None:
         if selected is None:
             return RedirectResponse(city.path, status_code=303)
         body = storm_pages.city_page(city, days, selected, also, nearby, storm_db.get_meta("synced"),
-                                     us_live.now_card(warnings.state, us_site.PRICE, utcnow(), city, days))
+                                     us_live.now_card(warnings.state, us_site.PRICE, utcnow(), city, days,
+                                                      picked=selected["day"], asked=bool(day)))
         return storm_page_response(
             storm_pages.city_title(city, days), body, city.path,
             [("Home", "/"), ("Storm Reports", sr), (city.state_name, f"{sr}/{state}"), (city.name, city.path)],

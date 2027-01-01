@@ -60,13 +60,10 @@ def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str 
     return out
 
 
-def box(title: str, text: str, form_html: str, sticky: str = "", sticky_button: str = "") -> str:
-    """The check inside a page (storm pages, guides, end of page): a title, one line, the form. sticky: the label of
-    the bar that stays at the bottom of a phone screen once the box has scrolled away."""
-    bar = (f'<div class="qc-sticky" hidden><span>{escape(sticky)}</span>'
-           f'<a class="btn btn-amber" href="#qc-box">{escape(sticky_button)}</a></div>' if sticky else "")
-    ident = ' id="qc-box"' if sticky else ""
-    return f'<aside class="qcbox"{ident}><b>{escape(title)}</b><p>{escape(text)}</p>{form_html}</aside>{bar}'
+def box(title: str, text: str, form_html: str) -> str:
+    """The check inside a page (storm pages, guides, end of page): a title, one line, the form. A
+    storm page that opens with the "right now" block has its form there instead (nowblock.hook_box)."""
+    return f'<aside class="qcbox"><b>{escape(title)}</b><p>{escape(text)}</p>{form_html}</aside>'
 
 
 # -- the result page -----------------------------------------------------------------------------------------------

@@ -45,6 +45,12 @@ def words(lang: str) -> Words:
                  t("ou commander directement", "of meteen bestellen", "or order directly"), LOCALES[lang])
 
 
+def box_form(lang: str, day: date | None = None, where_: str = "") -> str:
+    """The check's form inside a page."""
+    return check_form(path(lang), words(lang), API, day=day, variant="box", max_day=yesterday(), min_day=MIN_DATE,
+                      address_ph=tx(lang)(f"Votre adresse à {where_}", f"Uw adres in {where_}", f"Your address in {where_}") if where_ else "")
+
+
 def hero(lang: str, order_href: str = "") -> str:
     return check_form(path(lang), words(lang), API, variant="hero", max_day=yesterday(), min_day=MIN_DATE,
                       order_href=order_href)

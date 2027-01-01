@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from ... import warnings_page
 from ...geo import distance_mi
 from ...nowblock import Past, Place, Warn, card, fresh, merge, when
+from .check import US_PATH, us_form
 from .storms import HAIL_MIN_IN, WIND_MIN_MPH, City
 
 ZONES_CSV = Path(__file__).resolve().parents[2] / "data" / "us_city_zones.csv"     # scripts/make_us_city_zones.py
@@ -80,7 +81,8 @@ def _storm(d: dict) -> tuple[str, tuple]:
     return title, tuple(facts[:2]) or (("Storm reports", str(d["n"])),)
 
 
-def now_card(state: dict, price: str, now: datetime, city: City, days: list[dict], state_page: bool = False) -> str:
+def now_card(state: dict, price: str, now: datetime, city: City, days: list[dict], state_page: bool = False,
+             picked: date | None = None, asked: bool = False) -> str:
     """The block for a city, or for its whole state (state_page; city and days: the one hit last)."""
     tz = ZoneInfo(city.tz)
     today = now.astimezone(tz).date()
@@ -117,9 +119,10 @@ def now_card(state: dict, price: str, now: datetime, city: City, days: list[dict
         text = (photos + "The weather report for that day at your address is ready." if d and ready else
                 photos + "The weather report for today at your address will be ready tomorrow." if d else
                 "See whether hail, wind or a storm reached your address, on any date.")
-        return text, "/check" + (f"?date={d.isoformat()}" if d and d < today else ""), f"Free check. PDF report: {price}."
+        return text, US_PATH + (f"?date={d.isoformat()}" if d and d < today else ""), f"Free check. PDF report: {price}."
 
     return card(Place(
         "en", city.tz, (f"Parts of {city.state_name}" if active else city.state_name) if state_page else city.label, clock, lambda d: f"{d:%B} {d.day}", "Full text from the National Weather Service",
-        warnings_page.region_path("en", "us", city.state), "National Weather Service, checked {t}", "Read the official alert", hook,
-        advise=not state_page, advice_src=f"Based on {SAFETY}", more=more, checked=checked, warns=[_warn(r, now) for r in active], past=past), now)
+        warnings_page.region_path("en", "us", city.state), "National Weather Service, checked {t}", "Read the official alert", hook, us_form,
+        advise=not state_page, advice_src=f"Based on {SAFETY}", more=more, checked=checked, warns=[_warn(r, now) for r in active], past=past,
+        picked=picked, asked=asked), now)

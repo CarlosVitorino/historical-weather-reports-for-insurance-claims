@@ -395,12 +395,18 @@ def hero(lang: str, kind: str = "", sample_href: str = "", order_href: str = "")
                       max_day=last_day(), min_day=MIN_DATE, order_href=order_href, today_ok=True)
 
 
-def box(lang: str, price: str, day: date | None = None, where: str = "", kind: str = "", sticky: bool = False) -> str:
+def box_form(lang: str, day: date | None = None, where: str = "", kind: str = "") -> str:
+    """The check's form inside a page."""
     t = tr(lang)
-    f = check_form(path(lang), words(lang), api(lang), day=day, kind=kind, variant="box", max_day=last_day(),
-                   min_day=MIN_DATE, today_ok=True, address_label=t("Votre adresse", "Your address"),
-                   address_ph=t(f"Votre adresse à {where}", f"Your address in {where}") if where else
-                   t("Votre adresse", "Your address"))
+    return check_form(path(lang), words(lang), api(lang), day=day, kind=kind, variant="box", max_day=last_day(),
+                      min_day=MIN_DATE, today_ok=True, address_label=t("Votre adresse", "Your address"),
+                      address_ph=t(f"Votre adresse à {where}", f"Your address in {where}") if where else
+                      t("Votre adresse", "Your address"))
+
+
+def box(lang: str, price: str, day: date | None = None, where: str = "", kind: str = "") -> str:
+    t = tr(lang)
+    f = box_form(lang, day, where, kind)
     if day:
         d = f"{'1er' if day.day == 1 else day.day} {MOIS[day.month - 1]} {day.year}" if lang != "en" else \
             f"{day.day} {day:%B %Y}"
@@ -411,14 +417,10 @@ def box(lang: str, price: str, day: date | None = None, where: str = "", kind: s
                    "The storm cover in your home insurance may pay for it."))
         return check_box(t(f"Des dégâts chez vous le {d}\u00a0?", f"Damage at your home on {d}?"),
                          cover + t(" Vérifiez gratuitement si la tempête a touché votre adresse.",
-                                   " Check for free whether the storm reached your address."), f,
-                         t(f"Des dégâts le {day.day} {MOIS_COURT[day.month - 1]} ?", f"Damage on {day.day} "
-                           f"{day:%b}?") if sticky else "", t("Vérifier gratuitement", "Check for free"))
+                                   " Check for free whether the storm reached your address."), f)
     return check_box(t(f"Vérifier une adresse{' à ' + where if where else ''} à une date",
                        f"Check an address{' in ' + where if where else ''} on a date"),
                      t(f"Gratuit : s'il y a eu tempête, coup de vent, orage, grêle ou fortes pluies près de l'adresse ce "
                        f"jour-là. Les mesures, station par station, sont dans le relevé PDF à {price}.",
                        f"Free: whether there was a storm, strong wind, a thunderstorm, hail or heavy rain near the "
-                       f"address that day. The measurements, station by station, are in the {price} PDF report."), f,
-                     t("Que s'est-il passé chez vous ?", "What happened at your address?") if sticky else "",
-                     t("Vérifier gratuitement", "Check for free"))
+                       f"address that day. The measurements, station by station, are in the {price} PDF report."), f)

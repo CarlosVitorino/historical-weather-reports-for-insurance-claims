@@ -464,7 +464,7 @@ def register(app: FastAPI, ctx) -> None:
                 raise HTTPException(404)
             log_view(request)
             jour = request.query_params.get("jour")
-            now = be_live.now_card(warnings.state, days, lang, prices[lang], utcnow(), town, storms.town_days(town, days))
+            now = be_live.now_card(warnings.state, days, lang, prices[lang], utcnow(), town, storms.town_days(town, days), jour)
             title, description, body, any_days = storm_pages.town_page(town, days, prices[lang], lang, jour,
                                                                        loading=not storm_store.ready, now=now)
             here = {x: storm_pages.town_path(town, x) for x in LANGS}

@@ -154,10 +154,24 @@ window.weReadDay = function (text, locale) {
     if (from) new IntersectionObserver(function (es) {
       var e = es[es.length - 1]; reached = e.isIntersecting || e.boundingClientRect.top < 0; show();
     }).observe(from);
-    bar.querySelector("a").addEventListener("click", function (e) {
-      e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "center" });
-      var f = box.querySelector('input[name="address"]'); if (f) setTimeout(function () { f.focus(); }, 350);
-    });
+  }
+  // A storm day's "Check my address for…" link and phone bar: the page's one form, with that date filled in. Without a
+  // form on the page (an alert is on: a button stands there), the link opens the check.
+  function checkDay(e) {
+    var a = e.target.closest && e.target.closest("a[data-check-day]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    var box = document.getElementById("qc-box"), form = box && box.querySelector("form.qc");
+    if (!form) return;
+    e.preventDefault();
+    var q = new URL(a.href).searchParams, type = form.querySelector('input[name="type"]');
+    var day = form.querySelector('input[name="date"]');
+    day.value = q.get("date"); day.dispatchEvent(new Event("change", { bubbles: true }));
+    if (q.get("type")) {
+      if (!type) { type = document.createElement("input"); type.type = "hidden"; type.name = "type"; form.appendChild(type); }
+      type.value = q.get("type");
+    }
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(function () { form.querySelector('input[name="address"]').focus({ preventScroll: true }); }, 400);
   }
   // The result page's bar: the report button, at the bottom of a phone screen while the one under the preview is out
   // of view (above or below). Hidden while a field has focus: the keyboard is up and the bar would sit on it.
@@ -186,6 +200,7 @@ window.weReadDay = function (text, locale) {
     // Storm pages swap their storm card when another day is picked (storm-city.js): set up the new card's form.
     if (window.weCheckWatching || !("MutationObserver" in window)) return;
     window.weCheckWatching = true;
+    document.addEventListener("click", checkDay);
     new MutationObserver(function () {
       Array.prototype.forEach.call(document.querySelectorAll("form.qc:not([data-ready])"), setup);
       var bars = document.querySelectorAll(".qc-sticky");
@@ -348,6 +363,7 @@ window.weReadDay = function (text, locale) {
     });
     document.addEventListener("mousedown", function (e) { if (!cal.hidden && !label.contains(e.target)) close(); });
     form.addEventListener("focusout", function () { setTimeout(function () { if (!label.contains(document.activeElement)) close(); }, 0); });
+    real.addEventListener("change", function () { set(parseIso(real.value)); });   // set from outside (checkDay)
     set(parseIso(real.value));
   }
   function init() { Array.prototype.forEach.call(document.querySelectorAll("form.qc"), setup); }

@@ -1,7 +1,8 @@
 """The "right now" block that opens the US and Belgian storm pages, from the warnings we already collect (wxwarnings).
 
-France has its own (markets/fr/live.py: Météo-France's bulletins say more, and publish on another clock); all three
-share shell(). Same rules everywhere (founder, 2027-01-01):
+France decides for itself what the title says (markets/fr/live.py: Météo-France's bulletins say more, and its
+measurements come out on another clock) and draws it with the same parts (shell, warn_list, advice_box, hook_box). Same
+rules everywhere (founder, 2027-01-01):
 
 * one subject in the title, and the line above it says when: an orange/red warning (US: a Warning) of today, else a
   storm that has just passed, dated by its own day, else the first warning, else none;
@@ -92,12 +93,15 @@ class Place:
     source_text: str                            # "RMI warnings, read at {t}"
     read_more: str                              # the folded official text's title
     hook: Callable[[date | None, bool], tuple[str, str, str]]   # (day, ready) → text, link, small print
+    form: Callable[[date | None], str]          # the check's form, with a day filled in
     advise: bool = True                         # False on a page about a whole state or country
     advice_src: str = ""                        # HTML
     more: str = ""                              # HTML under the list
     checked: datetime | None = None
     warns: list[Warn] = field(default_factory=list)
     past: Past | None = None
+    picked: date | None = None                  # the storm day the page shows below, and whether the visitor asked for it
+    asked: bool = False
 
 
 def when(s: str | None) -> datetime | None:
@@ -131,14 +135,18 @@ def shell(level: int, kicker: str, src: str, head: str, facts: list[tuple[str, s
     tiles = ('<dl class="st-facts">' + "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts) + "</dl>"
              if facts else "")
     other = "".join(f'<div class="st-next"><h3>{escape(h)}</h3>{rows}</div>' for h, rows in below if rows)
-    return (f'<section class="st-now l{level}" aria-label="{escape(kicker)}"><div class="st-k"><span>{escape(kicker)}</span>{src}</div>'
-            f'<div class="st-cols"><div>{head}</div>{tiles}</div>'
+    top = (f'<div class="st-k"><span>{escape(kicker)}</span>{src}</div><div class="st-cols"><div>{head}</div>{tiles}</div>'
+           if head else "")                     # no reading and no storm: the offer alone
+    return (f'<section class="st-now l{level}"{f" aria-label={chr(34)}{escape(kicker)}{chr(34)}" if kicker else ""}>{top}'
             f'<div class="st-cols st-boxes">{advice}{hook}</div>{other}{own}</section>')
 
 
-def hook_box(title: str, text: str, href: str, button: str, fine: str) -> str:
-    return (f'<div class="st-hook"><h3>{escape(title)}</h3><p>{escape(text)}</p><div><a class="btn btn-amber" href="{escape(href, quote=True)}">'
-            f'{escape(button)}</a><p class="fine">{escape(fine)}</p></div></div>')
+def hook_box(title: str, text: str, fine: str, form: str = "", href: str = "", button: str = "") -> str:
+    """The page's one offer. form: the check's own form, when the box has the full width and the day can be checked;
+    else a button to the check."""
+    action = form or f'<a class="btn btn-amber" href="{escape(href, quote=True)}">{escape(button)}</a>'
+    return (f'<div class="st-hook" id="qc-box"><h3>{escape(title)}</h3><p>{escape(text)}</p><div>{action}'
+            f'<p class="fine">{escape(fine)}</p></div></div>')
 
 
 def advice_box(title: str, rows: list[str], source: str = "") -> str:
@@ -187,7 +195,7 @@ def card(p: Place, now: datetime) -> str:
         head = f'<h2><i class="v{lead.level}"></i>{escape(lead.title)}</h2><p>{escape(p.name)}{", " + escape(h) if h else ""}</p>'
         facts = list(lead.facts)
     else:
-        kicker, level = t("now"), 1
+        kicker, level = (t("now"), 1) if p.checked else ("", 0)
         head = f'<h2><i class="v1"></i>{t("calm")}</h2><p>{escape(p.name)}</p>' if p.checked else ""
 
     worst = {lead.key: lead.level} if lead else {}
@@ -211,12 +219,17 @@ def card(p: Place, now: datetime) -> str:
         link = f'<p><a href="{escape(told.url, quote=True)}" rel="noopener">{escape(p.source)}</a></p>' if told.url else ""
         own = f'<details class="st-own"><summary>{escape(p.read_more)}</summary><div><p>{escape(told.text)}</p>{link}</div></details>'
     src = f'<a class="st-src" href="{escape(p.source_href, quote=True)}">{escape(p.source_text.format(t=p.clock(p.checked)))}</a>' if p.checked else ""
-    return shell(level, kicker, src, head, facts, advice, hook_box(t("damage"), *_hook(p, t, day, ready)), below, p.more + own)
+    return shell(level, kicker, src, head, facts, advice, _hook(p, t, day, ready, beside=bool(advice)), below, p.more + own)
 
 
-def _hook(p: Place, t, day: date | None, ready: bool) -> tuple[str, str, str, str]:
+def form_day(subject: date | None, picked: date | None, asked: bool) -> date | None:
+    """The date the form opens with: the day the visitor asked for, else the block's subject, else the day shown below."""
+    return picked if asked and picked else subject or picked
+
+
+def _hook(p: Place, t, day: date | None, ready: bool, beside: bool) -> str:
     text, href, fine = p.hook(day, ready)
-    return text, href, t("check"), fine
+    return hook_box(t("damage"), text, fine, "" if beside or not ready else p.form(form_day(day, p.picked, p.asked)), href, t("check"))
 
 
 def merge(rows: list[dict], key: Callable[[dict], tuple], now: datetime) -> list[dict]:

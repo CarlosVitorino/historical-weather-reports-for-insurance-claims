@@ -604,11 +604,11 @@ def register(app: FastAPI, ctx) -> None:
                     jsonld=[crumbs_ld(base, trail)], lang=lang, alt=alt,
                     alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
-    def live_block(dep: str, dep_name: str, lang: str, town=None) -> str:
+    def live_block(dep: str, dep_name: str, lang: str, town=None, picked=None, asked=False) -> str:
         """What is happening now, for a town or a département."""
         now = datetime.now(wind.PARIS)
         storm = live.passing(db, dep, notify.today(), live.town_days(db, town) if town else live.dep_days(db, dep))
-        return live.now_card(live.warnings_now(db, dep, now), storm, now, dep_name, prices[lang], lang, town)
+        return live.now_card(live.warnings_now(db, dep, now), storm, now, dep_name, prices[lang], lang, town, picked, asked)
 
     def storm_list(request: Request, dep_slug: str = "", lang: str = "fr"):
         t = tr(lang)
@@ -786,7 +786,7 @@ def register(app: FastAPI, ctx) -> None:
         others = [c for c, _ in towns if c.insee != town.insee]
         nearby = sorted(others, key=lambda c: distance_km(town.lat, town.lon, c.lat, c.lon))[:6]
         national = {d["day"] for d in data["national"]}
-        now = live_block(town.dep, town.dep_name, lang, town)
+        now = live_block(town.dep, town.dep_name, lang, town, selected["day"] if selected else None, bool(jour))
         top = None if days else max(live.town_days(db, town), key=lambda d: d["kmh"], default=None)
         body = storm_pages.town_page(town, days, selected, nearby, national, prices[lang], lang, now, top)
         # ?jour= shows another storm day; same page, so it is canonical to the town and not indexed.

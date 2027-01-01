@@ -16,7 +16,8 @@ from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
 from ...geo import compass
 from ...site import asset
 from .storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City
-from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
+from ... import storm_ui
+from ...storm_ui import FILTER_ICON, PAGE_SIZE, crumbs, tiles
 
 PRICE = "$9.99"
 SECTION = "/storm-reports"
@@ -118,12 +119,6 @@ def _local(r: dict, tz: ZoneInfo) -> datetime:
 def badge(reviewed: bool) -> str:
     return ('<span class="sr-badge rev">Reviewed</span>' if reviewed
             else '<span class="sr-badge pre">Preliminary</span>')
-
-
-def crumbs(trail: list[tuple[str, str | None]]) -> str:
-    parts = [f'<a href="{p}">{escape(n)}</a>' if p else f'<span aria-current="page">{escape(n)}</span>'
-             for n, p in trail]
-    return f'<nav class="crumbs" aria-label="Breadcrumb">{" / ".join(parts)}</nav>'
 
 
 def status_note(synced: str | None, tz: ZoneInfo) -> str:
@@ -411,28 +406,14 @@ def chip_bit(d: dict) -> str:
     return "Wind damage"
 
 
-def day_strip(city: City, days: list[dict], selected: dict) -> str:
-    """Phones: the storm days as a row of chips above the card, and a button for the full list (a bottom sheet)."""
-    latest = days[0]
-    chips = "".join(
-        f'<a class="sr-chip{" major" if d["major"] else ""}" href="{day_href(city, d["day"], latest["day"])}#storm" '
-        f'data-day{" aria-current=true" if d is selected else ""}><b>{d["day"]:%b} {d["day"].day}'
-        f'{"" if d["day"].year == latest["day"].year else d["day"].strftime(" ’%y")}</b>'
-        f'<span>{escape(chip_bit(d))}</span></a>' for d in days)
-    return (f'<nav class="sr-strip" aria-label="Storm days near {escape(city.name)}"><div class="sr-chips-x">{chips}'
-            f'</div><a class="sr-all" href="#storm-days" data-sheet>All {len(days)} days</a></nav>')
-
-
-def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], synced: str | None) -> str:
-    """One storm day near the city, in full, as its own card. The page swaps this card when another day is picked."""
+def storm_days(city: City, days: list[dict], selected: dict, also: list[City], synced: str | None) -> str:
+    """The city's storm days: the picked one in full, and the list (storm_ui.storm_days)."""
     from . import check as us_check
-    tz = ZoneInfo(city.tz)
-    i = next(n for n, d in enumerate(days) if d is selected)
-    d, latest = selected, days[0]
-    href = lambda x: day_href(city, x["day"], latest["day"])  # noqa: E731
-    pills = (('<span class="sr-pill">Latest</span>' if d is latest else
-              f'<a class="sr-tolatest" href="{city.path}#storm" data-day>Latest storm →</a>') + major_tag(d))
-    status = "" if d["reviewed"] else status_note(synced, tz)
+    tz, d, latest = ZoneInfo(city.tz), selected, days[0]["day"]
+    rows = [storm_ui.DayRow(x["day"], day_href(city, x["day"], latest),
+                            f'{x["day"]:%b} {x["day"].day}' + ("" if x["day"].year == latest.year else f'{x["day"]: ’%y}'),
+                            chip_bit(x), f'{x["day"]:%a}, {x["day"]:%b} {x["day"].day}', summary(x), major_tag(x), bool(x["major"]))
+            for x in days]
     figures = tiles([
         ("Largest hail", f"{d['max_hail']:.2f} in" if d["max_hail"] else "—",
          hail_name(d["max_hail"]) or ("" if d["max_hail"] else "none reported")),
@@ -440,18 +421,18 @@ def storm_panel(city: City, days: list[dict], selected: dict, also: list[City], 
          "gust" if (d["max_wind"] or 0) >= WIND_MIN_MPH else "no reading"),
         ("Tornadoes", str(d["n_tornado"]), "reported" if d["n_tornado"] else "none reported"),
         ("Reports", str(d["n"]), f"within {city.radius_mi:.0f} mi")])
-    newer = (f'<a href="{href(days[i - 1])}#storm" data-day>← Newer storm</a>' if i > 0 else "<span></span>")
-    older = (f'<a href="{href(days[i + 1])}#storm" data-day>Older storm →</a>' if i + 1 < len(days)
-             else "<span></span>")
-    return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
-<header class="sr-ph"><p class="sr-pk">Storm near {escape(city.name)}</p>
-<h2 id="storm-title">{d["day"]:%A}, {long_date(d["day"])}</h2><div class="sr-pills">{pills}</div></header>
-{day_strip(city, days, d)}<div class="sr-pb">{figures}{status}{us_check.us_box(PRICE, d["day"], sticky=True)}
-{storm_map(d["reports"], tz, f"Map of the storm reports near {city.name} on {long_date(d['day'])}", city)}
+    body = f"""{storm_map(d["reports"], tz, f"Map of the storm reports near {city.name} on {long_date(d['day'])}", city)}
 <h3 class="sr-pt">{plural(d["n"], "report")}</h3>{report_list(d["reports"], tz, city, top=6)}{also_hit(also)}
-{narratives(d["reports"]) if d["reviewed"] else ""}</div>
-<footer class="sr-pf">{car_link(d)}
-<nav class="sr-pager" aria-label="Other storms near {escape(city.name)}">{newer}{older}</nav></footer></article>"""
+{narratives(d["reports"]) if d["reviewed"] else ""}"""
+    words = storm_ui.DayWords(
+        f"Storm near {city.name}", f"Storm days near {city.name}", f"Other storms near {city.name}", "Storm days",
+        f"All {len(days)} days" if len(days) > 1 else "1 day", "Close", "Latest", "Latest storm", "Newer storm", "Older storm",
+        ("storm day", "storm days"), "Check for free")
+    card = storm_ui.DayCard(
+        f'{d["day"]:%A}, {long_date(d["day"])}', major_tag(d), figures, f'Check my address for {d["day"]:%B} {d["day"].day}',
+        f'{us_check.US_PATH}?date={d["day"].isoformat()}', f'Damage on {d["day"]:%b} {d["day"].day}?', body,
+        "" if d["reviewed"] else status_note(synced, tz), car_link(d))
+    return storm_ui.storm_days(rows, next(n for n, x in enumerate(days) if x is d), words, card)
 
 
 def car_link(d: dict) -> str:
@@ -460,24 +441,6 @@ def car_link(d: dict) -> str:
         return ""
     return (f'<a class="sr-car" href="/order?type=car-hail-damage&amp;loss_date={d["day"].isoformat()}">Car damaged? Get '
             f'the car hail report</a>')
-
-
-def storm_days_list(city: City, days: list[dict], selected: dict) -> str:
-    """Every storm day near the city, by year; picking one shows it in the storm card."""
-    latest = days[0]
-    groups = ""
-    for year in sorted({d["day"].year for d in days}, reverse=True):
-        items = ""
-        for d in (d for d in days if d["day"].year == year):
-            cur = ' aria-current="true"' if d is selected else ""
-            items += (f'<li><a href="{day_href(city, d["day"], latest["day"])}#storm" data-day{cur}>'
-                      f'<span class="sr-ld">{d["day"]:%a}, {d["day"]:%b} {d["day"].day}</span>'
-                      f'<span class="sr-ls">{escape(summary(d))}</span>{major_tag(d)}</a></li>')
-        n = sum(1 for d in days if d["day"].year == year)
-        groups += f'<h3>{year} <span>{plural(n, "storm day")}</span></h3><ul>{items}</ul>'
-    return (f'<nav class="sr-dlist" id="storm-days" aria-label="Storm days near {escape(city.name)}">'
-            f'<h2>Storm days <span>{len(days)}</span><button class="sr-fclose" type="button" data-sheet-close '
-            f'aria-label="Close" hidden>×</button></h2><div class="sr-dscroll">{groups}</div></nav>')
 
 
 def city_page(city: City, days: list[dict], selected: dict, also: dict[date, list[City]], nearby: list[City],
@@ -506,8 +469,7 @@ def city_page(city: City, days: list[dict], selected: dict, also: dict[date, lis
 <h1>{escape(city.label)} hail storm history</h1><p class="lede">{lede}</p></header>
 {now}<section class="sr-record" aria-label="{escape(city.name)} since {first_year}"><p class="sr-rk">{escape(city.name)} since
 {first_year}<span> · within {city.radius_mi:.0f} mi of the center</span></p>{record}</section>
-<div class="sr-work">{storm_panel(city, days, selected, also.get(selected["day"], []), synced)}
-{storm_days_list(city, days, selected)}</div>
+{storm_days(city, days, selected, also.get(selected["day"], []), synced)}
 {near_block}{claim_guides()}{SOURCES_NOTE}</div>
 <script defer src="{asset("storm-city.js")}"></script>"""
 

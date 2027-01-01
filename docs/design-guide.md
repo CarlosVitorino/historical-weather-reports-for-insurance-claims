@@ -98,3 +98,14 @@ Don't add a new colour for a single element; pick the nearest token.
 5. Radii, gutters and spacing come from tokens.
 6. Check it at 1440px and 390px: the content's left edge matches the logo, and it follows `docs/mobile-guide.md`.
 7. Add the route to `PAGES` in `tests/test_design.py` if it is a new kind of page.
+
+## Storm pages: shared components
+
+The US, Belgian and French storm pages are drawn by the same components; a country only gives data and words.
+
+- `wxreport/nowblock.py`: the "right now" block that opens a page, with the page's **one offer** (`hook_box`).
+- `wxreport/storm_ui.py`: breadcrumb, figures, and a town's storm days (`storm_days`: the day card and the list).
+- `wxreport/check.py`: the free check's form (`form`), and `box` for pages without the block.
+
+One offer a page (founder, 2027-01-01): never a second "Damage at your home?" box. The day card has a link that fills
+its date into the form above (`data-check-day`). `tests/test_storm_components.py` checks both rules in all three countries.

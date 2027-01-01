@@ -15,6 +15,7 @@ from html import escape
 
 import requests
 
+from ...nowblock import advice_box, form_day, hook_box, shell, warn_list
 from . import PREFIX, tr
 from . import meteofrance as mf
 from . import notify, vigilance
@@ -247,8 +248,10 @@ def _what(it: dict, lang: str) -> str:
     return PHENOMENA_EN.get(it["pid"], "") if lang == "en" else vigilance.PHENOMENA.get(it["pid"], "")
 
 
-def _hook(storm: dict | None, on: bool, today: date, price: str, lang: str) -> str:
-    """Damage at home? To the free check, on the storm's day."""
+def _hook(storm: dict | None, on: bool, today: date, price: str, lang: str, beside: bool,
+          picked: date | None = None, asked: bool = False) -> str:
+    """Damage at home? To the free check, on the storm's day (today too: the answer then comes by email). beside: the
+    advice stands next to it, so a button and not the form."""
     from . import check as fr_check
     t = tr(lang)
     day = storm["day"] if storm else today if on else None
@@ -266,9 +269,9 @@ def _hook(storm: dict | None, on: bool, today: date, price: str, lang: str) -> s
         text = t("Voyez si une tempête a touché votre adresse, à la date de votre choix.",
                  "See whether a storm reached your address, on any date.")
     href = fr_check.path(lang) + (f"?date={day.isoformat()}" if day else "")
-    return (f'<div class="st-hook"><h3>{t("Des dégâts chez vous\u00a0?", "Damage at your home?")}</h3><p>{text}</p>'
-            f'<div><a class="btn btn-amber" href="{href}">{t("Vérifier mon adresse", "Check my address")}</a>'
-            f'<p class="fine">{t(f"Vérification gratuite. Relevé PDF\u00a0: {price}.", f"Free check. PDF report: {price}.")}</p></div></div>')
+    return hook_box(t("Des dégâts chez vous\u00a0?", "Damage at your home?"), text,
+                    t(f"Vérification gratuite. Relevé PDF\u00a0: {price}.", f"Free check. PDF report: {price}."),
+                    "" if beside else fr_check.box_form(lang, form_day(day, picked, asked)), href, t("Vérifier mon adresse", "Check my address"))
 
 
 def _advice(it: dict | None, lang: str) -> str:
@@ -277,27 +280,25 @@ def _advice(it: dict | None, lang: str) -> str:
     t = tr(lang)
     rows = ((RED if it["colour"] == 4 else []) + [x for x in ADVICE[it["pid"]] if it["colour"] < 4 or x not in (
         ADVICE["1"][0], ADVICE["3"][2])])[:4]
-    items = "".join(f"<li>{escape(t(fr, en))}</li>" for fr, en in rows)
-    return (f'<div class="st-do"><h3>{t("Que faire maintenant", "What to do now") if it["on"] else t("Que faire", "What to do")}</h3><ul>{items}</ul>'
-            f'<p class="fine">{t("D’après les", "Based on")} <a href="{ADVICE_URL}" rel="noopener">{t("conseils de Météo-France", "Météo-France’s advice")}</a></p></div>')
+    return advice_box(t("Que faire maintenant", "What to do now") if it["on"] else t("Que faire", "What to do"), [t(fr, en) for fr, en in rows],
+                      f'{t("D’après les", "Based on")} <a href="{ADVICE_URL}" rel="noopener">{t("conseils de Météo-France", "Météo-France’s advice")}</a>')
 
 
 def _warnings(items: list[dict], now: datetime, lang: str) -> str:
     """One row a hazard: name, then hours. A hazard comes back only when it gets worse."""
     t = tr(lang)
-    rows, worst = "", {}
+    rows, worst = [], {}
     for it in items:
         if worst.get(it["pid"], 0) >= it["colour"]:
             continue
         worst[it["pid"]] = it["colour"]
         name = f"{t(*COLOUR[it['colour']]).capitalize()}{t(chr(160) + ':', ':')} {_what(it, lang)}"
-        rows += (f'<li><i class="v{it["colour"]}"></i><span>{escape(name)}</span>'
-                 f'<span>{escape(_spell(it, now, lang))}</span></li>')
-    return f'<ul class="st-warn">{rows}</ul>' if rows else ""
+        rows.append((it["colour"], name, _spell(it, now, lang)))
+    return warn_list(rows)
 
 
 def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, price: str, lang: str = "fr",
-             town: Commune | None = None) -> str:
+             town: Commune | None = None, picked: date | None = None, asked: bool = False) -> str:
     """The storm, the warning and its hours, what is expected, what to do, and our check. Always there, shorter when
     nothing is happening. One subject in the title, and the line above it says when:
 
@@ -357,14 +358,12 @@ def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, p
     elif past:
         facts += [(t("Plus forte rafale", "Highest gust") + (t(f" près {of_town(town.name)}", f" near {town.name}") if town else ""),
                    f"{past['kmh']:.0f} km/h"), (t("Mesurée le", "Measured on"), short(past["day"], lang))]
-    tiles = ('<dl class="st-facts">' + "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts) + "</dl>"
-             if facts else "")
 
     rest = [i for i in items if i not in mine]
     covered = {i["pid"]: i["colour"] for i in reversed(mine)}
     rest = [i for i in rest if i["colour"] > covered.get(i["pid"], 0)]
-    other = "".join(f'<div class="st-next"><h3>{label}</h3>{_warnings(rows, now, lang)}</div>' for label, rows in (
-        (right_now, [i for i in rest if i["on"]]), (coming, [i for i in rest if not i["on"]])) if rows)
+    below = [(right_now, _warnings([i for i in rest if i["on"]], now, lang)),
+             (coming, _warnings([i for i in rest if not i["on"]], now, lang))]
     own = ""
     if words.get("next"):
         seen_txt = f'<p><b>Déjà observé.</b> {escape(words["seen"])}</p>' if words.get("seen") else ""
@@ -372,10 +371,9 @@ def now_card(w: dict | None, storm: dict | None, now: datetime, dep_name: str, p
                f'<div lang="fr">{seen_txt}{"".join(f"<p>{escape(x)}</p>" for x in words["next"].splitlines())}</div></details>')
     src = (f'<a class="st-src" href="{PREFIX}/alertes-meteo">{t("Météo-France, bulletin de", "Météo-France, bulletin of")} '
            f'{hour(w["issued"], lang)}</a>') if w else ""
-    level = 0 if past else 1 if not lead else lead["colour"] if lead["on"] else 2
+    level = 0 if past or not head else 1 if not lead else lead["colour"] if lead["on"] else 2
     advised = lead or next((i for i in items if i["colour"] > 2), None)
     alert = bool(lead and lead["on"] and lead["colour"] > 2)
-    return (f'<section class="st-now l{level}" aria-label="{escape(kicker)}"><div class="st-k"><span>{escape(kicker)}</span>{src}</div>'
-            f'<div class="st-cols"><div>{head}</div>{tiles}</div>'
-            f'<div class="st-cols st-boxes">{_advice(advised, lang)}{_hook(storm if active or past else None, alert, today, price, lang)}</div>'
-            f'{other}{own}</section>')
+    advice = _advice(advised, lang)
+    return shell(level, kicker, src, head, facts, advice,
+                 _hook(storm if active or past else None, alert, today, price, lang, beside=bool(advice), picked=picked, asked=asked), below, own)

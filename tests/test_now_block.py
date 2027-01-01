@@ -76,14 +76,14 @@ def test_us_outline_keeps_far_warnings_out():
 def test_us_ended_and_old_readings_say_nothing_about_now():
     assert "Severe" not in text(us.now_card(us_state(alert(b=-0.01)), "$9.99", NOW, PLANO, []))
     old = text(us.now_card(us_state(alert(), checked=-2), "$9.99", NOW, PLANO, []))
-    assert "Severe" not in old and "No weather warning" not in old and "Check my address" in old
+    assert "Severe" not in old and "No weather warning" not in old and "Right now" not in old and "Check for free" in old
 
 
 def test_us_past_storm_is_dated_and_orderable():
     html = us.now_card(us_state(), "$9.99", NOW, PLANO, [storm(date(2026, 12, 31))])
     said = text(html)
     assert said.startswith("Yesterday, December 31") and "Hail storm near Plano" in said and "1.75 in" in said
-    assert "/check?date=2026-12-31" in html and "is ready" in said
+    assert 'value="2026-12-31"' in html and 'action="/check"' in html and "is ready" in said
     assert "Hail storm" not in text(us.now_card(us_state(), "$9.99", NOW, PLANO, [storm(date(2026, 12, 20))]))
     over = text(us.now_card(us_state(ended=[alert(a=-2, b=-1, gust=70)]), "$9.99", NOW, PLANO, []))
     assert over.startswith("Today, January 1") and "Ended at 11:00 AM CST" in over and "ready tomorrow" in over

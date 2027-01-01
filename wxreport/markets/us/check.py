@@ -264,15 +264,18 @@ def us_hero(kind: str = "", sample_href: str = "", order_href: str = "/order") -
                 order_href=order_href)
 
 
-def us_box(price: str, day: date | None = None, where: str = "", kind: str = "", sticky: bool = False) -> str:
-    f = form(US_PATH, US_WORDS, "/api", day=day, kind=kind, variant="box", max_day=date.today() - timedelta(days=1),
-             address_label="Your address" if day else "", address_ph="Your address")
+def us_form(day: date | None = None, kind: str = "") -> str:
+    return form(US_PATH, US_WORDS, "/api", day=day, kind=kind, variant="box", max_day=date.today() - timedelta(days=1),
+                address_label="Your address" if day else "", address_ph="Your address")
+
+
+def us_box(price: str, day: date | None = None, where: str = "", kind: str = "") -> str:
+    f = us_form(day, kind)
     if day:
         # A storm day: the question is whether the visitor had damage, and which cover usually pays for it.
         return box(f"Damage at your home on {day:%B} {day.day}?",
                    "Homeowners policies usually cover wind and hail. Check for free whether this storm reached your "
-                   "address.", f, f"Damage on {day:%b} {day.day}?" if sticky else "", "Check for free")
+                   "address.", f)
     return box(f"Check one address{' in ' + where if where else ''} on one date",
                f"Free: whether hail, damaging wind or a storm was reported or measured near it that day. The "
-               f"full report, hour by hour with warnings, radar hail and lightning, is {price}.", f, "Was there a storm at your address?" if sticky
-               else "", "Check for free")
+               f"full report, hour by hour with warnings, radar hail and lightning, is {price}.", f)

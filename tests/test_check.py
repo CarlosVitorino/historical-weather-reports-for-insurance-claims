@@ -302,8 +302,8 @@ def test_fr_claim_deadline_for_recent_dates(tmp_path):
 
 
 def test_storm_day_box_asks_about_damage():
-    fr = fr_check.box("fr", "9,99 €", date(2023, 11, 2), kind="tempete", sticky=True)
-    assert "Des dégâts chez vous le 2 novembre 2023" in fr and "garantie tempête" in fr and "Des dégâts le 2 nov." in fr
+    fr = fr_check.box("fr", "9,99 €", date(2023, 11, 2), kind="tempete")
+    assert "Des dégâts chez vous le 2 novembre 2023" in fr and "garantie tempête" in fr
     assert "garantie grêle" in fr_check.box("fr", "9,99 €", date(2023, 11, 2), kind="grele")
-    us = us_check.us_box("$9.99", date(2026, 10, 21), sticky=True)
-    assert "Damage at your home on October 21?" in us and "Damage on Oct 21?" in us
+    us = us_check.us_box("$9.99", date(2026, 10, 21))
+    assert "Damage at your home on October 21?" in us

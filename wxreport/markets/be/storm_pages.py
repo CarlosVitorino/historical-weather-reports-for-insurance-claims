@@ -9,7 +9,8 @@ from datetime import date, datetime
 from html import escape
 
 from ...assets import asset
-from ...check import box as check_box, form as check_form
+from ... import storm_ui
+from ...check import box as check_box
 from ...storm_ui import tiles
 from . import MIN_DATE, NEAR_KM, PATHS, THRESHOLD_KMH, path, tx
 from . import check as be_check
@@ -62,8 +63,7 @@ def indexable(d: Day, today: date) -> bool:
 
 
 def crumbs(trail: list[tuple[str, str | None]], lang: str) -> str:
-    parts = [f'<a href="{p}">{escape(n)}</a>' if p else f'<span aria-current="page">{escape(n)}</span>' for n, p in trail]
-    return f'<nav class="crumbs" aria-label="{tx(lang)("Fil d&#39;Ariane", "Kruimelpad", "Breadcrumb")}">{" / ".join(parts)}</nav>'
+    return storm_ui.crumbs(trail, tx(lang)("Fil d'Ariane", "Kruimelpad", "Breadcrumb"))
 
 
 def trail_home(lang: str) -> list[tuple[str, str]]:
@@ -91,13 +91,10 @@ def sources(lang: str) -> str:
         "sensor fault. Recent values may not yet be validated by the RMI. Brussels time.") + "</p>"
 
 
-def cta(lang: str, price: str, day: date | None = None, where_: str = "", sticky: bool = False) -> str:
-    """The free check, with the storm's date filled in on a day or town page."""
+def cta(lang: str, price: str, day: date | None = None, where_: str = "") -> str:
+    """The free check, on a page without the "right now" block; with the storm's date filled in on a day page."""
     t, f = tx(lang), Fmt(lang)
-    form = check_form(be_check.path(lang), be_check.words(lang), be_check.API, day=day, variant="box",
-                      max_day=be_check.yesterday(), min_day=MIN_DATE,
-                      address_ph=t(f"Votre adresse à {where_}", f"Uw adres in {where_}", f"Your address in {where_}")
-                      if where_ else "")
+    form = be_check.box_form(lang, day, where_)
     if day:
         return check_box(
             t(f"Des dégâts chez vous le {f.date(day)}\u00a0?", f"Schade bij u op {f.date(day)}?", f"Damage at your home on {f.date(day)}?"),
@@ -106,9 +103,7 @@ def cta(lang: str, price: str, day: date | None = None, where_: str = "", sticky
               f"De stormdekking van uw brandverzekering speelt als het dichtstbijzijnde KMI-station {THRESHOLD_KMH} km/u "
               f"mat. Controleer gratis uw adres; het pdf-rapport kost {price}.",
               f"Your fire policy's storm cover applies if the nearest RMI station measured {THRESHOLD_KMH} km/h. Check "
-              f"your address for free; the PDF report is {price}."), form,
-            t(f"Des dégâts le {f.date(day)} ?", f"Schade op {f.date(day)}?", f"Damage on {f.date(day)}?") if sticky else "",
-            t("Vérifier", "Controleren", "Check"))
+              f"your address for free; the PDF report is {price}."), form)
     return check_box(
         t("Vérifier une adresse à une date", "Een adres op een datum controleren", "Check an address on a date"),
         t(f"Gratuit : la station de l'IRM la plus proche a-t-elle atteint {THRESHOLD_KMH} km/h ce jour-là ? Les mesures, "
@@ -206,7 +201,7 @@ def index_page(days: list[Day], price: str, lang: str, now: str = "") -> tuple[s
 <p class="sr-note">{t(f"Le chiffre : les jours où la station de l&#39;IRM la plus proche de la commune a atteint {THRESHOLD_KMH} km/h.", f"Het cijfer: de dagen waarop het KMI-station het dichtst bij de gemeente {THRESHOLD_KMH} km/u haalde.", f"The number: days on which the RMI station nearest the town reached {THRESHOLD_KMH} km/h.")}</p>
 <ul class="sr-chips">{chips}</ul></section>
 <section class="sr-block sr-tbl" id="storm-days"><h2>{t("Tous les jours de tempête", "Alle stormdagen", "Every storm day")} ({len(days)})</h2>{table}</section>
-{cta(lang, price)}{sources(lang)}</div>"""
+{"" if now else cta(lang, price)}{sources(lang)}</div>"""
     title = t(f"Tempêtes en Belgique depuis {first} : rafales de l'IRM jour par jour", f"Stormen in België sinds {first}: "
               f"KMI-windstoten dag per dag", f"Storms in Belgium since {first}: RMI gusts day by day")
     description = t(f"{len(days)} jours avec une rafale de {THRESHOLD_KMH} km/h ou plus à une station de l'IRM depuis {first}, "
@@ -285,23 +280,13 @@ def rule_pill(td: TownDay, lang: str) -> str:
     return ""
 
 
-def storm_panel(town: Town, tds: list[TownDay], sel: TownDay, price: str, lang: str) -> str:
+def storm_days(town: Town, tds: list[TownDay], sel: TownDay, lang: str) -> str:
+    """The town's storm days: the picked one in full, and the list (storm_ui.storm_days)."""
     t, f = tx(lang), Fmt(lang)
-    i = tds.index(sel)
-    latest = tds[0].day.day
-    d = sel.day
-    href = lambda x: day_href(town, x.day.day, latest, lang)  # noqa: E731
-    pills = ((f'<span class="sr-pill">{t("Dernière", "Laatste", "Latest")}</span>' if i == 0 else
-              f'<a class="sr-tolatest" href="{town_path(town, lang)}#storm" data-day>{t("Dernière tempête", "Laatste storm", "Latest storm")} →</a>')
-             + (f'<span class="sr-pill">{escape(storm_label(d, lang))}</span>' if d.name else "") + rule_pill(sel, lang))
-    chips = "".join(
-        f'<a class="sr-chip{" major" if x.rule_met else ""}" href="{href(x)}#storm" data-day'
-        f'{" aria-current=true" if x is sel else ""}><b>{_chip_day(x.day.day, lang)}'
-        f'{"" if x.day.day.year == latest.year else " " + str(x.day.day.year)}</b>'
-        f'<span>{kmh(x.nearest["kmh"], lang)}</span></a>' for x in tds)
-    strip = (f'<nav class="sr-strip" aria-label="{t("Jours de tempête près de", "Stormdagen bij", "Storm days near")} {escape(town.name(lang))}">'
-             f'<div class="sr-chips-x">{chips}</div><a class="sr-all" href="#storm-days" data-sheet>'
-             f'{t(f"Les {len(tds)} jours", f"Alle {len(tds)} dagen", f"All {len(tds)} days")}</a></nav>')
+    latest, d, tn = tds[0].day.day, sel.day, town.name(lang)
+    rows = [storm_ui.DayRow(x.day.day, day_href(town, x.day.day, latest, lang),
+                            _chip_day(x.day.day, lang) + ("" if x.day.day.year == latest.year else f" {x.day.day.year}"),
+                            kmh(x.nearest["kmh"], lang), f.date(x.day.day), summary(x, lang), rule_pill(x, lang), x.rule_met) for x in tds]
     nb, top = sel.nearest, sel.top
     n_strong = sum(1 for g in sel.near if g["kmh"] >= THRESHOLD_KMH)
     figures = tiles([
@@ -312,22 +297,27 @@ def storm_panel(town: Town, tds: list[TownDay], sel: TownDay, price: str, lang: 
         (f"Stations ≥ {THRESHOLD_KMH} {unit(lang)}", str(n_strong),
          t(f"sur {len(sel.near)} à moins de {NEAR_KM} km", f"van {len(sel.near)} binnen {NEAR_KM} km", f"of {len(sel.near)} within {NEAR_KM} km"))])
     shown = sel.near if nb in sel.near else [nb, *sel.near]
-    newer = (f'<a href="{href(tds[i - 1])}#storm" data-day>← {t("Tempête plus récente", "Recentere storm", "Newer storm")}</a>'
-             if i > 0 else "<span></span>")
-    older = (f'<a href="{href(tds[i + 1])}#storm" data-day>{t("Tempête plus ancienne", "Oudere storm", "Older storm")} →</a>'
-             if i + 1 < len(tds) else "<span></span>")
-    name, dd = escape(town.name(lang)), f.date(d.day)
-    label = t(f"Carte des stations de l'IRM près de {town.name(lang)} le {dd}", f"Kaart van de KMI-stations bij {town.name(lang)} op {dd}",
-              f"Map of the RMI stations near {town.name(lang)} on {dd}")
-    return f"""<article class="sr-panel" id="storm" tabindex="-1" aria-labelledby="storm-title">
-<header class="sr-ph"><p class="sr-pk">{t("Tempête près de", "Storm bij", "Storm near")} {name}</p>
-<h2 id="storm-title">{escape(f.date_long(d.day)[:1].upper() + f.date_long(d.day)[1:])}</h2><div class="sr-pills">{pills}</div></header>
-{strip}<div class="sr-pb">{figures}{cta(lang, price, d.day, town.name(lang), sticky=True)}
-{storm_map(shown, label, lang, town)}
+    name, dd, dm = escape(tn), f.date(d.day), _chip_day(d.day, lang)
+    label = t(f"Carte des stations de l'IRM près de {tn} le {dd}", f"Kaart van de KMI-stations bij {tn} op {dd}",
+              f"Map of the RMI stations near {tn} on {dd}")
+    body = f"""{storm_map(shown, label, lang, town)}
 <h3 class="sr-pt">{t("Stations près de", "Stations bij", "Stations near")} {name}</h3>
 {station_list(shown, lang, town)}
-<p class="sr-also">{t("Ce jour-là dans toute la Belgique :", "Die dag in heel België:", "That day across Belgium:")} <a href="{day_path(d.day, lang)}">{t("les rafales station par station", "de windstoten per station", "the gusts station by station")}</a></p></div>
-<footer class="sr-pf"><nav class="sr-pager" aria-label="{t("Autres tempêtes près de", "Andere stormen bij", "Other storms near")} {name}">{newer}{older}</nav></footer></article>"""
+<p class="sr-also">{t("Ce jour-là dans toute la Belgique :", "Die dag in heel België:", "That day across Belgium:")} <a href="{day_path(d.day, lang)}">{t("les rafales station par station", "de windstoten per station", "the gusts station by station")}</a></p>"""
+    n = len(tds)
+    words = storm_ui.DayWords(
+        t("Tempête près de", "Storm bij", "Storm near") + f" {tn}", t("Jours de tempête près de", "Stormdagen bij", "Storm days near") + f" {tn}",
+        t("Autres tempêtes près de", "Andere stormen bij", "Other storms near") + f" {tn}", t("Jours de tempête", "Stormdagen", "Storm days"),
+        t(f"Les {n} jours", f"Alle {n} dagen", f"All {n} days") if n > 1 else t("1 jour", "1 dag", "1 day"), t("Fermer", "Sluiten", "Close"),
+        t("Dernière", "Laatste", "Latest"), t("Dernière tempête", "Laatste storm", "Latest storm"),
+        t("Tempête plus récente", "Recentere storm", "Newer storm"), t("Tempête plus ancienne", "Oudere storm", "Older storm"),
+        t(("jour", "jours"), ("dag", "dagen"), ("day", "days")), t("Vérifier", "Controleren", "Check"))
+    title = f.date_long(d.day)
+    card = storm_ui.DayCard(
+        title[:1].upper() + title[1:], (f'<span class="sr-pill">{escape(storm_label(d, lang))}</span>' if d.name else "") + rule_pill(sel, lang),
+        figures, t(f"Vérifier mon adresse au {dd}", f"Mijn adres controleren op {dd}", f"Check my address for {dd}"),
+        f"{be_check.path(lang)}?date={d.day.isoformat()}", t(f"Des dégâts le {dm}\u00a0?", f"Schade op {dm}?", f"Damage on {dm}?"), body)
+    return storm_ui.storm_days(rows, tds.index(sel), words, card)
 
 
 def summary(x: TownDay, lang: str) -> str:
@@ -336,24 +326,6 @@ def summary(x: TownDay, lang: str) -> str:
     if not x.rule_met and x.top and x.top is not x.nearest:
         out += f' · {x.top["name"]} {kmh(x.top["kmh"], lang)}'
     return out + (f" · {x.day.name}" if x.day.name else "")
-
-
-def days_list(town: Town, tds: list[TownDay], sel: TownDay, lang: str) -> str:
-    t, f = tx(lang), Fmt(lang)
-    latest = tds[0].day.day
-    groups = ""
-    for year in sorted({x.day.day.year for x in tds}, reverse=True):
-        items = ""
-        for x in (x for x in tds if x.day.day.year == year):
-            cur = ' aria-current="true"' if x is sel else ""
-            items += (f'<li><a href="{day_href(town, x.day.day, latest, lang)}#storm" data-day{cur}>'
-                      f'<span class="sr-ld">{escape(f.date(x.day.day))}</span>'
-                      f'<span class="sr-ls">{escape(summary(x, lang))}</span>{rule_pill(x, lang)}</a></li>')
-        k = sum(1 for x in tds if x.day.day.year == year)
-        groups += f'<h3>{year} <span>{k} {t("jour" if k == 1 else "jours", "dag" if k == 1 else "dagen", "day" if k == 1 else "days")}</span></h3><ul>{items}</ul>'
-    return (f'<nav class="sr-dlist" id="storm-days" aria-label="{t("Jours de tempête près de", "Stormdagen bij", "Storm days near")} {escape(town.name(lang))}">'
-            f'<h2>{t("Jours de tempête", "Stormdagen", "Storm days")} <span>{len(tds)}</span><button class="sr-fclose" type="button" data-sheet-close '
-            f'aria-label="{t("Fermer", "Sluiten", "Close")}" hidden>×</button></h2><div class="sr-dscroll">{groups}</div></nav>')
 
 
 def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str | None = None, loading: bool = False,
@@ -400,8 +372,7 @@ def town_page(town: Town, days: list[Day], price: str, lang: str, selected: str 
     body = f"""<div class="page sr-wrap">{crumbs(trail, lang)}
 <header class="sr-intro"><p class="eyebrow">{t("Tempêtes", "Stormen", "Storms")}</p><h1>{h1}</h1><p class="lede">{lede}</p></header>
 {now}<section class="sr-record" aria-label="{name}"><p class="sr-rk">{name} {t("depuis", "sinds", "since")} {first}</p>{record}</section>
-<div class="sr-work">{storm_panel(town, tds, sel, price, lang)}
-{days_list(town, tds, sel, lang)}</div>
+{storm_days(town, tds, sel, lang)}
 {near_block}{sources(lang)}</div>
 <script defer src="{asset("storm-city.js")}"></script>"""
     n = len(tds)

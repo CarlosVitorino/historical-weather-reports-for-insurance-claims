@@ -56,7 +56,7 @@ def _warn(r: dict, lang: str, now: datetime, areas: bool) -> Warn:
 
 
 def now_card(state: dict, days: list[Day], lang: str, price: str, now: datetime, town: Town | None = None,
-             tds: list[TownDay] | None = None) -> str:
+             tds: list[TownDay] | None = None, asked: str | None = None) -> str:
     """The block for a town, or for the whole country on the index. state: wxwarnings' state."""
     t, f = tx(lang), Fmt(lang)
     today = now.astimezone(BRUSSELS).date()
@@ -115,5 +115,7 @@ def now_card(state: dict, days: list[Day], lang: str, price: str, now: datetime,
         lambda d: f.date(d).removesuffix(f" {d.year}"), t("Site de l'IRM", "Website van het KMI", "RMI website"), warnings_page.home_path(lang, "be"),
         t("IRM, lu à {t}", "KMI, gelezen om {t}", "RMI, read at {t}"),
         t("Lire l'avertissement de l'IRM", "Lees de waarschuwing van het KMI", "Read the RMI's warning"), hook,
-        advise=bool(town), checked=checked, warns=[_warn(r, lang, now, not town) for r in active], past=past)
+        lambda d: be_check.box_form(lang, d, town.name(lang) if town else ""),
+        advise=bool(town), checked=checked, warns=[_warn(r, lang, now, not town) for r in active], past=past,
+        picked=next((x.day.day for x in tds or [] if x.day.day.isoformat() == asked), tds[0].day.day if tds else None), asked=bool(asked))
     return card(place, now)
