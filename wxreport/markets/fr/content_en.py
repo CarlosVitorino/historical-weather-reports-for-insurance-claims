@@ -116,10 +116,7 @@ that measurement:</p>
 <tbody><tr><td>Issued by</td><td>Météo-France</td><td>Weather Evidence, from Météo-France's public data</td></tr>
 <tr><td>Stations</td><td>The one Météo-France selects</td><td>All those within 50 km, with distance and direction</td></tr>
 <tr><td>Time</td><td>A few days</td><td>About a minute, from the day after the storm</td></tr>
-<tr><td>Price</td><td>About €75 to €80</td><td>{price}</td></tr>
-<tr><td>Choose it if</td><td>Your insurer insists on a document issued by Météo-France</td><td>Your insurer asks for proof of
-the measurements, or you want to check a refusal</td></tr></tbody></table>
-<p>No insurer has to accept either one: ask yours what it expects before you pay.</p>
+<tr><td>Price</td><td>About €75 to €80</td><td>{price}</td></tr></tbody></table>
 <h2>What the law says</h2>
 <p>Storm cover (garantie tempête) is compulsory in French policies that cover fire ({L122_7}). But it
 is the <b>policy</b> that defines what a storm is.</p>

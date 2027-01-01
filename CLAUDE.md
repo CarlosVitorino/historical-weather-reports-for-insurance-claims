@@ -28,3 +28,6 @@ These are defaults to start from, not rules. If you have a better way to reach t
 - Every page, and every new one, follows `docs/design-guide.md`: start `<main>` with `.page` (plus `.page-text`, `.page-form` or `.page-tool`) or a hero band with `.wrap`, and take widths, gutters, title sizes and radii from the CSS tokens. `tests/test_design.py` checks it. On phones, every page follows `docs/mobile-guide.md` (two breakpoints, the shared phone components; `tests/test_mobile.py`).
 - If the brief looks wrong or contradicts itself, say so instead of working around it.
 - When the stop condition in the brief is met, tell the person before building anything more.
+- Sales copy: true, and on our side. Never claim something false, and keep the legally needed lines (not a certificate
+  issued by the weather service, not an expert opinion, the terms). Beyond those, don't volunteer doubts or reasons not
+  to buy ("no insurer has to accept it", "ask before you pay"), and don't send readers to an alternative.

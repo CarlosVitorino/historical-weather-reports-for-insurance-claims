@@ -129,10 +129,7 @@ au moins {T1} km/h. Deux documents donnent cette mesure :</p>
 <tbody><tr><td>Qui l'établit</td><td>Météo-France</td><td>Weather Evidence, à partir des données publiques de Météo-France</td></tr>
 <tr><td>Stations</td><td>Celle que Météo-France retient</td><td>Toutes celles à moins de 50 km, avec distance et direction</td></tr>
 <tr><td>Délai</td><td>Quelques jours</td><td>Une minute environ, dès le lendemain de la tempête</td></tr>
-<tr><td>Prix</td><td>Environ 75 à 80 €</td><td>{price}</td></tr>
-<tr><td>À choisir si</td><td>Votre assureur exige un document délivré par Météo-France</td><td>Votre assureur demande une
-preuve des mesures, ou vous voulez vérifier un refus</td></tr></tbody></table>
-<p>Aucun assureur n'est obligé d'accepter l'un ou l'autre : demandez-lui ce qu'il attend avant de payer.</p>
+<tr><td>Prix</td><td>Environ 75 à 80 €</td><td>{price}</td></tr></tbody></table>
 <h2>Ce que dit la loi</h2>
 <p>La garantie tempête est obligatoire dans les contrats qui couvrent l'incendie
 ({LEGIFRANCE_L122_7}). Mais c'est le <b>contrat</b> qui définit ce qu'est une tempête.</p>
