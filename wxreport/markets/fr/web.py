@@ -166,12 +166,11 @@ def register(app: FastAPI, ctx) -> None:
     guides, pages = content.pages(price)
 
     def page(title, body, url="", index=False, jsonld=None, description="", map_assets=False, refresh=None,
-             alternates=None, lang="fr", alt=None, storm=False):
-        """storm: a storm page, with its line under the name. alt: this page's French and English addresses, for the header's language switch."""
+             alternates=None, lang="fr", alt=None):
+        """alt: this page's French and English addresses, for the header's language switch."""
         return HTMLResponse(site.layout(title, body, refresh, description=description or DESCRIPTION[lang],
                                         map_assets=map_assets, url=url, index=index, jsonld=jsonld, lang=lang,
                                         nav=fr_site.nav(prices[lang], lang, alt),
-                                        tagline=tr(lang)("La mémoire des tempêtes", "The memory of storms") if storm else "",
                                         footer=fr_site.footer(lang),
                                         home=home(lang), alternates=alternates))
 
@@ -602,7 +601,7 @@ def register(app: FastAPI, ctx) -> None:
     def storm_response(title, body, path, trail, description, index=True, lang="fr"):
         alt = pair(path)
         return page(title, body, url=f"{base}{path}", index=index, map_assets=True, description=description,
-                    jsonld=[crumbs_ld(base, trail)], lang=lang, alt=alt, storm=True,
+                    jsonld=[crumbs_ld(base, trail)], lang=lang, alt=alt,
                     alternates=pair_alternates(base, alt["fr"], alt["en"]))
 
     def live_block(dep: str, dep_name: str, lang: str, town=None) -> str:

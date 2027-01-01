@@ -89,6 +89,26 @@ def test_a_passing_storm_waits_then_gives_its_gust(db, monkeypatch):
     assert not s["waiting"] and "150 km/h" in card and "est disponible" in card and "date=2027-01-01" in card
 
 
+def test_each_line_says_its_own_day(db):
+    """Founder, 2027-01-01: "right now" stood above a warning for tomorrow and gusts measured today."""
+    def item(pid, colour, begin, hours):
+        return {"pid": pid, "colour": colour, "begin": begin, "end": begin + timedelta(hours=hours), "on": begin <= NOON}
+    def card(items, storm):
+        return live.now_card({"issued": NOON, "texts": {}, "items": items}, storm, NOON, "X", "€14.99", "en")
+    eric = {"name": "Eric", "day": date(2027, 1, 1), "waiting": True, "colour": 3}
+    tomorrow = item("3", 2, NOON + timedelta(hours=18), 12)
+    c = card([tomorrow], eric)                                                         # passed, something else coming
+    assert "Right now" not in c and "Today, 1 January<" in c and "The orange wind warning is over" in c
+    assert "Gusts measured today" in c and "out tomorrow morning" in c and "today's measurements" in c
+    assert c.index("Storm Eric") < c.index("Coming up") < c.index("Yellow: thunderstorms")
+    c = card([item("1", 3, NOON - timedelta(hours=1), 5), tomorrow], eric)             # still blowing
+    assert c.index("Right now") < c.index("Storm Eric") < c.index("Orange: violent wind") < c.index("Coming up")
+    c = card([item("2", 4, NOON - timedelta(hours=1), 5)], eric)                       # a red warning comes first
+    assert "Red warning: rain and flooding" in c and "Storm Eric" not in c
+    c = card([item("3", 2, NOON - timedelta(hours=1), 5)], {"name": "Eric", "day": date(2026, 12, 31), "waiting": False, "kmh": 118.0})
+    assert c.index("Yesterday, 31 December 2026") < c.index("118 km/h") < c.index("Right now") < c.index("Yellow: thunderstorms")
+
+
 def test_every_commune_can_be_found(client):
     def names(**q):
         return [x["label"] for x in client.get("/api/fr/communes", params=q).json()["results"]]
@@ -113,7 +133,6 @@ def test_pages_for_a_small_town_and_a_departement(client):
     assert days.count("<li>") == 4 and ">140<" in days           # one line a day, with the département's own highest gust
     assert "Station de Fecamp" in days                           # a storm that reached none of the larger towns
     assert r.text.index("st-now") < r.text.index("st-days") < r.text.index("data-town-search")     # now, storms, another place
-    assert "La mémoire des tempêtes" in r.text
     assert "All the storms" in client.get("/fr/en/storms/seine-maritime").text
 
 

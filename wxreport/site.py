@@ -84,7 +84,6 @@ h3{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;line-height:1.3}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:650;font-size:1.08rem;
   letter-spacing:-.025em;white-space:nowrap}
 .brand svg{flex:none;border-radius:var(--r-xs)}
-.brand small{display:block;margin-top:1px;font-size:.72rem;font-weight:450;letter-spacing:0;color:#f2c987}
 .top nav{display:flex;align-items:center;gap:24px}
 .top nav a{color:#c3cfdc;text-decoration:none;font-size:.93rem}
 .top nav a:hover{color:#fff}
@@ -852,7 +851,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .sr-now .btn{flex:none}
 /* French storm pages (markets/fr/live.py, storm_pages.py): what is happening now, one line a storm, another place */
 .sr-wrap .st-now{padding:18px 20px 20px;border-radius:var(--r-lg);background:#fff;border:1px solid var(--rule);border-top:5px solid #5aa27b;margin:0 0 32px;box-shadow:var(--shadow)}
-.sr-wrap .st-now.l2{border-top-color:#f0c419}.sr-wrap .st-now.l3{border-top-color:#ee7f1b}.sr-wrap .st-now.l4{border-top-color:#cf2f2f}
+.sr-wrap .st-now.l0{border-top-color:var(--navy-700)}.sr-wrap .st-now.l2{border-top-color:#f0c419}.sr-wrap .st-now.l3{border-top-color:#ee7f1b}.sr-wrap .st-now.l4{border-top-color:#cf2f2f}
 .st-k{display:flex;justify-content:space-between;gap:12px;font-size:.82rem;color:var(--muted);margin:0 0 10px}
 .st-k>span{font-weight:600;color:var(--ink)}.st-src{color:var(--muted)}
 .st-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;align-items:center}
@@ -862,7 +861,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .st-now i.v2{background:#f0c419}.st-now i.v3{background:#ee7f1b}.st-now i.v4{background:#cf2f2f}
 .st-warn{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:auto auto 1fr;gap:5px 0;font-size:.95rem;line-height:1.4}
 .st-warn li{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:baseline}.st-warn span:last-child{padding-left:20px;color:var(--muted)}
-.st-warn li:first-child span:nth-child(2){color:var(--ink);font-weight:600}
+.st-now h2+.st-warn li:first-child span:nth-child(2){color:var(--ink);font-weight:600}
 .st-facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px;margin:0}
 .st-facts div{padding-left:20px;border-left:1px solid var(--rule)}.st-facts dt{font-size:.88rem;color:var(--muted)}
 .st-facts dd{margin:2px 0 0;font-size:1.35rem;font-weight:650;letter-spacing:-.01em;line-height:1.25;color:var(--ink)}
@@ -871,6 +870,7 @@ footer .links{display:flex;gap:18px;flex-wrap:wrap}
 .st-do{background:#f7f9fb}.st-do ul{margin:0 0 12px;padding-left:18px;font-size:.95rem;line-height:1.65}.st-do .fine{margin-top:auto;font-size:.84rem}
 .st-hook{background:var(--amber-50);border-color:#f3d7a6}.st-hook p{font-size:.95rem}.st-hook>div{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:auto;padding-top:12px}
 .st-hook .btn{margin:0}.st-hook .fine{font-size:.84rem}.st-hook:only-child{grid-column:1/-1}
+.st-next{margin-top:18px}.st-next h3{margin:0}.st-next .st-warn{margin-top:4px}
 .st-own{margin-top:16px;font-size:.92rem}.st-own summary{cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .st-own div{margin-top:10px;display:grid;gap:8px;max-width:var(--measure)}
 .sr-pb>.qcbox{margin-top:22px}
@@ -1281,12 +1281,12 @@ def purchase_beacon(oid: str, amount_cents: int | None, currency: str | None, ma
 def layout(title: str, body: str, refresh: int | None = None, *, description: str, nav: str, footer: str,
            map_assets: bool = False, url: str = "", index: bool = False, jsonld: list | None = None, lang: str = "en",
            home: str = "/", alternates: list[tuple[str, str]] | None = None,
-           og_image: str = "/static/sample-p1.webp", locale: str = "", tagline: str = "") -> str:
+           og_image: str = "/static/sample-p1.webp", locale: str = "") -> str:
     """The page shell every market shares; the market gives its header links (nav), footer and default description.
     url: the page's canonical absolute URL (public pages only). index=False marks the page noindex, which is the
     default so personal pages (orders, status) never reach a search index. Only public pages (with a url) carry the
     analytics tracker: order and status pages hold the order token in their address. locale: og:locale when the
-    language alone doesn't say the country (Belgium: fr_BE, nl_BE). tagline: a short line under the name."""
+    language alone doesn't say the country (Belgium: fr_BE, nl_BE)."""
     meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
     if url:
         origin = url[:url.index("/", url.index("//") + 2)] if url.count("/") > 2 else url
@@ -1310,7 +1310,7 @@ def layout(title: str, body: str, refresh: int | None = None, *, description: st
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b1a2e">
 <link rel="icon" href="{FAVICON}"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png">{FONTS}
 {MAP_ASSETS if map_assets else ""}{ANALYTICS if url else ""}<style>{CSS}</style></head><body>
-<header class="top"><div class="wrap"><a class="brand" href="{home}">{LOGO}<span>{BRAND}{f"<small>{escape(tagline)}</small>" if tagline else ""}</span></a>
+<header class="top"><div class="wrap"><a class="brand" href="{home}">{LOGO}<span>{BRAND}</span></a>
 <nav>{nav}</nav></div></header>
 <main>{_phone_lede(body)}</main>{footer}<script defer src="{asset("phone.js")}"></script></body></html>"""
 
