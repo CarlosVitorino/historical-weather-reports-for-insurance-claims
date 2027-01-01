@@ -135,3 +135,18 @@ def test_storm_index_before_the_first_load(tmp_path):
                   warnings_sync=False)
     r = TestClient(web.create_app(cfg)).get("/be/tempetes")
     assert r.status_code == 200 and "se chargent" in r.text and 'content="noindex' in r.text
+
+
+def test_belgian_guides_in_three_languages(tmp_path):
+    c = client(tmp_path)
+    hub = c.get("/be/guides")
+    assert hub.status_code == 200 and 'href="/be/attestation-irm-tempete"' in hub.text
+    for p in ("/be/guides/tempete-100-kmh-assurance", "/be/nl/gidsen/stormschade-geweigerd",
+              "/be/en/guides/nearest-rmi-station"):
+        r = c.get(p)
+        assert r.status_code == 200 and 'class="page page-text article"' in r.text and 'action="/be' in r.text, p
+    station = c.get("/be/en/guides/nearest-rmi-station").text
+    assert "Middelkerke" in station and "synoptic, hourly" in station                  # the stations table
+    assert 'hreflang="nl-BE" href="https://reports.test/be/nl/gidsen/dichtstbijzijnde-kmi-station"' in station
+    sm = c.get("/sitemap.xml").text
+    assert "<loc>https://reports.test/be/nl/gidsen</loc>" in sm and "/be/guides/refus-assurance-tempete</loc>" in sm

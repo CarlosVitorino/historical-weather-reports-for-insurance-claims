@@ -22,12 +22,13 @@ from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)
-from . import check as be_check, site as be_site, storm_pages, storms
+from . import check as be_check, guides, site as be_site, storm_pages, storms
 from .market import MARKET
 
 UPDATED = date(2026, 12, 24)
 LOCALE = {"fr": "fr_BE", "nl": "nl_BE", "en": "en_BE"}
-PUBLIC_ROLES = ("home", "order", "check", "method", "terms", "privacy", "legal")
+PUBLIC_ROLES = ("home", "order", "check", "method", "attest", "guides", "g_storm100", "g_refused", "g_station", "terms",
+                "privacy", "legal")
 
 
 def alternates(base: str, role: str) -> list[tuple[str, str]]:
@@ -448,6 +449,51 @@ def register(app: FastAPI, ctx) -> None:
                                  "The RMI data used, the nearest station, the 100 and 80 km/h thresholds, missing "
                                  "readings and what the report cannot say.")),
             methods=["GET"], response_class=HTMLResponse)
+        h1 = t("Attestation de l'IRM après une tempête : prix et comment l'obtenir",
+               "Attest van het KMI na een storm: prijs en hoe u het krijgt",
+               "The RMI's storm certificate: price and how to get one")
+        app.add_api_route(path("attest", lang), text_page(
+            "attest", lang, "Guide", h1, be_site.attestation(lang, prices[lang]),
+            t("Attestation IRM tempête : prix, demande et alternative — ", "Attest KMI storm: prijs, aanvraag en "
+              "alternatief — ", "RMI storm certificate in Belgium: price, request and alternative — ") + BRAND,
+            t("L'IRM ne donne plus la rafale gratuitement par téléphone depuis le 1er octobre 2026. Trois façons "
+              "d'obtenir la rafale à la station la plus proche : données ouvertes, attestation à 62 € HTVA, relevé.",
+              "Het KMI geeft de windstoot sinds 1 oktober 2026 niet meer gratis telefonisch. Drie manieren om de "
+              "windstoot aan het dichtstbijzijnde station te krijgen: open data, attest van € 62 excl. btw, rapport.",
+              "Since 1 October 2026 the RMI no longer gives the gust free by phone. Three ways to get the gust at the "
+              "nearest station: open data, a €62 (excl. VAT) certificate, or a report.")),
+            methods=["GET"], response_class=HTMLResponse)
+
+    def guide_view(role: str, lang: str):
+        t = tx(lang)
+        body_fn, h1s, titles, descs = guides.GUIDES[role]
+        i = LANGS.index(lang)
+
+        def view(request: Request):
+            log_view(request)
+            h1 = h1s[i]
+            trail = [(t("Accueil", "Home", "Home"), path("home", lang)), (t("Guides", "Gidsen", "Guides"), path("guides", lang)),
+                     (h1, path(role, lang))]
+            body = body_fn(lang, prices[lang], list(storm_store.stations().values()))
+            html = (f'<article class="page page-text article">{crumbs(trail, lang)}'
+                    f'<p class="eyebrow">{t("Guide", "Gids", "Guide")}</p><h1>{escape(h1)}</h1>{body}'
+                    f'{storm_pages.cta(lang, prices[lang])}</article>')
+            return page(f"{titles[i]} — {BRAND}", html, lang, url=f"{base}{path(role, lang)}", index=True,
+                        description=descs[i], alternates_=alternates(base, role), here=alt(role))
+        return view
+
+    for lang in LANGS:
+        t = tx(lang)
+        h1 = t("Guides : tempête et assurance en Belgique", "Gidsen: storm en verzekering in België",
+               "Guides: storms and insurance in Belgium")
+        app.add_api_route(path("guides", lang), text_page(
+            "guides", lang, t("Guides", "Gidsen", "Guides"), h1, guides.hub(lang), f"{h1} — {BRAND}",
+            t("La règle des 100 km/h, l'attestation de l'IRM, la station la plus proche et que faire si l'assureur "
+              "refuse.", "De regel van 100 km/u, het attest van het KMI, het dichtstbijzijnde station en wat te doen "
+              "als de verzekeraar weigert.", "The 100 km/h rule, the RMI certificate, the nearest station and what to "
+              "do if the insurer refuses.")), methods=["GET"], response_class=HTMLResponse)
+        for role in guides.GUIDES:
+            app.add_api_route(path(role, lang), guide_view(role, lang), methods=["GET"], response_class=HTMLResponse)
 
     def legal_view(page_path: str):
         fn, lang = legal.PAGES[page_path]
