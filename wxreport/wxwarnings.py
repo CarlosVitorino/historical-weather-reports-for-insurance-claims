@@ -352,7 +352,7 @@ class Warnings:
         self.lock = threading.Lock()
         self.state = {"updated": None, "changed": None, "us": {"ok": None, "active": [], "ended": []},
                       "eu": {"ok": None, "active": [], "ended": [], "countries": {}}}
-        self._payload, self._gz = None, None
+        self._payloads: dict[tuple[str, str], tuple[str, bytes]] = {}    # (tab, region) → JSON, gzipped JSON
         self._history_at: datetime | None = None
         if self.file.exists():
             try:
@@ -456,7 +456,7 @@ class Warnings:
             self.state["updated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
             if self.signature() != before or not self.state.get("changed"):
                 self.state["changed"] = self.state["updated"]
-            self._payload = None
+            self._payloads = {}
         for r in self.state["us"]["active"] + self.state["us"]["ended"]:   # shapes for new zones, cached on disk
             for z in r["zones"]:
                 self.zones.get(z)
@@ -465,30 +465,36 @@ class Warnings:
         tmp.write_text(json.dumps(self.state, ensure_ascii=False))
         tmp.replace(self.file)
         with self.lock:
-            self._payload = None
+            self._payloads = {}
         return {"us": len(self.state["us"]["active"]), "eu": len(self.state["eu"]["active"])}
 
-    def payload_gz(self) -> bytes:
+    def payload_gz(self, tab: str = "", region: str = "") -> bytes:
         """The payload, gzipped once per refresh (about a tenth of the size)."""
-        p = self.payload()
-        with self.lock:
-            if self._gz is None or self._gz[0] is not p:
-                self._gz = (p, gzip.compress(p.encode(), 6))
-            return self._gz[1]
+        return self._built(tab, region)[1]
 
-    def payload(self) -> str:
-        """What the page embeds: both tabs' warnings and the SVG path of every US zone they name."""
+    def payload(self, tab: str = "", region: str = "") -> str:
+        """What a page draws: one tab's warnings (both when empty), or one country's or state's, and the SVG path of
+        every US zone they name. A country alone is a few kB; everything is over half a megabyte, even gzipped."""
+        return self._built(tab, region)[0]
+
+    def _built(self, tab: str, region: str) -> tuple[str, bytes]:
         with self.lock:
-            if self._payload is None:
-                zones = {}
-                for r in self.state["us"]["active"] + self.state["us"]["ended"]:
-                    for z in r["zones"]:
-                        if z not in zones and (d := self.zones.get(z, fetch=False)):
-                            zones[z] = d
-                self._payload = json.dumps({"updated": self.state["updated"], "us": self.state["us"],
-                                            "eu": self.state["eu"], "zones": zones},
-                                           ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-            return self._payload
+            if (tab, region) not in self._payloads:
+                out, zones = {"updated": self.state["updated"]}, {}
+                for t in ("us", "eu"):
+                    rows = {k: [r for r in self.state[t][k] if not region or r["region"] == region]
+                            if not tab or t == tab else [] for k in ("active", "ended")}
+                    if tab == "eu" and not region:     # warning shapes are drawn on a country's own map only
+                        rows = {k: [{f: x for f, x in r.items() if f != "poly"} for r in v] for k, v in rows.items()}
+                    out[t] = self.state[t] | rows
+                if not region:                         # the US map's zones; a state's page has no map
+                    for r in out["us"]["active"] + out["us"]["ended"]:
+                        for z in r["zones"]:
+                            if z not in zones and (d := self.zones.get(z, fetch=False)):
+                                zones[z] = d
+                body = json.dumps(out | {"zones": zones}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+                self._payloads[tab, region] = body, gzip.compress(body.encode(), 6)
+            return self._payloads[tab, region]
 
     def start(self) -> threading.Thread:
         def loop():

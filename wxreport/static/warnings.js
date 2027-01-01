@@ -1,6 +1,6 @@
-/* The /warnings page: a map and a list of the official warnings in force (Europe: MeteoAlarm, US: NWS).
-   Data: /api/warnings.json (refreshed by the server every 15 minutes). Base maps: static/warnings/*.json.
-   State lives in the address (?tab=us&r=CA,OR&h=wind&min=3&when=tomorrow&mode=list) so a filtered view can be shared. */
+/* The warnings pages: a map and a list of the official warnings in force (Europe: MeteoAlarm, US: NWS).
+   Data: /api/warnings.json?tab=…&region=… (this page's part only, refreshed by the server every 15 minutes). Base maps: static/warnings/*.json.
+   State lives in the address (?h=wind&min=3&when=tomorrow&mode=list) so a filtered view can be shared. */
 (function () {
   "use strict";
   var FILTER_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -10,7 +10,6 @@
   var T = JSON.parse(root.getAttribute("data-i18n"));
   var LANG = root.getAttribute("data-lang");
   var LOCALE = T.locale || (LANG === "fr" ? "fr-FR" : "en-US");
-  var MARKET = root.getAttribute("data-market") || "";   // "be" on the Belgian site's page
   var HZ_ORDER = ["wind", "rain", "storm", "snow", "cold", "heat", "flood", "coastal", "fog", "fire", "other"];
   var ICON = {
     wind: '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
@@ -45,7 +44,7 @@
   function validTz(z) { if (!z) return ""; try { new Intl.DateTimeFormat("en-US", {timeZone: z}); return z; } catch (e) { return ""; } }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { return null; } }
   var st = {
-    tab: q.get("tab") === "us" || q.get("tab") === "eu" ? q.get("tab") : root.getAttribute("data-tab"),
+    tab: root.getAttribute("data-tab"),
     when: WHENS.indexOf(q.get("when")) >= 0 ? q.get("when") : (OLD_WHEN[q.get("when")] || (q.get("view") === "ended" ? "past" : "today")),
     haz: new Set((q.get("h") || "").split(",").filter(Boolean)),
     min: [2, 3, 4].indexOf(+q.get("min")) >= 0 ? +q.get("min") : 2,
@@ -55,7 +54,6 @@
   };
   function saveState() {
     var p = new URLSearchParams();
-    if (st.tab !== root.getAttribute("data-tab") && !REGION) p.set("tab", st.tab);
     if (st.when !== "today") p.set("when", st.when);
     if (st.mode === "list" && !REGION) p.set("mode", "list");
     if (st.haz.size) p.set("h", Array.from(st.haz).join(","));
@@ -111,10 +109,8 @@
     return s ? "?" + s : "";
   }
   function regionHref(tab, code) { return T.paths[tab][code] + filterQuery(); }
-  function homeHref() {
-    var q = filterQuery(), tabQ = st.tab !== (LANG === "fr" ? "eu" : "us") ? "tab=" + st.tab : "";
-    return T.home + (q ? q + (tabQ ? "&" + tabQ : "") : (tabQ ? "?" + tabQ : ""));
-  }
+  function hubHref() { return T.hubs[st.tab] + filterQuery(); }   // all of Europe, or all of the US
+  function skelMap() { return '<div class="wn-sk wn-skmap" style="aspect-ratio:' + (root.getAttribute("data-map-size") || "3/2") + '" role="status" aria-label="' + esc(T.loading) + '"></div>'; }
   function regionName(tab, code) {
     return (T.regions[tab] && T.regions[tab][code]) || code;
   }
@@ -175,7 +171,7 @@
   // -- map ---------------------------------------------------------------------------------------------------------
   function mapSvg(list) {
     var m = MAPS[st.tab];
-    if (!m) return '<div class="wn-maploading">' + esc(T.loading) + "</div>";
+    if (!m) return skelMap();
     var max = {}, n = {};
     list.forEach(function (r) { max[r.region] = Math.max(max[r.region] || 0, r.level); n[r.region] = (n[r.region] || 0) + 1; });
     var sel = new Set();
@@ -211,7 +207,7 @@
   // -- a European country's own map: its MeteoAlarm warning areas, coloured by the highest warning in each --------
   var AREA_MAP = root.getAttribute("data-map-area"), areaMap = null;
   function countryMap(list) {
-    if (!areaMap) return "";
+    if (!areaMap) return AREA_MAP ? '<div class="wn-map wn-cmap">' + skelMap() + "</div>" : "";
     var lv = {}, ev = {}, polys = [];
     var names = {}, byName = {};
     areaMap.areas.forEach(function (a) { names[a.c] = a.n; if (a.n) byName[a.n.toLowerCase()] = a.c; });
@@ -286,7 +282,7 @@
       }).join("") + "</div>" +
       '<div class="wn-sidef"><button type="button" class="btn btn-navy" data-sheet="0">' + esc(T.seeResults.replace("{n}", filtered(false).length)) + "</button></div>" +
       "</aside>" +
-      '<div class="wn-mbar">' + (REGION && !MARKET ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
+      '<div class="wn-mbar">' + (REGION ? '<a class="wn-back" href="' + esc(hubHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + '<button type="button" class="btn btn-navy wn-filterbtn" data-sheet="1">' + FILTER_ICON + esc(T.filters) + (active ? ' <span class="wn-badge">' + active + "</span>" : "") + "</button>" +
       (REGION ? "" : seg) + "</div>";
   }
 
@@ -311,12 +307,15 @@
     });
     return out;
   }
-  // On the Belgian site, the issuer's own French or Dutch text and page, and a title in the page's language.
+  // In French and Dutch: the issuer's own text, area and page when it sends them in that language.
   function localised(r) {
-    if (!MARKET || LANG === "en") return r;
-    var l = (r.loc || {})[LANG] || {};
-    return Object.assign({}, r, {title: lvlName(r.tab, r.level) + " · " + (T.hazards[r.haz] || r.title),
-                                 text: l.text || r.text, url: l.url || r.url, area: l.area || r.area});
+    var l = LANG !== "en" && (r.loc || {})[LANG];
+    return l ? Object.assign({}, r, {text: l.text || r.text, url: l.url || r.url, area: l.area || r.area}) : r;
+  }
+  // MeteoAlarm's titles are in English ("Orange wind warning"): on a French or Dutch page, the level and the hazard.
+  function ownTitles(d) {
+    if (LANG === "en") return;
+    d.eu.active.concat(d.eu.ended).forEach(function (r) { r.title = lvlName("eu", r.level) + " · " + (T.hazards[r.haz] || r.title); });
   }
   function row(m) {
     var r = m.r, areas = m.areas.join(", ");
@@ -361,7 +360,6 @@
     var all = rows();
     var base = filtered(true);
     var list = filtered(false);
-    root.querySelectorAll("[data-tab]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === st.tab); b.setAttribute("aria-selected", b.getAttribute("data-tab") === st.tab); });
     var stale = st.tab === "us" ? DATA.us.ok === false : Object.keys(DATA.eu.countries || {}).filter(function (k) { return DATA.eu.countries[k] !== "ok"; });
     var staleNote = (stale === true || (stale.length && stale.length > 0))
       ? '<p class="wn-stale">' + esc(stale === true ? T.stale.us : T.stale.eu.replace("{list}", stale.map(function (c) { return regionName("eu", c); }).join(", "))) + "</p>" : "";
@@ -377,8 +375,8 @@
       main = (REGION && st.tab === "eu" ? countryMap(filtered(true)) : "") + listHtml(list);
     }
     body.innerHTML = '<div class="wn-layout">' + sidebar(all) + '<div class="wn-main">' +
-      '<div class="wn-mainh">' + (REGION && !MARKET ? '<a class="wn-back" href="' + esc(homeHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b>" + tzPicker() + "</div>" + staleNote +
-      (isPast(st.when) ? '<p class="wn-endnote">' + esc((MARKET && T.endNote[MARKET]) || T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
+      '<div class="wn-mainh">' + (REGION ? '<a class="wn-back" href="' + esc(hubHref()) + '">← ' + esc(T.back[st.tab]) + "</a>" : "") + "<b>" + esc(head) + "</b>" + tzPicker() + "</div>" + staleNote +
+      (isPast(st.when) ? '<p class="wn-endnote">' + esc((st.tab === "eu" && T.endNote[REGION.toLowerCase()]) || T.endNote[st.tab]) + "</p>" : "") + main + "</div></div>";
     bind();
     fitSide();
     saveState();
@@ -441,16 +439,15 @@
   }
 
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && st.sheet) { st.sheet = false; document.body.style.overflow = ""; render(); } });
-  root.querySelectorAll("[data-tab]").forEach(function (b) {
-    b.onclick = function () { if (st.tab === b.getAttribute("data-tab")) return; st.tab = b.getAttribute("data-tab"); st.haz.clear(); st.min = 2; render(); };
-  });
 
   function getJSON(url) { return fetch(url, {credentials: "same-origin"}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
   getJSON(root.getAttribute("data-src")).then(function (d) {
     DATA = d;
+    ownTitles(d);
     render();
   }).catch(function () { body.innerHTML = '<p class="wn-stale">' + esc(T.failed) + "</p>"; });
-  getJSON(root.getAttribute("data-map-eu")).then(function (m) { MAPS.eu = m; render(); });
-  getJSON(root.getAttribute("data-map-us")).then(function (m) { MAPS.us = m; render(); });
-  if (AREA_MAP) getJSON(AREA_MAP).then(function (m) { areaMap = m; render(); });
+  // Only the map this page shows. Without it the list still works.
+  if (AREA_MAP) getJSON(AREA_MAP).then(function (m) { areaMap = m; render(); }).catch(function () { AREA_MAP = ""; render(); });
+  else if (!REGION) getJSON(root.getAttribute("data-map-" + st.tab)).then(function (m) { MAPS[st.tab] = m; render(); })
+    .catch(function () { st.mode = "list"; render(); });
 })();

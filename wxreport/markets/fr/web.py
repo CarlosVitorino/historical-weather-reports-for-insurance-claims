@@ -207,32 +207,49 @@ def register(app: FastAPI, ctx) -> None:
         return {"fr": order_path("fr") + q, "en": order_path("en") + q}
 
     if warnings is not None:
-        @app.get(warnings_page.FR_PATH, response_class=HTMLResponse)
-        def fr_warnings(request: Request):
-            log_view(request)
-            return page("Alertes météo en cours : carte Europe et États-Unis — Weather Evidence",
-                        warnings_page.page(warnings.state, "fr"), url=f"{base}{warnings_page.FR_PATH}", index=True,
-                        alternates=[("fr", f"{base}{warnings_page.FR_PATH}"), ("en", f"{base}{warnings_page.US_PATH}")],
-                        description="Les alertes météo officielles en cours et à venir en Europe (MeteoAlarm, dont "
-                                    "les vigilances Météo-France) et aux États-Unis (NWS) sur une carte : vent, pluie, "
-                                    "orages et grêle, neige et verglas, grand froid.")
+        fr_warn, warn_kinds = warnings_page.FR_PATH, "vent, pluie, orages et grêle, neige et verglas, grand froid, inondation"
 
-    if warnings is not None:
-        @app.get(warnings_page.FR_PATH + "/{seg}/{slug}", response_class=HTMLResponse)
+        @app.get(fr_warn, response_class=HTMLResponse)
+        def fr_warnings(request: Request):
+            if to := warnings_page.old_tab_url("fr", request.url.query):
+                return RedirectResponse(to, status_code=301)
+            log_view(request)
+            return page("Alertes météo en France en cours : carte par département — Weather Evidence",
+                        warnings_page.page(warnings.state, "fr"), url=f"{base}{fr_warn}", index=True,
+                        description="Les alertes météo officielles en cours et à venir en France, département par "
+                                    f"département, d'après les vigilances Météo-France (MeteoAlarm) : {warn_kinds}.")
+
+        @app.get(fr_warn + "/{seg}", response_class=HTMLResponse)
+        def fr_warnings_hub(request: Request, seg: str):
+            tab = warnings_page.tab_from_path("fr", seg)
+            if not tab:
+                raise HTTPException(404)
+            log_view(request)
+            where, src = (("en Europe", "MeteoAlarm") if tab == "eu" else ("aux États-Unis", "NWS"))
+            path, en_path = warnings_page.hub_path("fr", tab), warnings_page.hub_path("en", tab)
+            return page(f"Alertes météo {where} en cours : carte — Weather Evidence",
+                        warnings_page.page(warnings.state, "fr", tab=tab), url=f"{base}{path}", index=False,
+                        alternates=[("fr", f"{base}{path}"), ("en", f"{base}{en_path}")],
+                        description=f"Les alertes météo officielles en cours et à venir {where} ({src}) sur une carte : "
+                                    f"{warn_kinds}.")
+
+        @app.get(fr_warn + "/{seg}/{slug}", response_class=HTMLResponse)
         def fr_warnings_region(request: Request, seg: str, slug: str):
             region = warnings_page.region_from_path("fr", seg, slug)
             if not region:
                 raise HTTPException(404)
-            log_view(request)
             tab, code = region
-            name = warnings_page.region_name(tab, code, "fr")
             path, en_path = warnings_page.region_path("fr", tab, code), warnings_page.region_path("en", tab, code)
+            if path == fr_warn:      # France has the site's own warnings page
+                return RedirectResponse(path, status_code=301)
+            log_view(request)
+            name = warnings_page.region_name(tab, code, "fr")
             src = "du National Weather Service" if tab == "us" else "de MeteoAlarm et du service météo national"
             return page(f"Alertes météo en cours : {name} — Weather Evidence",
                         warnings_page.page(warnings.state, "fr", region), url=f"{base}{path}", index=False,
                         alternates=[("fr", f"{base}{path}"), ("en", f"{base}{en_path}")],
                         description=f"Les alertes météo officielles en cours et à venir : {name}, d'après les données "
-                                    f"{src} : vent, pluie, orages et grêle, neige et verglas, grand froid, inondation.")
+                                    f"{src} : {warn_kinds}.")
 
     @app.get(f"{PREFIX}/commande", response_class=HTMLResponse)
     def fr_order_page(request: Request):

@@ -1,11 +1,25 @@
 # Weather warnings page
 
-`/warnings` (US site, English, US tab first) and `/fr/alertes-meteo` (French site, Europe tab first) show the
-official weather warnings in force and coming up, as a map or a list, with a left sidebar for the view, hazard, level
-and one or more countries or states (a Filters sheet on phones). The Belgian site has its own page, Belgium only, in its three languages: `/be/alertes-meteo`, `/be/nl/weerwaarschuwingen`,
-`/be/en/weather-warnings` (`warnings_page.be_page`). It shows the RMI's warnings by province, with the RMI's own French
-or Dutch text, area names and warnings page when the feed carries them (`loc` on each row), and its ended warnings at
-every level, like France's, because the Belgian report can follow. It is side information next to the reports: we republish what the official services
+Every site works the same way (founder, 2027-01-01): it opens on its own country, and three tabs on every warnings page
+lead to that country, to Europe and to the US, without leaving the site.
+
+| Site | Opens on | Europe | US |
+|---|---|---|---|
+| US | `/warnings` (the US) | `/warnings/europe` | `/warnings` |
+| France | `/fr/alertes-meteo` (France) | `/fr/alertes-meteo/europe` | `/fr/alertes-meteo/etats-unis` |
+| Belgium | `/be/alertes-meteo`, `/be/nl/weerwaarschuwingen`, `/be/en/weather-warnings` | `…/europe`, `…/europa` | `…/etats-unis`, `…/verenigde-staten`, `…/us` |
+
+Clicking a country or state opens its page on the same site, and "← Map of Europe" leads back. Old addresses (`?tab=us`,
+`/fr/alertes-meteo/europe/france`) redirect. Each page has a left sidebar for the hazard, level and day (a Filters sheet
+on phones). Belgium's page shows the RMI's own French or Dutch text, area names and page when the feed carries them
+(`loc` on each row). On French and Dutch pages the European titles, which MeteoAlarm writes in English, are replaced by
+the level and the hazard. France's and Belgium's ended warnings are kept at every level, because a report can follow.
+
+While the data loads, a grey skeleton shows in place of the plain list (`skeleton()`); the list stays in the HTML for
+search engines and readers without JavaScript. Each page asks only for its own part of the data
+(`/api/warnings.json?tab=eu&region=FR`, about 10 kB; everything together is over 500 kB).
+
+It is side information next to the reports: we republish what the official services
 issue, unchanged, and make no forecast of our own. Decided by the founder on 2026-12-17, as an exception to the
 brief's "no real-time or forecast data".
 
@@ -40,7 +54,7 @@ which opens the order page with that date filled in.
 
 ## State and country pages
 
-Each state and country has its own page: `/warnings/us/<state>`, `/warnings/europe/<country>`, and on the French site `/fr/alertes-meteo/etats-unis/<state>` and `/fr/alertes-meteo/europe/<pays>`. Clicking the map opens these pages and the map page links to all of them. A page shows only that place's list. They are `noindex` and not in the sitemap (see below).
+Each state and country has its own page under its site's Europe or US page: `/warnings/us/<state>`, `/fr/alertes-meteo/europe/<pays>`, `/be/nl/weerwaarschuwingen/europa/<land>`... Clicking the map opens these pages and the map page links to all of them. A page shows only that place's list. They are `noindex` and not in the sitemap (see below).
 
 ## Ended US warnings
 
@@ -58,8 +72,8 @@ Each European country page shows that country's MeteoAlarm warning areas, colour
 
 Decided by the founder on 2026-12-18, from the plan "Warnings page: SEO and go-live plan":
 
-- **Only the two hubs are indexed**: `/warnings` and `/fr/alertes-meteo`, in the sitemap with en/fr alternates. The
-  state and country pages stay `noindex` (links still followed) and out of the sitemap for good: 93 pages × 2
+- **Only each site's own page is indexed**: `/warnings`, `/fr/alertes-meteo` and Belgium's three, in the sitemap (no
+  hreflang between countries: their content differs). The Europe and US pages of the other sites and the state and country pages stay `noindex` (links still followed) and out of the sitemap for good: 93 pages × 2
   languages with the same template and warnings copied from the official services read to Google as scaled or
   doorway pages, and would have doubled the site in one day.
 - **Google can render the page**: robots.txt allows `/api/warnings.json` (the rest of `/api/` stays blocked), and the

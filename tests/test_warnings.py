@@ -140,11 +140,12 @@ def test_pages_and_api(tmp_path):
     assert r.status_code == 200
     assert "EUMETNET – MeteoAlarm" in r.text and "National Weather Service" in r.text   # attribution
     assert 'data-tab="us"' in r.text and "warnings.js" in r.text and "Blizzard Warning" in r.text   # plain list
-    assert "<noscript>" not in r.text.split('class="wn-body"')[1].split("</section>")[0]   # in the page, not noscript
+    body = r.text.split('class="wn-body"')[1].split("</section>")[0]
+    assert "Blizzard Warning" in body.split("</noscript>")[1] and "wn-skel" in body       # in the page, not noscript
     assert 'href="/storm-reports"' in r.text and 'content="index,follow"' in r.text
     assert 'href="/warnings"' in r.text                                                       # in the nav
     fr = c.get("/fr/alertes-meteo")
-    assert fr.status_code == 200 and 'data-tab="eu"' in fr.text and "Alertes météo" in fr.text
+    assert fr.status_code == 200 and 'data-tab="eu" data-region="FR"' in fr.text and "Alertes météo" in fr.text
     assert 'href="/fr/alertes-meteo"' in fr.text
     api = c.get("/api/warnings.json")
     data = api.json()
@@ -263,3 +264,49 @@ def test_belgian_warnings_page_in_three_languages(tmp_path):
 def test_belgian_ended_warnings_are_kept_whatever_their_level():
     assert wxwarnings.keep_ended({"tab": "eu", "region": "BE", "level": 2})
     assert not wxwarnings.keep_ended({"tab": "eu", "region": "NL", "level": 2})
+
+
+def test_every_site_opens_on_its_own_country_with_europe_and_the_us_one_click_away(tmp_path):
+    c = client(tmp_path)
+    for home, region, hubs in (
+            ("/warnings", "", ("/warnings", "/warnings/europe")),
+            ("/fr/alertes-meteo", "FR", ("/fr/alertes-meteo/europe", "/fr/alertes-meteo/etats-unis")),
+            ("/be/alertes-meteo", "BE", ("/be/alertes-meteo/europe", "/be/alertes-meteo/etats-unis")),
+            ("/be/nl/weerwaarschuwingen", "BE", ("/be/nl/weerwaarschuwingen/europa", "/be/nl/weerwaarschuwingen/verenigde-staten")),
+            ("/be/en/weather-warnings", "BE", ("/be/en/weather-warnings/europe", "/be/en/weather-warnings/us"))):
+        r = c.get(home)
+        assert f'data-region="{region}"' in r.text and 'content="index,follow"' in r.text, home
+        nav = r.text.split('class="wn-tabs"')[1].split("</nav>")[0]
+        assert nav.count("class=on") == 1 and f'href="{home}" class=on' in nav, home
+        for hub in hubs:
+            assert f'href="{hub}"' in nav, hub
+            if hub != home:
+                h = c.get(hub)
+                assert h.status_code == 200 and 'data-region=""' in h.text and 'content="noindex"' in h.text, hub
+                assert f'href="{home}"' in h.text.split('class="wn-tabs"')[1].split("</nav>")[0]
+    # A country reached from the Belgian site stays on it, in its language; a site's own country is its home page.
+    es = c.get("/be/nl/weerwaarschuwingen/europa/spanje")
+    assert es.status_code == 200 and "Weerwaarschuwingen in Spanje" in es.text and 'href="/be/nl/bestellen"' in es.text
+    for old, new in (("/fr/alertes-meteo/europe/france", "/fr/alertes-meteo"), ("/be/alertes-meteo/europe/belgique", "/be/alertes-meteo"),
+                     ("/warnings?tab=eu&h=wind", "/warnings/europe?h=wind"), ("/fr/alertes-meteo?tab=us", "/fr/alertes-meteo/etats-unis")):
+        r = c.get(old, follow_redirects=False)
+        assert r.status_code == 301 and r.headers["location"] == new, old
+    for bad in ("/fr/alertes-meteo/mars", "/be/alertes-meteo/europe/atlantide", "/be/alertes-meteo/mars"):
+        assert c.get(bad).status_code == 404, bad
+
+
+def test_each_page_loads_only_its_own_warnings(tmp_path):
+    c = client(tmp_path)
+    assert 'data-src="/api/warnings.json?tab=eu&amp;region=FR"' in c.get("/fr/alertes-meteo").text
+    pt = c.get("/api/warnings.json?tab=eu&region=PT").json()
+    assert pt["eu"]["active"] and pt["us"]["active"] == [] and pt["zones"] == {}
+    assert c.get("/api/warnings.json?tab=eu&region=ES").json()["eu"]["active"] == []
+    us = c.get("/api/warnings.json?tab=us").json()
+    assert us["us"]["active"] and us["eu"]["active"] == []
+    assert c.get("/api/warnings.json?tab=eu&region=XX").status_code == 404 == c.get("/api/warnings.json?tab=mars").status_code
+
+
+def test_french_pages_name_the_hazard_in_french(tmp_path):
+    pt = client(tmp_path).get("/fr/alertes-meteo/europe/portugal").text
+    block = pt.split('class="wn-static"')[1].split("</div>")[0]
+    assert "<li><b>Rouge</b>" in block and "warning" not in block.lower()

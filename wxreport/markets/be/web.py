@@ -379,7 +379,7 @@ def register(app: FastAPI, ctx) -> None:
             return page(t("Alertes météo en Belgique : vent, orages, pluie — IRM", "Weerwaarschuwingen in België: "
                           "wind, onweer, regen — KMI", "Weather warnings in Belgium: wind, storms, rain — RMI")
                         + f" — {BRAND}",
-                        warnings_page.be_page(warnings.state, lang, records), lang,
+                        warnings_page.page(warnings.state, lang, market="be", records=records), lang,
                         url=f"{base}{path('warnings', lang)}", index=True, here=alt("warnings"),
                         alternates_=alternates(base, "warnings"),
                         description=t("Les alertes météo officielles de l'IRM en cours et à venir, province par "
@@ -388,12 +388,37 @@ def register(app: FastAPI, ctx) -> None:
                                       "wind, onweer, regen, sneeuw en ijzel, via MeteoAlarm.",
                                       "The RMI's official weather warnings in force and coming up, province by "
                                       "province: wind, thunderstorms, rain, snow and ice, from MeteoAlarm."))
-        return view
+
+        def beyond(request: Request, seg: str, slug: str = ""):
+            """Europe and the US, then one country or state, on the Belgian site."""
+            region = warnings_page.region_from_path(lang, seg, slug) if slug else None
+            tab = region[0] if region else warnings_page.tab_from_path(lang, seg)
+            if not tab or (slug and not region):
+                raise HTTPException(404)
+
+            def address(lg: str) -> str:
+                return warnings_page.region_path(lg, *region, "be") if region else warnings_page.hub_path(lg, tab, "be")
+            if address(lang) == path("warnings", lang):      # Belgium has the site's own warnings page
+                return RedirectResponse(address(lang), status_code=301)
+            log_view(request)
+            name = warnings_page.region_name(*region, lang) if region else \
+                t("Europe", "Europa", "Europe") if tab == "eu" else t("États-Unis", "Verenigde Staten", "United States")
+            return page(t(f"Alertes météo en cours : {name}", f"Weerwaarschuwingen nu: {name}", f"Weather warnings now: {name}")
+                        + f" — {BRAND}",
+                        warnings_page.page(warnings.state, lang, region, tab, "be", records), lang,
+                        url=f"{base}{address(lang)}", index=False, here={lg: address(lg) for lg in LANGS},
+                        alternates_=[(HREFLANG[lg], f"{base}{address(lg)}") for lg in LANGS],
+                        description=t(f"Les alertes météo officielles en cours et à venir : {name}.",
+                                      f"De officiële weerwaarschuwingen, nu en binnenkort: {name}.",
+                                      f"Official weather warnings in force and coming up: {name}."))
+        return view, beyond
 
     if warnings is not None:
         for lang in LANGS:
-            app.add_api_route(path("warnings", lang), warnings_route(lang), methods=["GET"],
-                              response_class=HTMLResponse)
+            view, beyond = warnings_route(lang)
+            for p, fn in ((path("warnings", lang), view), (path("warnings", lang) + "/{seg}", beyond),
+                          (path("warnings", lang) + "/{seg}/{slug}", beyond)):
+                app.add_api_route(p, fn, methods=["GET"], response_class=HTMLResponse)
 
     def article_ld(h1: str, description: str, page_path: str, trail: list[tuple[str, str]], lang: str) -> list[dict]:
         """An article and its breadcrumbs, as the French and US guides have."""

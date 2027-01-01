@@ -249,14 +249,28 @@ def register(app: FastAPI, ctx) -> None:
     # -- Weather warnings (wxwarnings): side information next to the reports --------------------------------------
     @app.get(warnings_page.US_PATH, response_class=HTMLResponse)
     def warnings_view(request: Request):
+        if to := warnings_page.old_tab_url("en", request.url.query):
+            return RedirectResponse(to, status_code=301)
         log_view(request)
         return HTMLResponse(us_site.layout(
                     f"Weather warnings now: US and Europe map — {site.BRAND}", warnings_page.page(warnings.state, "en"),
                     url=f"{base}{warnings_page.US_PATH}", index=True,
-                    alternates=[("en", f"{base}{warnings_page.US_PATH}"), ("fr", f"{base}{warnings_page.FR_PATH}")],
                     jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH)])],
                     description="Official weather warnings in force and coming up across the US (NWS) and Europe "
                                 "(MeteoAlarm) on one map: wind, rain, thunderstorms and hail, snow and ice, extreme cold."))
+
+    @app.get(warnings_page.hub_path("en", "eu"), response_class=HTMLResponse)
+    def warnings_europe(request: Request):
+        log_view(request)
+        path = warnings_page.hub_path("en", "eu")
+        return HTMLResponse(us_site.layout(
+                    f"Weather warnings in Europe now: map by country — {site.BRAND}",
+                    warnings_page.page(warnings.state, "en", tab="eu"), url=f"{base}{path}", index=False,
+                    alternates=[("en", f"{base}{path}"), ("fr", f"{base}{warnings_page.hub_path('fr', 'eu')}")],
+                    jsonld=[seo.breadcrumbs(base, [("Home", "/"), ("Weather warnings", warnings_page.US_PATH),
+                                                   ("Europe", path)])],
+                    description="Official weather warnings in force and coming up across Europe (MeteoAlarm), country "
+                                "by country: wind, rain, thunderstorms and hail, snow and ice, extreme cold."))
 
     @app.get(warnings_page.US_PATH + "/{seg}/{slug}", response_class=HTMLResponse)
     def warnings_region(request: Request, seg: str, slug: str):
@@ -278,12 +292,15 @@ def register(app: FastAPI, ctx) -> None:
                                 f"rain, thunderstorms and hail, snow and ice, extreme cold, flood."))
 
     @app.get(warnings_page.API_PATH)
-    def warnings_json(request: Request):
+    def warnings_json(request: Request, tab: str = "", region: str = ""):
+        """All the warnings, or with ?tab=eu&region=FR only what one page draws."""
+        if (tab and tab not in ("us", "eu")) or (region and region not in (warnings_page.region_codes(tab) if tab else ())):
+            raise HTTPException(404)
         headers = {"Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding"}
         if "gzip" in request.headers.get("accept-encoding", ""):
-            return Response(warnings.payload_gz(), media_type="application/json",
+            return Response(warnings.payload_gz(tab, region), media_type="application/json",
                             headers={**headers, "Content-Encoding": "gzip"})
-        return Response(warnings.payload(), media_type="application/json", headers=headers)
+        return Response(warnings.payload(tab, region), media_type="application/json", headers=headers)
 
     def check_view(request: Request, partial: bool = False):
         """The free check: address + date → the day's weather at the nearest stations and the storm reports near
