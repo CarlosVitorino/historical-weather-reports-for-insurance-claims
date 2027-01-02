@@ -12,9 +12,10 @@ import json
 from datetime import date, timedelta
 from html import escape
 
-from ... import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
+from ... import BRAND, SUPPORT_EMAIL, adclicks
 from ...brand import mark_svg
-from ...site import CHEVRON, LOGO, NAV_SCRIPT, PIN_ICON, asset, region_menu, region_switch
+from ...components.shell import Foot, Link, Menu, footer as shell_footer, header
+from ...site import PIN_ICON, asset
 from . import KINDS, MIN_DATE, PREFIX, THRESHOLDS_KMH, home, kind_label, kind_of, link, order_path, tr, words
 from . import check as fr_check
 from . import releves
@@ -45,45 +46,28 @@ def _sample_card(lang: str = "fr") -> str | None:
 
 
 def nav(price: str, lang: str = "fr", alt: dict | None = None) -> str:
-    """alt: this page's French and English addresses, for the language switch (the two home pages if None)."""
-    t = tr(lang)
-    fr_only = "" if lang == "fr" else '<small>In French</small>'    # the sample is the French report itself
-    links = (f'<a href="{link(PREFIX + "/guides", lang)}"><b>Guides</b></a><a href="{link(PREFIX + "/methodologie", lang)}">'
-             f'<b>{t("Méthode", "Method")}</b></a>'
-             f'<a href="{SAMPLE_PDF}"><b>{t("Exemple de relevé", "Sample report")}</b>{fr_only}</a>')
-    menu = report_menu(lang)
-    reports = "".join(f'<a href="{p}"><b>{escape(n)}</b><small>{escape(x)}</small></a>' for n, p, x in menu) + \
-        f'<a class="ndrop-all" href="{REPORTS_INDEX[lang]}">{t("Tous les relevés", "All reports")}</a>'
-    desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Reports")}{CHEVRON}</summary><div class="ndrop-panel">'
-               f'{reports}</div></details>'
-               f'<a class="hide-sm" href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a>'
-               f'<a class="hide-sm" href="{PREFIX}/alertes-meteo">{t("Alertes", "Warnings")}</a>'
-               f'<details class="ndrop"><summary>{t("Ressources", "Resources")}{CHEVRON}</summary>'
-               f'<div class="ndrop-panel">{links}</div></details>')
-    mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
-              f'<div class="mnav-panel">{region_menu("fr", lang, alt)}<p class="mnav-h">{t("Relevés", "Reports")}</p>'
-              + "".join(f'<a href="{p}">{escape(n)}</a>' for n, p, _ in menu) +
-              f'<p class="mnav-h">{t("Ressources", "Resources")}</p><a href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a>'
-              f'<a href="{PREFIX}/alertes-meteo">{t("Alertes météo", "Weather warnings")}</a>'
-              f'<a href="{link(PREFIX + "/guides", lang)}">Guides</a><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a>'
-              f'</div></details>{NAV_SCRIPT}')
-    return (f'{desktop}<a class="btn btn-amber" href="{order_path(lang)}">{t("Commander", "Order")}<span class="nav-price"> · {price}</span></a>'
-            f'{region_switch("fr", lang, alt)}{mobile}')
+    """alt: this page's French and English addresses, for the language switch (the two home pages if None).
+    Drawn by components/shell.py, like every country's."""
+    t = words(lang)
+    menu = Menu(
+        reports=[Link(n, p, x) for n, p, x in report_menu(lang)],
+        top=[Link(t("nav.storms"), link(PREFIX + "/tempetes", lang)), Link(t("nav.warnings"), f"{PREFIX}/alertes-meteo")],
+        resources=[Link(t("nav.guides"), link(PREFIX + "/guides", lang)), Link(t("nav.method"), link(PREFIX + "/methodologie", lang)),
+                   Link(t("nav.sample"), SAMPLE_PDF, t("nav.sample.note"))],     # the sample is the French report itself
+        order=order_path(lang), price=price, all_reports=REPORTS_INDEX[lang])
+    return header(menu, "fr", lang, alt)
 
 
 def footer(lang: str = "fr") -> str:
-    t = tr(lang)
-    return f"""<footer><div class="wrap"><div><a class="brand" href="{home(lang)}" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>
-<p>{t("Weather Evidence n'est pas affilié à Météo-France ni à aucun organisme public. Les relevés reprennent des données "
-      "publiques ; ce ne sont pas des certificats officiels ni des expertises.",
-      "Weather Evidence is not affiliated with Météo-France or any public body. Reports compile public data; they are "
-      "not official certificates or expert opinions.")}</p></div>
-<div><p class="links"><a href="{link(PREFIX + "/methodologie", lang)}">{t("Méthode", "Method")}</a><a href="{link(PREFIX + "/guides", lang)}">Guides</a>
-<a href="{link(PREFIX + "/tempetes", lang)}">{t("Tempêtes", "Storms")}</a><a href="{home(lang)}#faq">{t("Questions", "Questions")}</a><a href="{order_path(lang)}">{t("Commander", "Order")}</a></p>
-<p class="links"><a href="{link(PREFIX + "/cgv", lang)}">{t("CGV", "Terms of sale")}</a><a href="{link(PREFIX + "/confidentialite", lang)}">{t("Confidentialité", "Privacy")}</a>
-<a href="{link(PREFIX + "/mentions-legales", lang)}">{t("Mentions légales", "Legal notice")}</a><a href="/" hreflang="en">USA (English)</a></p>
-<p>{t("Contact :", "Contact:")} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
-<p>{DOMAIN} · {t("Paiement géré par Creem, notre revendeur (merchant of record)", "Payments processed by Creem, our merchant of record")}</p></div></div></footer>"""
+    t = words(lang)
+    return shell_footer(Foot(
+        home=home(lang), disclaimer=escape(t("foot.disclaimer")),
+        links=[Link(t("nav.method"), link(PREFIX + "/methodologie", lang)), Link(t("nav.guides"), link(PREFIX + "/guides", lang)),
+               Link(t("nav.storms"), link(PREFIX + "/tempetes", lang)), Link(t("foot.questions"), f"{home(lang)}#faq"),
+               Link(t("foot.order"), order_path(lang))],
+        legal=[Link(t("foot.terms"), link(PREFIX + "/cgv", lang)), Link(t("foot.privacy"), link(PREFIX + "/confidentialite", lang)),
+               Link(t("foot.legal"), link(PREFIX + "/mentions-legales", lang))],
+        fine=escape(t("foot.fine"))), "fr", lang)
 
 
 FOOTER = footer("fr")

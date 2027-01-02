@@ -80,4 +80,18 @@ MESSAGES = {
     'now.advice.8': "Do not go out in the mountains\nFollow the ski resorts' safety rules",
     'now.advice.9': 'Keep away from the coast and estuaries\nDo not go out to sea\nProtect what could be flooded',
     'now.advice.red': 'Stay at home\nDo not use your car',
+    # -- header and footer (site.py; drawn by components/shell.py) ---------------------------------------------
+    'nav.storms': 'Storms',
+    'nav.warnings': 'Warnings',
+    'nav.guides': 'Guides',
+    'nav.method': 'Method',
+    'nav.sample': 'Sample report',
+    'nav.sample.note': 'In French',
+    'foot.disclaimer': 'Weather Evidence is not affiliated with Météo-France or any public body. Reports compile public data; they are not official certificates or expert opinions.',
+    'foot.questions': 'Questions',
+    'foot.order': 'Order',
+    'foot.terms': 'Terms of sale',
+    'foot.privacy': 'Privacy',
+    'foot.legal': 'Legal notice',
+    'foot.fine': 'Payments processed by Creem, our merchant of record',
 }

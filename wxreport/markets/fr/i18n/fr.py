@@ -81,4 +81,18 @@ MESSAGES = {
     'now.advice.8': 'Ne sortez pas en montagne\nRespectez les consignes des stations',
     'now.advice.9': 'Éloignez-vous des côtes et des estuaires\nNe prenez pas la mer\nProtégez ce qui peut être inondé',
     'now.advice.red': "Restez chez vous\nN'utilisez pas votre voiture",
+    # -- header and footer (site.py; drawn by components/shell.py) ---------------------------------------------
+    'nav.storms': 'Tempêtes',
+    'nav.warnings': 'Alertes',
+    'nav.guides': 'Guides',
+    'nav.method': 'Méthode',
+    'nav.sample': 'Exemple de relevé',
+    'nav.sample.note': '',
+    'foot.disclaimer': "Weather Evidence n'est pas affilié à Météo-France ni à aucun organisme public. Les relevés reprennent des données publiques ; ce ne sont pas des certificats officiels ni des expertises.",
+    'foot.questions': 'Questions',
+    'foot.order': 'Commander',
+    'foot.terms': 'CGV',
+    'foot.privacy': 'Confidentialité',
+    'foot.legal': 'Mentions légales',
+    'foot.fine': 'Paiement géré par Creem, notre revendeur (merchant of record)',
 }

@@ -107,6 +107,9 @@ a copy in the country's package). Their words are in `wxreport/components/i18n/<
 `fr_BE.py` holds only what it says differently ("avertissement", not "vigilance"), and a component takes the page's
 locale (`fr-BE`). `tests/test_components.py` fails when a country draws a part a component owns.
 
+- `wxreport/components/shell.py`: the header and footer of every page. A country gives a `Menu` (reports, a few bare
+  links, resources, order page and price) and a `Foot` (disclaimer, links, legal links, fine print); the region picker,
+  the phone menu, the country's other languages and the other countries come with it.
 - `wxreport/components/now.py`: the "right now" block that opens a storm page, with the page's **one offer**
   (`hook_box`). The US, Belgium and France fill in a `Place` (`markets/*/live.py`); France's options: `bulletin`,
   `text_lang`, `text`. "No warning" is said of our reading at its time, with the issuer's live page beside it.

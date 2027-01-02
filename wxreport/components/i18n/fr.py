@@ -21,4 +21,11 @@ MESSAGES = {
     "now.do": "Que faire",
     "now.damage": "Des dégâts chez vous\u00a0?",
     "now.check": "Vérifier mon adresse",
+    # -- header and footer (components/shell.py) ---------------------------------------------------------------
+    'shell.reports': 'Relevés',
+    'shell.resources': 'Ressources',
+    'shell.all_reports': 'Tous les relevés',
+    'shell.order': 'Commander',
+    'shell.menu': 'Menu',
+    'shell.contact': 'Contact\xa0:',
 }

@@ -3,7 +3,7 @@ import json
 from datetime import date, timedelta
 from html import escape
 
-from ... import BRAND, DOMAIN, SUPPORT_EMAIL
+from ... import BRAND, SUPPORT_EMAIL
 from ...brand import mark_svg
 from . import MULTIDAY_PATH
 from .geocode import _pretty
@@ -13,7 +13,8 @@ from .report_pages import CARDS as REPORT_CARDS, MENU as REPORT_MENU, SPECS as R
 from .reporttypes import TYPES, get as report_type
 from ...assets import STATIC, asset
 from ... import site
-from ...site import LOGO, NAV_SCRIPT, PIN_ICON, _dropdown, region_menu, region_switch
+from ...components.shell import Foot, Link, Menu, footer, header
+from ...site import PIN_ICON
 
 SAMPLE_PAGE1 = json.loads((STATIC / "site-map.json").read_text())   # built from the sample report's page 1
 
@@ -41,41 +42,25 @@ WARNING_VIS = """<svg viewBox="0 0 300 150" role="img" aria-label="A property in
 </svg>"""
 
 
-# The site's pages, in the header and the phone menu alike. Only pages: the landing page's own sections are reached
-# by scrolling it, not from the navigation.
+# The site's pages, in the header and the phone menu alike (components/shell.py draws both). Only pages: the landing
+# page's own sections are reached by scrolling it, not from the navigation.
 MULTIDAY = (*menu_words("en"),)
-REPORT_LINKS = "".join(f'<a href="{t.path}">{t.name}</a>' for t in TYPES.values()) + \
-    f'<a href="{MULTIDAY_PATH}">{MULTIDAY[0]}</a>'
+MENU = Menu(
+    reports=[Link(name, path, text) for name, path, text in
+             [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU,
+              (MULTIDAY[0], MULTIDAY_PATH, MULTIDAY[1])]],
+    top=[Link("Storm Reports", "/storm-reports"), Link("Warnings", "/warnings")],
+    resources=[Link("Guides", "/guides"), Link("How it's built", "/methodology"), Link("Sample report", "/static/sample-report.pdf")],
+    order="/order", price=PRICE, all_reports="/reports")
 
-RESOURCE_LINKS = ('<a href="/guides">Guides</a><a href="/methodology">How it\'s built</a>'
-                  '<a href="/static/sample-report.pdf">Sample report</a>')
-
-REPORT_PANEL = "".join(f'<a href="{path}"><b>{name}</b><small>{text}</small></a>' for name, path, text in
-                       [(TYPES["property"].name, "/", "For a home or building, our standard report"), *REPORT_MENU,
-                        (MULTIDAY[0], MULTIDAY_PATH, MULTIDAY[1])])
-
-DESKTOP_NAV = (_dropdown("Reports", REPORT_PANEL + '<a class="ndrop-all" href="/reports">All reports</a>') +
-               '<a class="hide-sm" href="/storm-reports">Storm Reports</a><a class="hide-sm" href="/warnings">Warnings</a>' +
-               _dropdown("Resources", RESOURCE_LINKS))
-
-
-# Phones: the header links don't fit, so they live in a menu. <details> opens and closes without JavaScript.
-MOBILE_MENU = ("""<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>
-<div class="mnav-panel">""" + region_menu("us") + """<p class="mnav-h">Reports</p>""" + REPORT_LINKS + """<p class="mnav-h">More</p>
-<a href="/storm-reports">Storm Reports</a><a href="/warnings">Weather warnings</a>""" + RESOURCE_LINKS + """</div></details>
-""" + NAV_SCRIPT)
-
-FOOTER = f"""<footer><div class="wrap"><div><a class="brand" href="/" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>
-<p>Not affiliated with NOAA, the National Weather Service or any government agency. Reports compile public records;
-they are not certified records or expert opinions.</p></div>
-<div><p class="links"><a href="/#sample">Sample report</a><a href="/methodology">How it's built</a>
-<a href="/certified-weather-records">Certified records</a><a href="/storm-reports">Storm Reports</a>
-<a href="/guides">Guides</a><a href="/#faq">FAQ</a>
-<a href="/order">Order</a></p>
-<p class="links"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Refunds</a><a href="/imprint">Imprint</a>
-<a href="/fr" hreflang="fr" lang="fr">France (français)</a></p>
-<p>Support: <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
-<p>{DOMAIN} · Payments processed by Creem, our merchant of record</p></div></div></footer>"""
+FOOTER = footer(Foot(
+    home="/",
+    disclaimer="Not affiliated with NOAA, the National Weather Service or any government agency. Reports compile public "
+               "records; they are not certified records or expert opinions.",
+    links=[Link("Sample report", "/#sample"), Link("How it's built", "/methodology"), Link("Certified records", "/certified-weather-records"),
+           Link("Storm Reports", "/storm-reports"), Link("Guides", "/guides"), Link("FAQ", "/#faq"), Link("Order", "/order")],
+    legal=[Link("Terms", "/terms"), Link("Privacy", "/privacy"), Link("Refunds", "/refunds"), Link("Imprint", "/imprint")],
+    fine="Payments processed by Creem, our merchant of record"), "us", "en")
 
 
 def order_form(v: dict, error: str = "", ask_coords: bool = False, title: str = "") -> str:
@@ -332,7 +317,7 @@ loss. Looking for a specific storm? <a href="/storm-reports">Storm Reports</a> l
 DESCRIPTION = ("Historical weather report for one US address and date of loss: measured wind and rain from named "
                "stations, NWS warnings, storm reports, hail and lightning, each with its distance from the property. "
                f"{PRICE} PDF.")
-NAV = f'{DESKTOP_NAV}<a class="btn btn-amber" href="/order">Order · {PRICE}</a>{region_switch("us")}\n{MOBILE_MENU}'
+NAV = header(MENU, "us", "en")
 
 
 def layout(title: str, body: str, refresh: int | None = None, description: str = "", **kw) -> str:

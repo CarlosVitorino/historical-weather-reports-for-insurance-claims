@@ -21,4 +21,11 @@ MESSAGES = {
     "now.do": "Wat te doen",
     "now.damage": "Schade bij u?",
     "now.check": "Mijn adres controleren",
+    # -- header and footer (components/shell.py) ---------------------------------------------------------------
+    'shell.reports': 'Rapporten',
+    'shell.resources': 'Info',
+    'shell.all_reports': 'Alle rapporten',
+    'shell.order': 'Bestellen',
+    'shell.menu': 'Menu',
+    'shell.contact': 'Contact:',
 }

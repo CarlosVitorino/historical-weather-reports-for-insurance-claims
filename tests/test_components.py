@@ -16,6 +16,7 @@ MARKETS = Path(__file__).resolve().parents[1] / "wxreport" / "markets"
 OWNED = {
     "components/now.py": (("st-now", "st-hook", "st-do", "st-warn", "st-own", "st-facts"),
                           ("shell", "hook_box", "advice_box", "warn_list")),
+    "components/shell.py": (("mnav", "ndrop", "rg-"), ("dropdown", "region_switch", "region_menu", "NAV_SCRIPT")),
 }
 NOW = datetime(2027, 1, 1, 18, 0, tzinfo=timezone.utc)
 PLANO = next(c for c in CITIES.values() if c.label == "Plano, TX")
@@ -32,7 +33,9 @@ def test_no_country_draws_a_shared_part():
         for component, (marks, parts) in OWNED.items():
             for m in marks:
                 assert f'class="{m}' not in src and f"class='{m}" not in src, f"{path}: draws {m}, which {component} owns"
-            imported = re.findall(r"from \.\.\.components\.now import ([^\n]+)", src)
+            assert "<footer" not in src, f"{path}: draws its own footer (components/shell.footer)"
+            module = component.removeprefix("components/").removesuffix(".py")
+            imported = re.findall(rf"from \.\.\.components\.{module} import ([^\n]+)", src)
             for p in parts:
                 assert not any(re.search(rf"\b{p}\b", line) for line in imported), f"{path}: calls {p} from {component}"
 
@@ -66,3 +69,22 @@ def test_no_warning_is_said_of_our_reading_with_its_date_and_the_official_page()
 def test_france_uses_the_shared_block():
     src = (MARKETS / "fr" / "live.py").read_text()
     assert "from ...components.now import Past, Place, Warn, card" in src
+
+
+def test_every_country_has_the_same_header_and_footer():
+    """One header and one footer for every country and language: the same parts, each country's own links and words."""
+    from wxreport.markets.be import site as be_site
+    from wxreport.markets.fr import site as fr_site
+    from wxreport.markets.us import site as us_site
+    headers = {"us": us_site.NAV, "fr": fr_site.nav("14,99 €"), "fr-en": fr_site.nav("€14.99", "en"),
+               **{f"be-{lg}": be_site.nav("14,99 €", lg) for lg in ("fr", "nl", "en")}}
+    for name, html in headers.items():
+        assert html.count('<details class="ndrop">') == 2 and 'class="ndrop nregion"' in html, name
+        assert html.count('class="mnav"') == 1 and 'class="btn btn-amber"' in html and 'class="nav-price"' in html, name
+    assert ">Relevés<" in headers["fr"] and ">Rapporten<" in headers["be-nl"] and ">Reports<" in headers["us"]
+    footers = {"us": us_site.FOOTER, "fr": fr_site.footer("fr"), "fr-en": fr_site.footer("en"), "be-nl": be_site.footer("nl")}
+    for name, html in footers.items():
+        assert html.count('<p class="links">') == 3 and "mailto:" in html and "Creem" in html, name
+        # every other country is linked from every footer
+        assert sum(f'href="{home}"' in html for home in ("/", "/fr", "/be")) >= 2, name
+    assert 'href="/be/en" hreflang="en"' in footers["be-nl"] and 'href="/fr" hreflang="fr"' in footers["fr-en"]

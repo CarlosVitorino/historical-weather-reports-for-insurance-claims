@@ -11,7 +11,8 @@ import re
 from html import escape
 
 from . import BRAND
-from .brand import FAVICON, mark_svg
+from .brand import FAVICON
+from .components.shell import LOGO
 from .assets import asset  # noqa: F401  (re-exported: pages import asset from here)
 
 # Self-hosted (SIL OFL, see /static/fonts/OFL.txt): no third-party requests from buyers' browsers.
@@ -1215,7 +1216,6 @@ body:has(:is(input,select,textarea):focus) .vr-sticky{display:none}   /* the key
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
 """
 
-LOGO = mark_svg(28)
 PIN_ICON = ('<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.6 7-12a7 7 0 1 0-14 0c0 '
             '5.4 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" '
             'fill="currentColor"/></svg>')
@@ -1339,62 +1339,6 @@ def _phone_lede(body: str) -> str:
     and a section starts with its point, without a second copy of the text."""
     body = _HERO_LEDE.sub(_split_lede, body, count=1)
     return _SECTION_LEDE.sub(_split_lede, body)
-
-
-CHEVRON = ('<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" '
-           'stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>')
-
-
-def _dropdown(name: str, links: str) -> str:
-    """<details>, like the phone menu: opens and closes without JavaScript."""
-    return f'<details class="ndrop"><summary>{name}{CHEVRON}</summary><div class="ndrop-panel">{links}</div></details>'
-
-
-GLOBE = ('<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" '
-         'stroke-width="1.3"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c-2.2 2.4-2.2 10.6 0 13M8 1.5c2.2 '
-         '2.4 2.2 10.6 0 13"/></g></svg>')
-def _region_panel(current: str, lang: str, here_urls: dict | None) -> str:
-    """Every market as rows of the same shape: code, name, and its languages as a small switch. Each country runs on
-    its own public government data, so each is its own edition (wxreport.markets.MARKETS, in order).
-    here_urls: language → the address of the page being shown in each of the current market's languages (its
-    counterparts); None for the market's home pages."""
-    from .markets import LANGUAGE_NAMES, MARKETS, WORDS, home_paths
-    t = WORDS(lang)
-    check = '<span class="rg-check" aria-hidden="true">✓</span>'
-    rows = []
-    for m in MARKETS.values():
-        here = m.code == current
-        urls = (here_urls or home_paths(m)) if here else home_paths(m)
-        main_url = urls[lang] if here and lang in urls else urls[m.languages[0]]
-        name = t(f"market.{m.code}")
-        cur = ' aria-current="page"' if here else ""
-        seg = "".join(f'<a href="{urls[c]}" hreflang="{c}" lang="{c}"{" class=\"on\"" if here and lang == c else ""}>'
-                      f'{LANGUAGE_NAMES[c]}</a>' for c in m.languages)
-        rows.append(f'<div class="rg-row{" here" if here else ""}"><a class="rg-main" href="{main_url}" '
-                    f'hreflang="{m.languages[0]}"{cur}><span class="rg-code">{m.code.upper()}</span><b>{name}</b>'
-                    f'{check if here else ""}</a><div class="rg-lang" role="group" aria-label="'
-                    f'{t("region.language")} · {name}">{seg}</div></div>')
-    return f'<p class="rg-h">{t("region.heading")}</p>' + "".join(rows)
-
-
-def region_switch(current: str, lang: str = "en", here_urls: dict | None = None) -> str:
-    """The header's region picker, at the right end of the header (a section of the phone menu: region_menu)."""
-    from .markets import MARKETS, WORDS
-    m = MARKETS[current]
-    code = m.code.upper() + ("" if lang == m.languages[0] else f" · {lang.upper()}")
-    label = WORDS(lang)("region.heading")
-    return (f'<details class="ndrop nregion"><summary aria-label="{label}: {code}">{GLOBE}<span>{code}</span>{CHEVRON}'
-            f'</summary><div class="ndrop-panel">{_region_panel(current, lang, here_urls)}</div></details>')
-
-
-def region_menu(current: str, lang: str = "en", here_urls: dict | None = None) -> str:
-    return f'<div class="rg-menu">{_region_panel(current, lang, here_urls)}</div>'
-
-
-NAV_SCRIPT = """<script>document.addEventListener("click",function(e){document.querySelectorAll(".mnav[open],.ndrop[open]").forEach(
-function(m){if(!m.contains(e.target)||e.target.closest("a"))m.removeAttribute("open")})});
-document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m=document.querySelector(
-".mnav[open],.ndrop[open]");if(m){m.removeAttribute("open");m.querySelector("summary").focus()}});</script>"""
 
 
 def inner(body: str) -> str:
