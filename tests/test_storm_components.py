@@ -1,4 +1,4 @@
-"""The storm pages' shared components (storm_ui, nowblock): one offer a page, in the three countries."""
+"""The storm pages' shared components (components/storm.py, components/now.py): one offer a page, in the three countries."""
 import re
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace

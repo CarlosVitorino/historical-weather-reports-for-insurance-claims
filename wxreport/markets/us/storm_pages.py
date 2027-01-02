@@ -16,8 +16,8 @@ from .content import GUIDE_DATE, GUIDE_HAIL, GUIDE_INSURER, GUIDE_WIND
 from ...geo import compass
 from ...site import asset
 from .storms import CITY_MIN_DAYS, HAIL_MIN_IN, HISTORY_FROM, WIND_MIN_MPH, City
-from ... import storm_ui
-from ...storm_ui import FILTER_ICON, PAGE_SIZE, crumbs, tiles
+from ...components import storm as storm_ui
+from ...components.storm import FILTER_ICON, PAGE_SIZE, crumbs, tiles
 
 PRICE = "$9.99"
 SECTION = "/storm-reports"

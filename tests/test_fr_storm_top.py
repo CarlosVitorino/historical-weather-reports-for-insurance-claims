@@ -47,11 +47,12 @@ def test_a_warning_is_shown_with_its_hours_and_only_while_it_lasts(db):
     w = live.warnings_now(db, "76", NOON)
     assert [(i["colour"], i["on"], i["end"].day) for i in w["items"]] == [(3, True, 2)]     # joined over midnight
     card = live.now_card(w, None, NOON, "Seine-Maritime", "14,99 €")
-    assert "Vigilance orange vent violent" in card and "jusqu&#x27;à 6 h demain" in card and "bulletin de 11 h 30" in card
-    assert "Aucune vigilance" in live.now_card(live.warnings_now(db, "75", NOON), None, NOON, "Paris", "14,99 €")
+    assert "Vigilance orange vent violent" in card and "jusqu&#x27;à 6 h demain" in card and "bulletin du 1er janvier à 11 h 30" in card
+    calm = live.now_card(live.warnings_now(db, "75", NOON), None, NOON, "Paris", "14,99 €")
+    assert "Aucune vigilance au bulletin de 11 h 30" in calm and 'href="https://vigilance.meteofrance.fr/fr"' in calm
     assert live.warnings_now(db, "76", NOON + timedelta(hours=18, minutes=30))["items"] == []
-    early = live.now_card(live.warnings_now(db, "76", NOON - timedelta(hours=4)), None, NOON, "X", "14,99 €")
-    assert "À venir" in early and "En ce moment" not in early
+    early = live.now_card(live.warnings_now(db, "76", NOON - timedelta(hours=4)), None, NOON - timedelta(hours=4), "X", "14,99 €")
+    assert "Aujourd’hui" in early and "En ce moment" not in early        # later today: each line says its own day
     assert live.warnings_now(db, "76", NOON + timedelta(hours=40)) is None                  # too old to be "now"
 
 

@@ -1,14 +1,15 @@
 """What is happening now on the US storm pages: the NWS alerts in force for the city (already collected by wxwarnings,
 every US_REFRESH) and the last storm reported near it. The block itself: wxreport/nowblock.py."""
 import csv
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from ... import warnings_page
 from ...geo import distance_mi
-from ...nowblock import Past, Place, Warn, card, fresh, merge, when
+from ...components import WORDS
+from ...components.now import Past, Place, Warn, card, fresh, merge, when
 from .check import US_PATH, us_form
 from .storms import HAIL_MIN_IN, WIND_MIN_MPH, City
 
@@ -61,7 +62,7 @@ def _warn(r: dict, now: datetime) -> Warn:
         facts.append(("Expected gusts", f"up to {r['gust']} mph"))
     if r.get("hail"):
         facts.append(("Expected hail", f"up to {r['hail']} in"))
-    advice = [("", "", x) for x in ADVICE.get("tornado" if "Tornado" in r["title"] else r["haz"], ())]
+    advice = ADVICE.get("tornado" if "Tornado" in r["title"] else r["haz"], ())
     # A Watch says it may come, not that it is here: never the title over a Warning, and no "take shelter now".
     return Warn(r["title"], r["haz"], min(r["level"], 2) if r["title"].endswith("Watch") else r["level"], r["title"], r["title"], when(r["onset"]) or now, when(r["ends"]), r["text"], r["url"],
                 tuple(facts), advice)
@@ -109,7 +110,7 @@ def now_card(state: dict, price: str, now: datetime, city: City, days: list[dict
     over_day = when(over["ends"]).astimezone(tz).date() if over else None
     if over and (today - over_day).days <= 1 and (not last or over_day > last["day"]):
         facts = [(f[0].replace("Expected", "Warned"), f[1]) for f in _warn(over, now).facts]
-        past = Past(over["title"], over_day, tuple(facts), f"Ended at {clock(when(over['ends']))}", over_day < today)
+        past = Past(over["title"], over_day, tuple(facts), WORDS("en")("now.over", b=clock(when(over["ends"]))), over_day < today)
     elif last:
         title, facts = _storm(last)
         past = Past(f"{title} near {city.name}", last["day"], facts, "", last["day"] < today)
@@ -124,5 +125,6 @@ def now_card(state: dict, price: str, now: datetime, city: City, days: list[dict
     return card(Place(
         "en", city.tz, (f"Parts of {city.state_name}" if active else city.state_name) if state_page else city.label, clock, lambda d: f"{d:%B} {d.day}", "Full text from the National Weather Service",
         warnings_page.region_path("en", "us", city.state), "National Weather Service, checked {t}", "Read the official alert", hook, us_form,
+        official=("weather.gov", f"https://forecast.weather.gov/MapClick.php?lat={city.lat:.4f}&lon={city.lon:.4f}"),
         advise=not state_page, advice_src=f"Based on {SAFETY}", more=more, checked=checked, warns=[_warn(r, now) for r in active], past=past,
         picked=picked, asked=asked), now)

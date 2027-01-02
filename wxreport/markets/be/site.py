@@ -9,13 +9,14 @@ what it contains and where each value comes from. "Attestation de l'IRM" appears
 document is, what it costs and how ours differs.
 """
 import json
-from datetime import date, timedelta
+from datetime import date
 from html import escape
 
-from ... import BRAND, DOMAIN, SUPPORT_EMAIL, adclicks
+from ... import BRAND, SUPPORT_EMAIL
 from ...assets import STATIC, asset
 from ...brand import mark_svg
-from ...site import NAV_SCRIPT, PIN_ICON, region_menu, region_switch
+from ...components import order
+from ...components.shell import Foot, Link, Menu, footer as shell_footer, header
 from . import LANGS, LOWER_KMH, MIN_DATE, NEAR_KM, THRESHOLD_KMH, alt, path, report_lang, tx, words
 from . import check as be_check
 
@@ -98,74 +99,33 @@ def _home(lang: str) -> str:
     return path("home", lang)
 
 
-# -- header and footer ---------------------------------------------------------------------------------------------
+# -- header and footer (drawn by components/shell.py) ------------------------------------------------------------
 def nav(price: str, lang: str = "fr", here: dict | None = None) -> str:
     """here: this page's address in each language, for the language switch (the home pages if None)."""
-    t = tx(lang)
-    home = _home(lang)
-    links = (f'<a href="{home}#loi"><b>{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</b>'
-             f'<small>{t("Ce que dit l&#39;arrêté royal", "Wat het koninklijk besluit zegt", "What the Royal Decree says")}</small></a>'
-             f'<a href="{path("method", lang)}"><b>{t("Méthode", "Methode", "Method")}</b>'
-             f'<small>{t("Sources, calculs, limites", "Bronnen, berekening, grenzen", "Sources, calculations, limits")}</small></a>'
-             f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener"><b>{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</b>'
-             f'<small>{t("Gand, tempête Eunice", "Gent, storm Eunice", "Ghent, Storm Eunice")}</small></a>'
-             f'<a href="{path("attest", lang)}"><b>{t("Attestation de l’IRM", "Attest van het KMI", "RMI certificate")}</b>'
-             f'<small>{t("Prix, demande, alternative", "Prijs, aanvraag, alternatief", "Price, request, alternative")}</small></a>'
-             f'<a href="{path("guides", lang)}"><b>{t("Guides", "Gidsen", "Guides")}</b>'
-             f'<small>{t("Refus de l&#39;assureur, station la plus proche…", "Weigering, dichtstbijzijnde station…", "Refused claims, nearest station…")}</small></a>'
-             f'<a href="{home}#faq"><b>{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</b></a>')
     from ...multiday import menu_words
-    from ...site import CHEVRON
+    t = words(lang)
+    home = _home(lang)
     several, several_note = menu_words(lang)
-    reports = (f'<a href="{path("order", lang)}"><b>{t("Un jour de sinistre", "Eén schadedag", "One day of loss")}</b>'
-               f'<small>{t("La rafale face aux 100 km/h, notre relevé standard", "De windstoot tegenover 100 km/u, ons standaardrapport", "The gust against 100 km/h, our standard report")}</small></a>'
-               f'<a href="{path("multiday", lang)}"><b>{escape(several)}</b><small>{escape(several_note)}</small></a>')
-    desktop = (f'<details class="ndrop"><summary>{t("Relevés", "Rapporten", "Reports")}{CHEVRON}</summary>'
-               f'<div class="ndrop-panel">{reports}</div></details>'
-               f'<a class="hide-sm" href="{be_check.path(lang)}">{t("Vérifier", "Controleren", "Check")}</a>'
-               f'<a class="hide-sm" href="{path("storms", lang)}">{t("Tempêtes", "Stormen", "Storms")}</a>'
-               f'<a class="hide-sm" href="{path("warnings", lang)}">{t("Alertes", "Waarschuwingen", "Warnings")}</a>'
-               f'<details class="ndrop"><summary>{t("Ressources", "Info", "Resources")}{CHEVRON}</summary>'
-               f'<div class="ndrop-panel">{links}</div></details>')
-    mobile = (f'<details class="mnav"><summary aria-label="Menu"><span></span><span></span><span></span></summary>'
-              f'<div class="mnav-panel">{region_menu("be", lang, here)}'
-              f'<p class="mnav-h">{t("Relevé", "Rapport", "Report")}</p>'
-              f'<a href="{be_check.path(lang)}">{t("Vérifier gratuitement", "Gratis controleren", "Check for free")}</a>'
-              f'<a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")} · {price}</a>'
-              f'<a href="{path("multiday", lang)}">{escape(several)}</a>'
-              f'<a href="{sample_pdf(lang)}" target="_blank" rel="noopener">{t("Exemple de relevé", "Voorbeeldrapport", "Sample report")}</a>'
-              f'<p class="mnav-h">{t("Ressources", "Info", "Resources")}</p>'
-              f'<a href="{home}#loi">{t("La règle des 100 km/h", "De regel van 100 km/u", "The 100 km/h rule")}</a>'
-              f'<a href="{path("storms", lang)}">{t("Tempêtes passées", "Voorbije stormen", "Past storms")}</a>'
-              f'<a href="{path("warnings", lang)}">{t("Alertes météo", "Weerwaarschuwingen", "Weather warnings")}</a>'
-              f'<a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>'
-              f'<a href="{path("attest", lang)}">{t("Attestation de l’IRM", "Attest van het KMI", "RMI certificate")}</a>'
-              f'<a href="{path("guides", lang)}">{t("Guides", "Gidsen", "Guides")}</a>'
-              f'<a href="{home}#faq">{t("Questions fréquentes", "Veelgestelde vragen", "Common questions")}</a>'
-              f'</div></details>{NAV_SCRIPT}')
-    return (f'{desktop}<a class="btn btn-amber" href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}'
-            f'<span class="nav-price"> · {price}</span></a>{region_switch("be", lang, here or alt("home"))}{mobile}')
+    menu = Menu(
+        reports=[Link(t("nav.one_day"), path("order", lang), t("nav.one_day.note")), Link(several, path("multiday", lang), several_note)],
+        top=[Link(t("nav.check"), be_check.path(lang)), Link(t("nav.storms"), path("storms", lang)), Link(t("nav.warnings"), path("warnings", lang))],
+        resources=[Link(t("nav.rule"), f"{home}#loi", t("nav.rule.note")), Link(t("nav.method"), path("method", lang), t("nav.method.note")),
+                   Link(t("nav.sample"), sample_pdf(lang), t("nav.sample.note"), new_tab=True),
+                   Link(t("nav.attest"), path("attest", lang), t("nav.attest.note")),
+                   Link(t("nav.guides"), path("guides", lang), t("nav.guides.note")), Link(t("nav.faq"), f"{home}#faq")],
+        order=path("order", lang), price=price)
+    return header(menu, "be", lang, here or alt("home"))
 
 
 def footer(lang: str = "fr") -> str:
-    t = tx(lang)
-    from ...site import LOGO
-    langs = "".join(f'<a href="{_home(x)}" hreflang="{x}-BE">{LANG_LABEL[x]}</a>' for x in LANGS if x != lang)
-    return f"""<footer><div class="wrap"><div><a class="brand" href="{_home(lang)}" style="margin-bottom:14px">{LOGO}<span>{BRAND}</span></a>
-<p>{t(f"{BRAND} n'est pas affilié à l'Institut royal météorologique (IRM) ni à aucun organisme public. Les relevés reprennent "
-      "ses données ouvertes (CC BY 4.0) ; ce ne sont pas des attestations officielles ni des expertises.",
-      f"{BRAND} is niet verbonden aan het Koninklijk Meteorologisch Instituut (KMI) of aan enige overheidsinstantie. De "
-      "rapporten nemen zijn open data over (CC BY 4.0); het zijn geen officiële attesten of expertises.",
-      f"{BRAND} is not affiliated with the Royal Meteorological Institute (RMI) or any public body. Reports compile its "
-      "open data (CC BY 4.0); they are not official attestations or expert opinions.")}</p></div>
-<div><p class="links"><a href="{be_check.path(lang)}">{t("Vérification gratuite", "Gratis controle", "Free check")}</a><a href="{path("method", lang)}">{t("Méthode", "Methode", "Method")}</a>
-<a href="{path("guides", lang)}">{t("Guides", "Gidsen", "Guides")}</a><a href="{_home(lang)}#faq">{t("Questions", "Vragen", "Questions")}</a><a href="{path("storms", lang)}">{t("Tempêtes", "Stormen", "Storms")}</a><a href="{path("warnings", lang)}">{t("Alertes météo", "Weerwaarschuwingen", "Weather warnings")}</a><a href="{path("order", lang)}">{t("Commander", "Bestellen", "Order")}</a></p>
-<p class="links"><a href="{path("terms", lang)}">{t("Conditions de vente", "Verkoopvoorwaarden", "Terms of sale")}</a><a href="{path("privacy", lang)}">{t("Confidentialité", "Privacy", "Privacy")}</a>
-<a href="{path("legal", lang)}">{t("Mentions légales", "Wettelijke vermeldingen", "Legal notice")}</a>{langs}</p>
-<p>{t("Contact :", "Contact:", "Contact:")} <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a></p>
-<p>{DOMAIN} · {t("Données météo : IRM, opendata.meteo.be (CC BY 4.0) · Paiement géré par Creem, notre revendeur",
-                 "Weergegevens: KMI, opendata.meteo.be (CC BY 4.0) · Betaling via Creem, onze wederverkoper",
-                 "Weather data: RMI, opendata.meteo.be (CC BY 4.0) · Payments processed by Creem, our merchant of record")}</p></div></div></footer>"""
+    t = words(lang)
+    return shell_footer(Foot(
+        home=_home(lang), disclaimer=escape(t("foot.disclaimer", brand=BRAND)),
+        links=[Link(t("foot.check"), be_check.path(lang)), Link(t("nav.method"), path("method", lang)), Link(t("nav.guides"), path("guides", lang)),
+               Link(t("foot.questions"), f"{_home(lang)}#faq"), Link(t("nav.storms"), path("storms", lang)),
+               Link(t("foot.warnings"), path("warnings", lang)), Link(t("foot.order"), path("order", lang))],
+        legal=[Link(t("foot.terms"), path("terms", lang)), Link(t("foot.privacy"), path("privacy", lang)), Link(t("foot.legal"), path("legal", lang))],
+        fine=escape(t("foot.fine"))), "be", lang)
 
 
 # -- landing page --------------------------------------------------------------------------------------------------
@@ -472,99 +432,32 @@ def map_cfg(lang: str) -> str:
     return escape(json.dumps(cfg, ensure_ascii=False), quote=True)
 
 
-def report_lang_options(selected: str | None, lang: str) -> str:
-    sel = selected if selected in LANGS else lang
-    return "".join(f'<option value="{x}"{" selected" if x == sel else ""}>{LANG_LABEL[x]}</option>' for x in LANGS)
-
-
 def order_form(v: dict, error: str = "", ask_coords: bool = False, lang: str = "fr") -> str:
-    t = tx(lang)
-    g = lambda k: escape(str(v.get(k) or ""), quote=True)  # noqa: E731
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    show_coords = ask_coords or bool(v.get("lat"))
-    err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
-    return f"""<div class="form-card" id="order" data-cfg="{map_cfg(lang)}">{err}
-<form method="post" action="{path("order", lang)}" id="order-form" novalidate>
-<label for="address" style="margin-top:0">{t("Adresse du bien", "Adres van het pand", "Property address")}</label>
-<div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
- aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="{t("Commencez à taper l'adresse", "Begin het adres te typen", "Start typing the address")}">
-<ul id="ac-list" role="listbox" hidden></ul></div>
-<p class="fine" id="addr-hint" aria-live="polite"></p>
-<div id="map-wrap" hidden><div class="locate"><span class="fine" style="margin:0">{t("Ou cliquez sur la carte. L'adresse et le point restent synchronisés.", "Of klik op de kaart. Het adres en het punt blijven gelijk.", "Or click the map. The address and the pin stay in sync.")}</span><span class="pinned" id="pinned">{PIN_ICON}<span>{t("Point placé", "Punt geplaatst", "Pin placed")}</span></span></div>
-<div id="map"></div><p class="fine" id="map-note" aria-live="polite">{t("Tapez l'adresse ci-dessus ou cliquez sur le bien sur la carte.", "Typ het adres hierboven of klik op het pand op de kaart.", "Type the address above or click the property on the map.")}</p></div>
-<div id="coords" class="row2" {"" if show_coords else "hidden"}><label>{t("Latitude", "Breedtegraad", "Latitude")}<input name="lat" id="lat" inputmode="decimal"
- value="{g('lat')}" placeholder="51.05360"></label><label>{t("Longitude", "Lengtegraad", "Longitude")}<input name="lon" id="lon" inputmode="decimal"
- value="{g('lon')}" placeholder="3.72240"></label></div>
-<div class="row2"><label>{t("Date du sinistre", "Datum van de schade", "Date of loss")}<input type="date" name="loss_date" required min="{MIN_DATE.isoformat()}"
-max="{yesterday}" value="{g('loss_date')}"></label>
-<label>{t("Langue du relevé", "Taal van het rapport", "Report language")}<select name="report_lang">{report_lang_options(v.get("report_lang"), lang)}</select></label></div>
-<label for="email">{t("E-mail de réception", "E-mail voor het rapport", "Email for the report")}</label><input id="email" type="email" name="email" required autocomplete="email" value="{g('email')}"
-placeholder="{t("vous@exemple.be", "u@voorbeeld.be", "you@example.com")}">
-<button class="btn btn-amber btn-block" type="submit">{t("Continuer", "Verder", "Continue")}</button>
-<p class="fine">{t(f"Toute adresse en Belgique, dates depuis {MIN_DATE.year} jusqu'à hier. Vous verrez l'emplacement exact avant de payer.",
-                   f"Elk adres in België, data van {MIN_DATE.year} tot gisteren. U ziet de exacte locatie voor u betaalt.",
-                   f"Any address in Belgium, dates from {MIN_DATE.year} to yesterday. You see the exact location before paying.")}</p>
-</form></div>"""
+    """The shared order form (components/order.py), with the report's language beside the date."""
+    t = words(lang)
+    return order.form(lang, order.Form(
+        action=path("order", lang), min_date=MIN_DATE, lat_ph="51.05360", lon_ph="3.72240", place_label=t("order.place"),
+        beside=order.language_field(lang, LANGS, v.get("report_lang"), lang), cfg=map_cfg(lang),
+        fine=escape(t("order.fine", year=MIN_DATE.year))), v, error, ask_coords)
 
 
 def order_page(form: str, price: str, lang: str = "fr") -> str:
-    t = tx(lang)
-    items = "".join(f"<li>{x}</li>" for x in (
-        t(f"Station la plus proche face aux {THRESHOLD_KMH} km/h", f"Dichtstbijzijnde station tegenover {THRESHOLD_KMH} km/u",
-          f"Nearest station against {THRESHOLD_KMH} km/h"),
-        t("Carte de toutes les stations voisines", "Kaart van alle stations in de buurt", "Map of every nearby station"),
-        t("Mesures de 10 minutes de l'IRM", "10-minutenmetingen van het KMI", "The RMI's 10-minute readings"),
-        t("PDF en une minute", "Pdf in een minuut", "PDF in about a minute")))
-    return f"""<div class="page page-form order-wrap"><ol class="stepper"><li class="on">1 · {t("Adresse et date", "Adres en datum", "Address and date")}</li>
-<li>2 · {t("Vérification et paiement", "Controle en betaling", "Check and pay")}</li><li>3 · {t("Téléchargement", "Download", "Download")}</li></ol>
-<h1>{t("Où et quand le sinistre a-t-il eu lieu ?", "Waar en wanneer gebeurde de schade?", "Where and when did the loss happen?")}</h1>
-<p class="lede">{t(f"Indiquez l'adresse du bien ou placez un point sur la carte, puis la date du sinistre. {price} le relevé, TVA comprise.",
-                   f"Geef het adres van het pand of plaats een punt op de kaart, en dan de datum van de schade. {price} per rapport, incl. btw.",
-                   f"Enter the property's address in Belgium or place a pin on the map, then the date of loss. {price} per report, incl. VAT.")}</p>
-{form}
-<ul class="includes">{items}</ul></div>"""
+    t = words(lang)
+    return order.page(lang, form, t("order.heading"), t("order.lede", price=price),
+                      t("order.includes", kmh=THRESHOLD_KMH).splitlines())
 
 
 def confirm(o: dict, price: str, back: str, payments_ready: bool, error: str = "", lang: str = "fr",
             action: str = "") -> str:
-    t = tx(lang)
+    t = words(lang)
     d = date.fromisoformat(o["loss_date"])
-    how = (t(f"point sur la carte {o['lat']:.5f}, {o['lon']:.5f}", f"punt op de kaart {o['lat']:.5f}, {o['lon']:.5f}",
-             f"map pin {o['lat']:.5f}, {o['lon']:.5f}")
-           if o["lat"] is not None else t("adresse trouvée dans les registres d'adresses régionaux",
-                                          "adres gevonden in de gewestelijke adresregisters",
-                                          "address found in the regional address registers"))
-    lat, lon = o.get("site_lat"), o.get("site_lon")
-    cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}" data-cfg="{map_cfg(lang)}" role="img" '
-            f'aria-label="{t("Carte de l&#39;emplacement du relevé", "Kaart van de locatie van het rapport", "Map of the report location")}"></div>'
-            if lat is not None else "")
-    unavailable = "" if payments_ready else (
-        f'<p class="err">{t("Le paiement n&#39;est pas encore configuré sur ce serveur.", "Betalen is nog niet ingesteld op deze server.", "Payments are not configured on this server yet.")}</p>')
-    err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
     rl = report_lang(o.get("report_type"))
-    ads = adclicks.consent_box(lang) if lang in ("fr", "en") and any(o.get(k) for k in adclicks.KEYS) else ""
-    return f"""<div class="panel">{cmap}<dl>
-<dt>{t("Emplacement", "Locatie", "Location")}</dt><dd><b>{escape(o['matched_address'] or o['address'])}</b><br><span class="fine">{escape(o['county'] or '')} · {how}</span></dd>
-<dt>{t("Relevé", "Rapport", "Report")}</dt><dd>{t("Rafales, vent, pluie et température de la journée, veille et lendemain ; en", "Windstoten, wind, neerslag en temperatuur van de dag, de dag ervoor en erna; in het", "Gusts, wind, rain and temperature for the day, the day before and after; in")} {LANG_LABEL[rl] if lang == "en" else LANG_LABEL[rl].lower() if lang == "fr" else LANG_LABEL[rl]}</dd>
-<dt>{t("Date du sinistre", "Datum van de schade", "Date of loss")}</dt><dd>{d.day:02d}/{d.month:02d}/{d.year}</dd><dt>{t("Envoi à", "Verzonden naar", "Sent to")}</dt><dd>{escape(o['email'])}</dd>
-<dt>{t("Prix", "Prijs", "Price")}</dt><dd><b>{price}</b> {t("TVA comprise · un relevé, sans abonnement", "incl. btw · één rapport, geen abonnement", "incl. VAT · one report, no subscription")}</dd></dl>{unavailable}{err}
-<form method="post" action="{action}">
-<label class="consent"><input type="checkbox" name="consent" value="1" required> {t(
-    "Je demande la fourniture immédiate du relevé et je reconnais perdre mon droit de rétractation de 14 jours dès que "
-    "le relevé m'est livré (article VI.53, 13°, du Code de droit économique).",
-    "Ik vraag om het rapport meteen te leveren en erken dat ik mijn herroepingsrecht van 14 dagen verlies zodra het "
-    "rapport geleverd is (artikel VI.53, 13°, van het Wetboek van economisch recht).",
-    "I ask for the report to be delivered immediately and I acknowledge that I lose my 14-day right of withdrawal once "
-    "it is delivered (article VI.53, 13° of the Belgian Code of Economic Law).")}</label>
-{ads}
-<div class="actions"><button class="btn btn-amber" type="submit">{t("Commander et payer", "Bestellen en betalen", "Order and pay")} {price}</button>
-<a class="btn btn-ghost" href="{escape(back, quote=True)}">{t("Modifier", "Wijzigen", "Edit")}</a></div></form>
-<p class="fine">{t("Le relevé est centré sur le point affiché. Si ce n'est pas le bien, choisissez Modifier et placez le point sur le bâtiment.",
-                   "Het rapport is gecentreerd op het getoonde punt. Is dat niet het pand, kies dan Wijzigen en plaats het punt op het gebouw.",
-                   "The report is centred on the pin shown. If it isn't the property, choose Edit and place the pin on the building.")}</p>
-<p class="fine">{t(f'Le paiement est traité par Creem (creem.io), notre revendeur et vendeur officiel (merchant of record), qui émet votre reçu. En payant, vous acceptez nos <a href="{path("terms", "fr")}">conditions de vente</a>. Le relevé est produit et livré immédiatement.',
-                   f'De betaling wordt verwerkt door Creem (creem.io), onze wederverkoper en officiële verkoper (merchant of record), die uw ontvangstbewijs opstelt. Door te betalen aanvaardt u onze <a href="{path("terms", "nl")}">verkoopvoorwaarden</a>. Het rapport wordt meteen gemaakt en geleverd.',
-                   f'Payment is processed by Creem (creem.io), our reseller and merchant of record, which issues your receipt. By paying you accept our <a href="{path("terms", "en")}">terms of sale</a>. The report is produced and delivered immediately.')}</p></div>"""
+    language = LANG_LABEL[rl] if lang == "en" else LANG_LABEL[rl].lower() if lang == "fr" else LANG_LABEL[rl]
+    return order.confirm(lang, order.Confirm(
+        action=action, back=back, price=price, ready=payments_ready, how=t("order.how"), vat=True,
+        consent=t("order.consent"), terms=order.terms_link(lang, path("terms", lang)), cfg=map_cfg(lang),
+        rows=[(order.WORDS(lang)("order.confirm.report"), escape(t("order.report", language=language))),
+              (t("order.date_row"), f"{d.day:02d}/{d.month:02d}/{d.year}")]), o, error)
 
 
 def status_text(key: str, lang: str = "fr") -> tuple[str, str]:

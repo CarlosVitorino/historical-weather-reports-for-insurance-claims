@@ -20,6 +20,8 @@ from ..markets import MARKETS
 from ..orders import EMAIL
 from ..timewin import local_day
 from . import MAX_DAYS, days_between, is_multiday, report_type
+from ..components import WORDS as components_words
+from ..components.order import unavailable as order_unavailable
 from .pages import _t, confirm, form, landing, status
 from .spec import AddressNotFound, AddressServiceDown, OutsideMarket, Spec
 
@@ -187,26 +189,21 @@ def register(app: FastAPI, ctx, spec: Spec) -> None:
         ready = cfg.checkout_ready(spec.market, MULTIDAY) or cfg.fake_payments
         action = f"{market.confirm_path(oid, token)}/{spec.checkout_path}"
         body = confirm(spec, o, lang, price(lang), back_link(o), action, ready, error)
-        return inner(lang, t("confirm.title"), t("confirm.title"), body + site.checkout_beacon(oid, spec.market),
-                     eyebrow=t("confirm.step"), alt=private_alt(market.confirm_path(oid, token)), map_assets=True)
+        t = components_words(lang)
+        return inner(lang, t("order.confirm.title"), t("order.confirm.title"), body + site.checkout_beacon(oid, spec.market),
+                     eyebrow=t("order.confirm.step"), alt=private_alt(market.confirm_path(oid, token)), map_assets=True)
 
     def status_page(request: Request, o: dict, state: str, paid: str):
         lang = order_lang(o, request)
-        t = _t(lang)
-        title, _, block, refresh = status(spec, o, lang, state)
-        from .pages import period_text
-        where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
-                 f'{escape(period_text(spec, lang, date.fromisoformat(o["loss_date"]), date.fromisoformat(o["end_date"])))}</p>')
-        return inner(lang, title, t("status.heading"), where + f'<div class="panel">{block}</div>{paid}',
-                     eyebrow=t("status.step"), refresh=refresh, alt=private_alt(market.status_path(o["id"], o["token"])))
+        t = components_words(lang)
+        title, panel, refresh = status(spec, o, lang, state)
+        return inner(lang, title, t("order.status.heading"), panel + paid, eyebrow=t("order.status.step"), refresh=refresh,
+                     alt=private_alt(market.status_path(o["id"], o["token"])))
 
     def unavailable(request: Request, o: dict):
         lang = spec.lang_of(o.get("lang"))
-        t = _t(lang)
-        return inner(lang, t("status.unavailable.title"), t("status.unavailable.title"),
-                     f'<div class="panel"><p class="err">{t("status.unavailable.text")}</p><div class="actions">'
-                     f'<a class="btn btn-navy" href="{market.confirm_path(o["id"], o["token"])}">'
-                     f'{t("status.unavailable.retry")}</a></div></div>')
+        title, panel = order_unavailable(lang, market.confirm_path(o["id"], o["token"]))
+        return inner(lang, title, title, panel)
 
     def consent_error(o: dict) -> str:
         return spec.consent_error.get(spec.lang_of(o.get("lang")), "")

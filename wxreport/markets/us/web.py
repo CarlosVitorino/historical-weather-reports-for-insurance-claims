@@ -15,7 +15,8 @@ from ...fulfil import order_dir
 from ...geo import distance_mi
 from ...markets import US, home_alternates
 from ... import orders
-from ...nowblock import utcnow
+from ...components import WORDS as components_words, order as order_ui
+from ...components.now import utcnow
 from ...orders import EMAIL
 from ...snapshot import Snapshot, SourceUnavailable
 from ...timewin import local_day, timezone_for
@@ -469,62 +470,27 @@ def register(app: FastAPI, ctx) -> None:
                                 ({"lat": o["lat"], "lon": o["lon"]} if o["lat"] is not None else {}) |
                                 {"type": kind.slug} | ({"event_time": o["event_time"]} if o["event_time"] else {}))
         at = f", {o['event_time']}" if o["event_time"] else ""
-        how = (f"map pin at {o['lat']:.5f}, {o['lon']:.5f}" if o["lat"] is not None
-               else "US Census Geocoder address match")
-        unavailable = "" if (cfg.checkout_ready("us") or cfg.fake_payments) else \
-            '<p class="err">Payments are not configured on this server yet.</p>'
-        price = f"${cfg.price_cents('us') / 100:.2f}"
-        ads_box = adclicks.consent_box("en") if any(o.get(k) for k in adclicks.KEYS) else ""
-        lat, lon = o.get("site_lat"), o.get("site_lon")
-        cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}" role="img" '
-                f'aria-label="Map of the report location"></div>') if lat is not None else ""
-        return inner_page("Confirm your report", "Confirm your report", f"""<div class="panel">{cmap}<dl>
-<dt>Location</dt><dd><b>{escape(o['matched_address'])}</b><br><span class="fine">{escape(o['county'] + ' · ') if o['county'] else ''}{how}</span></dd>
-<dt>Report</dt><dd>{escape(kind.name)}</dd>
-<dt>{escape(kind.date_label)}</dt><dd>{d:%B} {d.day}, {d.year}{at}</dd><dt>Deliver to</dt><dd>{escape(o['email'])}</dd>
-<dt>Price</dt><dd><b>{price}</b> · one report, no subscription</dd></dl>{unavailable}
-<form method="post" action="/order/{oid}/{token}/checkout">{ads_box}<div class="actions">
-<button class="btn btn-amber" type="submit">Pay {price} securely</button>
-<a class="btn btn-ghost" href="{escape(back, quote=True)}">Change details</a></div></form>
-<p class="fine">The report is centred on the location shown. If it isn't the property, choose Change details and
-place a pin on the building.</p>
-<p class="fine">Payment is processed by Creem (creem.io), our reseller and merchant of record, which also issues your
-receipt. By paying you agree to our <a href="/terms">Terms</a> and <a href="/refunds">Refund policy</a>. The report
-is built and delivered straight away.</p></div>{site.checkout_beacon(oid, "us")}""", eyebrow="Step 2 of 3",
-                          map_assets=True)
+        t = components_words("en")
+        body = order_ui.confirm("en", order_ui.Confirm(
+            action=f"/order/{oid}/{token}/checkout", back=back, price=f"${cfg.price_cents('us') / 100:.2f}",
+            ready=cfg.checkout_ready("us") or cfg.fake_payments, how="US Census Geocoder address match",
+            rows=[("Report", escape(kind.name)), (kind.date_label, f"{d:%B} {d.day}, {d.year}{at}")],
+            terms='<a href="/terms">Terms</a> and <a href="/refunds">Refund policy</a>'), o, error)
+        return inner_page(t("order.confirm.title"), t("order.confirm.title"), body + site.checkout_beacon(oid, "us"),
+                          eyebrow=t("order.confirm.step"), map_assets=True)
 
     def payment_unavailable(request: Request, o: dict) -> HTMLResponse:
-        return inner_page("Payment unavailable", "Payment is temporarily unavailable", f"""<div class="panel">
-<p class="err">We couldn't open the payment page. Nothing was charged. Please try again in a minute.</p>
-<div class="actions"><a class="btn btn-navy" href="{US.confirm_path(o['id'], o['token'])}">Try again</a></div></div>""")
+        title, panel = order_ui.unavailable("en", US.confirm_path(o["id"], o["token"]))
+        return inner_page(title, title, panel)
 
     def status_page(request: Request, o: dict, state: str, paid: str) -> HTMLResponse:
-        where = f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}</p>'
-
-        def show(title, kind, head, text, refresh=None):
-            return inner_page(title, "Your weather report", where + f'<div class="panel">'
-                              f'{site.status_block(kind, head, text)}</div>{paid}', refresh, eyebrow="Step 3 of 3")
-
-        if state == "wait_pay":
-            return show("Waiting for payment", "wait", "Waiting for payment confirmation…",
-                        '<p class="fine">This page refreshes by itself. If you closed the payment page before paying, '
-                        'nothing was charged.</p>', refresh=5)
-        if state == "building":
-            return show("Building your report", "wait", "Payment received — building your report",
-                        f"<p>Pulling station records, warnings, storm reports, radar hail and lightning from the "
-                        f"government archives. Usually under a minute.</p><p class=\"fine\">This page refreshes by "
-                        f"itself, and we'll email the report to {escape(o['email'])}.</p>", refresh=5)
-        if state == "ready":
-            sent = {"sent": f" A copy was emailed to {escape(o['email'])}.", None: " We're emailing a copy to "
-                    f"{escape(o['email'])}."}.get(o["email_status"], "")
-            return show("Your report is ready", "ok", "Your report is ready",
-                        f'<p>Report ID <span class="rid">{o["report_id"]}</span></p>'
-                        f'<div class="actions"><a class="btn btn-amber" href="/orders/{o["id"]}/{o["token"]}/report.pdf">'
-                        f'Download PDF</a></div><p class="fine">Bookmark this page to download again.{sent}</p>')
-        if state == "refunded":
-            return show("Refunded", "bad", "This order was refunded", "")
-        return show("We're on it", "bad", "Your payment is safe, but the report hit a problem",
-                    f"<p>We've been notified and will email {escape(o['email'])} with the report or a refund.</p>")
+        t = components_words("en")
+        building = ("<p>Pulling station records, warnings, storm reports, radar hail and lightning from the government "
+                    f"archives. Usually under a minute.</p><p class=\"fine\">This page refreshes by itself, and we'll "
+                    f"email the report to {escape(o['email'])}.</p>")
+        title, panel, refresh = order_ui.status("en", o, state, building,
+                                             f'{escape(o["matched_address"] or o["address"])} · {o["loss_date"]}')
+        return inner_page(title, t("order.status.heading"), panel + paid, refresh, eyebrow=t("order.status.step"))
 
     orders.register(app, ctx, US, orders.OrderPages(confirm=confirm_page, status=status_page,
                                                     unavailable=payment_unavailable))

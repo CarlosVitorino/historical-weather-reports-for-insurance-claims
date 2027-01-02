@@ -1,4 +1,4 @@
-"""The "right now" block on the US and Belgian storm pages (wxreport/nowblock.py, markets/{us,be}/live.py)."""
+"""The "right now" block on the storm pages (wxreport/components/now.py, markets/{us,be,fr}/live.py)."""
 import re
 from datetime import date, datetime, timedelta, timezone
 

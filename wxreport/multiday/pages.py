@@ -9,9 +9,10 @@ from datetime import date, timedelta
 from functools import lru_cache
 from html import escape
 
-from .. import SUPPORT_EMAIL, adclicks, site
+from .. import SUPPORT_EMAIL
 from ..assets import STATIC, asset
 from ..brand import mark_svg
+from ..components import order
 from ..mailer import attachment, esc
 from . import MAX_DAYS, days_between, report_lang
 from .pdf import WORDS, Format, thresholds
@@ -92,51 +93,23 @@ def _pairs(text: str) -> list[tuple[str, str]]:
 
 
 def form(spec, v: dict, lang: str, price: str, error: str = "", ask_coords: bool = False) -> str:
+    """The order form (components/order.form) with a first and a last day."""
     t = _t(lang)
     g = lambda k: escape(str(v.get(k) or ""), quote=True)  # noqa: E731
     yesterday = (date.today() - timedelta(days=1)).isoformat()
-    show_coords = ask_coords or bool(v.get("lat"))
-    err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
-    cfg = f' data-cfg="{spec.map_cfg(lang)}"' if spec.map_cfg else ""
     f = Format(lang, spec.units, "UTC")
-    langs = ""
-    if len(spec.report_langs) > 1:
-        sel = v.get("report_lang") if v.get("report_lang") in spec.report_langs else (
-            lang if lang in spec.report_langs else spec.report_langs[0])
-        opts = "".join(f'<option value="{x}"{" selected" if x == sel else ""}>{LANG_LABEL[x]}</option>'
-                       for x in spec.report_langs)
-        langs = f'<label>{t("form.report_lang")}<select name="report_lang">{opts}</select></label>'
-    email = (f'<label>{t("form.email")}<input type="email" name="email" required autocomplete="email" '
-             f'value="{g("email")}" placeholder="{t("form.email_ph")}"></label>')
-    last_row = f'<div class="row2">{langs}{email}</div>' if langs else email
-    # Phones: the address first, then Continue opens the map, the days and the email (docs/mobile-guide.md, step
-    # form). A form sent back with an error or a value shows every field at once.
-    step = "" if error or v.get("address") or v.get("lat") else " data-step-form"
-    return f"""<div class="form-card" id="order"{cfg}{step}><h2>{t("page.form_title")}</h2>{err}
-<form method="post" action="{spec.paths[lang]}#order" id="order-form" novalidate>
-<label for="address" style="margin-top:0">{t("form.address")}</label>
-<div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
- aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="{t("form.address_ph")}">
-<ul id="ac-list" role="listbox" hidden></ul></div>
-<p class="fine" id="addr-hint" aria-live="polite"></p>
-<button class="btn btn-amber btn-block step-next" type="button">{t("form.continue")}</button>
-<div class="step-rest">
-<div id="map-wrap" hidden><div class="locate"><span class="fine" style="margin:0">{t("form.map_hint")}</span>
-<span class="pinned" id="pinned">{site.PIN_ICON}<span>{t("form.pinned")}</span></span></div>
-<div id="map"></div><p class="fine" id="map-note" aria-live="polite">{t("form.map_note")}</p></div>
-<div id="coords" class="row2" {"" if show_coords else "hidden"}><label>{t("form.lat")}<input name="lat" id="lat"
- inputmode="decimal" value="{g('lat')}" placeholder="{spec.lat_ph}"></label><label>{t("form.lon")}<input name="lon"
- id="lon" inputmode="decimal" value="{g('lon')}" placeholder="{spec.lon_ph}"></label></div>
-<div class="row2"><label>{t("form.start")}<input type="date" name="loss_date" required min="{spec.min_date.isoformat()}"
- max="{yesterday}" value="{g('loss_date')}"></label>
-<label>{t("form.end")}<input type="date" name="end_date" required min="{spec.min_date.isoformat()}" max="{yesterday}"
- data-last="{yesterday}" value="{g('end_date')}"></label></div>
-<div class="md-span"><p class="fine" style="margin:0">{t("form.span", min=f.date(spec.min_date))}</p>
-<span class="md-count" id="md-count" data-tpl="{escape(t('form.count'), quote=True)}" hidden></span></div>
-{last_row}
-<button class="btn btn-amber btn-block" type="submit">{t("form.continue")}</button>
-<p class="fine">{t("form.fine", price=price)}</p>
-</div></form></div>{SPAN_SCRIPT}"""
+    langs = (order.language_field(lang, spec.report_langs, v.get("report_lang"), lang)
+             if len(spec.report_langs) > 1 else "")
+    dates = (f'<label>{t("form.start")}<input type="date" name="loss_date" required min="{spec.min_date.isoformat()}"'
+             f' max="{yesterday}" value="{g("loss_date")}"></label>'
+             f'<label>{t("form.end")}<input type="date" name="end_date" required min="{spec.min_date.isoformat()}" max="{yesterday}"'
+             f' data-last="{yesterday}" value="{g("end_date")}"></label></div>'
+             f'<div class="md-span"><p class="fine" style="margin:0">{t("form.span", min=f.date(spec.min_date))}</p>'
+             f'<span class="md-count" id="md-count" data-tpl="{escape(t("form.count"), quote=True)}" hidden></span>')
+    return order.form(lang, order.Form(
+        action=f"{spec.paths[lang]}#order", min_date=spec.min_date, fine=t("form.fine", price=price), lat_ph=spec.lat_ph,
+        lon_ph=spec.lon_ph, dates=dates, beside=langs, title=t("page.form_title"), cfg=spec.map_cfg(lang) if spec.map_cfg else "",
+        step=True), v, error, ask_coords) + SPAN_SCRIPT
 
 
 @lru_cache(maxsize=1)
@@ -297,72 +270,24 @@ def period_text(spec, lang: str, start: date, end: date) -> str:
 def confirm(spec, o: dict, lang: str, price: str, back: str, action: str, ready: bool, error: str = "") -> str:
     t = _t(lang)
     start, end = date.fromisoformat(o["loss_date"]), date.fromisoformat(o["end_date"])
-    how = (t("confirm.how_pin", lat=f"{o['lat']:.5f}", lon=f"{o['lon']:.5f}") if o["lat"] is not None
-           else t("confirm.how_address"))
-    lat, lon = o.get("site_lat"), o.get("site_lon")
-    cfg = f' data-cfg="{spec.map_cfg(lang)}"' if spec.map_cfg else ""
-    cmap = (f'<div id="confirm-map" data-lat="{lat}" data-lon="{lon}"{cfg} role="img" '
-            f'aria-label="{escape(t("confirm.map"), quote=True)}"></div>') if lat is not None else ""
-    area = f'<br><span class="fine">{escape(o["county"] + " · ") if o["county"] else ""}{how}</span>'
     rl = report_lang(o, spec.report_langs[0])
-    lang_row = (f'<dt>{t("confirm.lang")}</dt><dd>{LANG_LABEL.get(rl, rl)}</dd>' if len(spec.report_langs) > 1 else "")
-    vat = f' {t("confirm.vat")}' if spec.eu else ""
-    consent = (f'<label class="consent"><input type="checkbox" name="consent" value="1" required> '
-               f'{escape(spec.consent.get(lang, ""))}</label>') if spec.eu else ""
-    ads = adclicks.consent_box(lang) if lang in ("fr", "en") and any(o.get(k) for k in adclicks.KEYS) else ""
-    unavailable = "" if ready else f'<p class="err">{t("confirm.not_ready")}</p>'
-    err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
-    terms = spec.terms.get(lang, "")
-    return f"""<div class="panel">{cmap}<dl>
-<dt>{t("confirm.location")}</dt><dd><b>{escape(o['matched_address'] or o['address'])}</b>{area}</dd>
-<dt>{t("confirm.report")}</dt><dd>{t("confirm.report_value")}</dd>
-<dt>{t("confirm.period")}</dt><dd><b>{escape(period_text(spec, lang, start, end))}</b></dd>{lang_row}
-<dt>{t("confirm.to")}</dt><dd>{escape(o['email'])}</dd>
-<dt>{t("confirm.price")}</dt><dd><b>{price}</b>{vat} · {t("confirm.price_note")}</dd></dl>{unavailable}{err}
-<form method="post" action="{action}">{consent}{ads}<div class="actions">
-<button class="btn btn-amber" type="submit">{t("confirm.pay", price=price)}</button>
-<a class="btn btn-ghost" href="{escape(back, quote=True)}">{t("confirm.edit")}</a></div></form>
-<p class="fine">{t("confirm.pin")}</p>
-{_pay_note(lang, terms)}</div>"""
+    shared = order.WORDS(lang)
+    rows = [(shared("order.confirm.report"), t("confirm.report_value")), (t("confirm.period"), f"<b>{escape(period_text(spec, lang, start, end))}</b>")]
+    if len(spec.report_langs) > 1:
+        rows.append((shared("order.confirm.lang"), LANG_LABEL.get(rl, rl)))
+    return order.confirm(lang, order.Confirm(
+        action=action, back=back, price=price, ready=ready, rows=rows, how=t("confirm.how_address"),
+        terms=order.terms_link(lang, spec.terms.get(lang, "")), price_note=t("confirm.price_note"), vat=spec.eu,
+        consent=spec.consent.get(lang, "") if spec.eu else "", cfg=spec.map_cfg(lang) if spec.map_cfg else ""), o, error)
 
 
-def _pay_note(lang: str, terms: str) -> str:
-    text = {
-        "en": f'Payment is processed by Creem (creem.io), our reseller and merchant of record, which also issues your '
-              f'receipt. By paying you agree to our <a href="{terms}">terms</a>. The report is built and delivered '
-              f'straight away.',
-        "fr": f'Le paiement est traité par Creem (creem.io), notre revendeur et vendeur officiel (merchant of record), '
-              f'qui émet votre reçu. En payant, vous acceptez nos <a href="{terms}">conditions de vente</a>. Le relevé '
-              f'est produit et livré immédiatement.',
-        "nl": f'De betaling wordt verwerkt door Creem (creem.io), onze wederverkoper en officiële verkoper (merchant '
-              f'of record), die uw ontvangstbewijs opstelt. Door te betalen aanvaardt u onze <a href="{terms}">'
-              f'verkoopvoorwaarden</a>. Het rapport wordt meteen gemaakt en geleverd.',
-    }
-    return f'<p class="fine">{text.get(lang, text["en"])}</p>'
-
-
-def status(spec, o: dict, lang: str, state: str) -> tuple[str, str, str, int | None]:
-    """(page title, status kind, inner HTML, refresh seconds) for the order's state."""
+def status(spec, o: dict, lang: str, state: str) -> tuple[str, str, int | None]:
+    """(page title, panel, refresh seconds) for the order's state."""
     t = _t(lang)
-    email = escape(o["email"])
     n = days_between(date.fromisoformat(o["loss_date"]), date.fromisoformat(o["end_date"]))
-    if state == "wait_pay":
-        return t("status.wait.title"), "wait", site.status_block(
-            "wait", t("status.wait.head"), f'<p class="fine">{t("status.wait.text")}</p>'), 5
-    if state == "building":
-        return t("status.building.title"), "wait", site.status_block(
-            "wait", t("status.building.head"), f"<p>{t('status.building.text', n=n, email=email)}</p>"), 5
-    if state == "ready":
-        sent = {"sent": t("status.ready.sent", email=email), None: t("status.ready.sending", email=email)}.get(
-            o["email_status"], "")
-        return t("status.ready.title"), "ok", site.status_block("ok", t("status.ready.title"), (
-            f'<p>{t("status.ready.id")} <span class="rid">{o["report_id"]}</span></p><div class="actions">'
-            f'<a class="btn btn-amber" href="/orders/{o["id"]}/{o["token"]}/report.pdf">{t("status.ready.download")}'
-            f'</a></div><p class="fine">{t("status.ready.keep")} {sent}</p>')), None
-    if state == "refunded":
-        return t("status.refunded"), "bad", site.status_block("bad", t("status.refunded"), ""), None
-    return t("status.failed.title"), "bad", site.status_block(
-        "bad", t("status.failed.head"), f"<p>{t('status.failed.text', email=email)}</p>"), None
+    where = (f'{escape(o["matched_address"] or o["address"])} · '
+             f'{escape(period_text(spec, lang, date.fromisoformat(o["loss_date"]), date.fromisoformat(o["end_date"])))}')
+    return order.status(lang, o, state, f"<p>{t('status.building.text', n=n, email=escape(o['email']))}</p>", where)
 
 
 def report_email(order: dict, where: str, pdf: bytes, link: str) -> dict:

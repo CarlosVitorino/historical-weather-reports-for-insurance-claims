@@ -2,7 +2,7 @@
 
     crumbs, tiles        the breadcrumb; a row of figures
     storm_days           the workspace of a town page: the picked storm day as a card, with the list of all days
-    (nowblock.shell)     the "right now" block that opens the page, with the page's one offer
+    (components/now)     the "right now" block that opens the page, with the page's one offer
 
 One offer a page (founder, 2027-01-01): the free check stands in the "right now" block only. A day card has a link that
 takes its own date there (data-check-day, static/check.js), never a second box.
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from html import escape
 
-from .assets import asset
+from ..assets import asset
 
 
 def crumbs(trail: list[tuple[str, str | None]], label: str = "Breadcrumb") -> str:

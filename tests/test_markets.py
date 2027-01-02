@@ -41,7 +41,8 @@ def test_settings_are_read_per_market(monkeypatch):
 
 def test_region_picker_lists_every_market(monkeypatch):
     from dataclasses import replace
-    from wxreport import markets, site
+    from wxreport import markets
+    from wxreport.components import shell as site
     html = site.region_menu("fr", "en", {"fr": "/fr/guides", "en": "/fr/en/guides"})
     assert html.count('class="rg-row') == len(markets.MARKETS)
     assert 'href="/fr/en/guides" hreflang="fr" aria-current="page"' in html and "United States" in html
