@@ -19,6 +19,7 @@ from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
 from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
+from ...components import WORDS as components_words, order as order_ui
 from ...components.now import utcnow
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
@@ -586,66 +587,33 @@ def register(app: FastAPI, ctx) -> None:
         oid, token = o["id"], o["token"]
         ready = cfg.checkout_ready("be") or cfg.fake_payments
         lang = order_lang(o, request)
-        t = tx(lang)
-        heading = t("Vérifiez votre commande", "Controleer uw bestelling", "Check your order")
+        t = components_words(lang)
+        heading = t("order.confirm.title")
         return inner(heading, heading,
                      be_site.confirm(o, prices[lang], back_link(o), ready, error, lang,
                                      action=f"{MARKET.confirm_path(oid, token)}/paiement")
                      + site.checkout_beacon(oid, "be"),
-                     lang, eyebrow=t("Étape 2 sur 3", "Stap 2 van 3", "Step 2 of 3"), map_assets=True,
+                     lang, eyebrow=t("order.confirm.step"), map_assets=True,
                      here=private_alt(MARKET.confirm_path(oid, token)))
 
     def consent_error(o: dict) -> str:
-        return tx(lang_of(o.get("lang")))(
-            "Pour recevoir le relevé immédiatement, cochez la case : la fourniture immédiate met fin au droit de "
-            "rétractation.", "Vink het vakje aan om het rapport meteen te krijgen: de onmiddellijke levering beëindigt "
-            "het herroepingsrecht.", "To receive the report now, tick the box: immediate delivery ends the right of "
-            "withdrawal.")
+        return components_words(lang_of(o.get("lang")))("order.consent_error")
 
     def payment_unavailable(request: Request, o: dict) -> HTMLResponse:
         lang = lang_of(o.get("lang"))
-        t = tx(lang)
-        return inner(t("Paiement indisponible", "Betalen niet beschikbaar", "Payment unavailable"),
-                     t("Le paiement est momentanément indisponible", "Betalen is momenteel niet mogelijk",
-                       "Payment is unavailable right now"),
-                     '<div class="panel"><p class="err">'
-                     + t("La page de paiement n'a pas pu s'ouvrir. Rien n'a été débité. Réessayez dans une minute.",
-                         "De betaalpagina kon niet openen. Er werd niets aangerekend. Probeer het over een minuut "
-                         "opnieuw.", "The payment page couldn't open. Nothing was charged. Try again in a minute.")
-                     + f'</p><div class="actions"><a class="btn btn-navy" href="{MARKET.confirm_path(o["id"], o["token"])}">'
-                     + t("Réessayer", "Opnieuw proberen", "Try again") + '</a></div></div>', lang)
+        title, panel = order_ui.unavailable(lang, MARKET.confirm_path(o["id"], o["token"]))
+        return inner(title, title, panel, lang)
 
     def status_page(request: Request, o: dict, state: str, paid: str) -> HTMLResponse:
         oid, token = o["id"], o["token"]
         lang = order_lang(o, request)
-        t = tx(lang)
+        t = components_words(lang)
         d = o["loss_date"]
-        where = (f'<p class="lede" style="margin:-6px 0 22px">{escape(o["matched_address"] or o["address"])} · '
-                 f'{d[8:10]}/{d[5:7]}/{d[:4]}</p>')
-
-        def show(title, kind, head, text, refresh=None):
-            return inner(title, t("Votre relevé météo", "Uw weerrapport", "Your weather report"),
-                         where + f'<div class="panel">{site.status_block(kind, head, text)}</div>{paid}', lang,
-                         refresh=refresh, eyebrow=t("Étape 3 sur 3", "Stap 3 van 3", "Step 3 of 3"),
-                         here=private_alt(MARKET.status_path(oid, token)))
-
-        email = escape(o["email"])
-        if state in ("wait_pay", "building"):
-            h, x = be_site.status_text(state, lang)
-            return show(h, "wait", h, x.format(email=email), refresh=5)
-        if state == "ready":
-            sent = {"sent": t(f" Une copie a été envoyée à {email}.", f" Een kopie werd verstuurd naar {email}.",
-                              f" A copy was sent to {email}."),
-                    None: t(f" Nous envoyons une copie à {email}.", f" We sturen een kopie naar {email}.",
-                            f" We are sending a copy to {email}.")}.get(o["email_status"], "")
-            ready = t("Votre relevé est prêt", "Uw rapport is klaar", "Your report is ready")
-            return show(ready, "ok", ready,
-                        f'<p>{t("Référence", "Referentie", "Reference")} <span class="rid">{o["report_id"]}</span></p>'
-                        f'<div class="actions"><a class="btn btn-amber" href="/orders/{oid}/{token}/report.pdf">'
-                        f'{t("Télécharger le PDF", "Pdf downloaden", "Download the PDF")}</a></div>'
-                        f'<p class="fine">{t("Ajoutez cette page à vos favoris pour le retélécharger.", "Bewaar deze pagina bij uw favorieten om het opnieuw te downloaden.", "Bookmark this page to download it again.")}{sent}</p>')
-        h, x = be_site.status_text(state, lang)
-        return show(h, "bad", h, x.format(email=email))
+        where = f'{escape(o["matched_address"] or o["address"])} · {d[8:10]}/{d[5:7]}/{d[:4]}'
+        building = be_site.status_text("building", lang)[1].format(email=escape(o["email"]))
+        title, panel, refresh = order_ui.status(lang, o, state, building, where)
+        return inner(title, t("order.status.heading"), panel + paid, lang, refresh=refresh, eyebrow=t("order.status.step"),
+                     here=private_alt(MARKET.status_path(oid, token)))
 
     orders.register(app, ctx, MARKET, orders.OrderPages(
         confirm=confirm_page, status=status_page, unavailable=payment_unavailable, checkout_path="paiement",

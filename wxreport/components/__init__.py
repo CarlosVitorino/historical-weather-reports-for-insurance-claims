@@ -2,6 +2,7 @@
 countries differ a little, the component takes an option for it, never a second copy in the country's package.
 
     shell      the header (menus, Order button, region picker, phone menu) and the footer of every page
+    order      the order steps: form, the page around it, confirm and pay, status, payment unavailable
     now        the "right now" block that opens a storm page, with the page's one offer
     storm      breadcrumb, figures, a town's storm days (day card and list)
 

@@ -17,7 +17,10 @@ OWNED = {
     "components/now.py": (("st-now", "st-hook", "st-do", "st-warn", "st-own", "st-facts"),
                           ("shell", "hook_box", "advice_box", "warn_list")),
     "components/shell.py": (("mnav", "ndrop", "rg-"), ("dropdown", "region_switch", "region_menu", "NAV_SCRIPT")),
+    "components/order.py": (("stepper", "form-card", "includes", "consent"), ()),
 }
+# The multi-day report is a product sold in every market: its pages follow the same rule.
+SOURCES = [*MARKETS.rglob("*.py"), *(MARKETS.parent / "multiday").rglob("*.py")]
 NOW = datetime(2027, 1, 1, 18, 0, tzinfo=timezone.utc)
 PLANO = next(c for c in CITIES.values() if c.label == "Plano, TX")
 ARLON = next(t for t in be_storms.TOWNS if t.en == "Arlon")
@@ -28,8 +31,9 @@ def text(html: str) -> str:
 
 
 def test_no_country_draws_a_shared_part():
-    for path in MARKETS.rglob("*.py"):
+    for path in SOURCES:
         src = path.read_text()
+        assert 'id="confirm-map"' not in src and "status_block" not in src, f"{path}: draws an order step (components/order.py)"
         for component, (marks, parts) in OWNED.items():
             for m in marks:
                 assert f'class="{m}' not in src and f"class='{m}" not in src, f"{path}: draws {m}, which {component} owns"
@@ -88,3 +92,22 @@ def test_every_country_has_the_same_header_and_footer():
         # every other country is linked from every footer
         assert sum(f'href="{home}"' in html for home in ("/", "/fr", "/be")) >= 2, name
     assert 'href="/be/en" hreflang="en"' in footers["be-nl"] and 'href="/fr" hreflang="fr"' in footers["fr-en"]
+
+
+def test_every_order_page_is_the_shared_one(tmp_path):
+    """The order form, confirm page and status page: the same parts in every country, language and product."""
+    from wxreport.markets.be import site as be_site
+    from wxreport.markets.fr import site as fr_site
+    from wxreport.markets.us import site as us_site
+    forms = {"us": us_site.order_page(us_site.order_form({})), "fr": fr_site.order_page(fr_site.order_form({}), "14,99 €"),
+             "be-nl": be_site.order_page(be_site.order_form({}, lang="nl"), "14,99 €", "nl")}
+    for name, html in forms.items():
+        assert html.count('<li') >= 7 and 'class="stepper"' in html and 'id="order-form"' in html and 'id="coords"' in html, name
+    assert "1 · Adres en datum" in forms["be-nl"] and 'name="report_lang"' in forms["be-nl"] and 'name="type"' in forms["fr"]
+    o = {"id": "x", "token": "y", "loss_date": "2026-12-31", "lat": None, "lon": None, "site_lat": 48.4, "site_lon": -4.5,
+         "matched_address": "1 Rue X, Brest", "address": "", "county": "Finistère", "email": "a@b.fr", "report_type": "fr-tempete"}
+    fr = fr_site.confirm(o, "14,99 €", "x", "y", "/back", True, lang="fr")
+    be = be_site.confirm(o | {"report_type": "be-nl"}, "14,99 €", "/back", True, lang="nl", action="/pay")
+    for html in (fr, be):
+        assert 'class="consent"' in html and "Creem" in html and 'id="confirm-map"' in html
+    assert "L221-28" in fr and "VI.53" in be and "Bestellen en betalen 14,99 €" in be

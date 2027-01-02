@@ -1,6 +1,5 @@
 """The US pages: home, order form, report and guide indexes, and the header, menu and footer of the US site."""
 import json
-from datetime import date, timedelta
 from html import escape
 
 from ... import BRAND, SUPPORT_EMAIL
@@ -13,8 +12,8 @@ from .report_pages import CARDS as REPORT_CARDS, MENU as REPORT_MENU, SPECS as R
 from .reporttypes import TYPES, get as report_type
 from ...assets import STATIC, asset
 from ... import site
+from ...components import order
 from ...components.shell import Foot, Link, Menu, footer, header
-from ...site import PIN_ICON
 
 SAMPLE_PAGE1 = json.loads((STATIC / "site-map.json").read_text())   # built from the sample report's page 1
 
@@ -63,38 +62,17 @@ FOOTER = footer(Foot(
     fine="Payments processed by Creem, our merchant of record"), "us", "en")
 
 
-def order_form(v: dict, error: str = "", ask_coords: bool = False, title: str = "") -> str:
-    g = lambda k: escape(str(v.get(k) or ""), quote=True)  # noqa: E731
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    show_coords = ask_coords or bool(v.get("lat"))
-    err = f'<p class="err" role="alert">{escape(error)}</p>' if error else ""
-    head = f"<h3>{escape(title)}</h3>" if title else ""
+def order_form(v: dict, error: str = "", ask_coords: bool = False) -> str:
+    """The shared order form (components/order.py) with the claim type's own labels and, for an accident, the time."""
     kind = report_type(v.get("type"))
-    time_field = (f'<label>{kind.time_label}<input type="time" name="event_time" required '
-                  f'value="{g("event_time")}"></label></div><div class="fld-time">' if kind.time_label else "")
-    return f"""<div class="form-card" id="order">{head}{err}
-<form method="post" action="/order" id="order-form" novalidate>
-<input type="hidden" name="type" value="{kind.slug}">
-<label for="address" style="margin-top:0">{kind.place_label}</label>
-<div class="ac"><input id="address" name="address" autocomplete="off" value="{g('address')}" role="combobox"
- aria-autocomplete="list" aria-expanded="false" aria-controls="ac-list" placeholder="Start typing an address">
-<ul id="ac-list" role="listbox" hidden></ul></div>
-<p class="fine" id="addr-hint" aria-live="polite"></p>
-<div id="map-wrap" hidden><div class="locate"><span class="fine" style="margin:0">Or click the map. The address and
-the pin stay in sync.</span><span class="pinned" id="pinned">{PIN_ICON}<span>Pinned</span></span></div>
-<div id="map"></div><p class="fine" id="map-note" aria-live="polite">Type the address above or click the property on
-the map.</p></div>
-<div id="coords" class="row2" {"" if show_coords else "hidden"}><label>Latitude<input name="lat" id="lat" inputmode="decimal"
- value="{g('lat')}" placeholder="39.16955"></label><label>Longitude<input name="lon" id="lon" inputmode="decimal"
- value="{g('lon')}" placeholder="-86.53493"></label></div>
-<div class="row2"><label>{kind.date_label}<input type="date" name="loss_date" required min="{MIN_DATE.isoformat()}"
-max="{yesterday}" value="{g('loss_date')}"></label>{time_field}
-<label>Email for delivery<input type="email" name="email" required autocomplete="email" value="{g('email')}"
-placeholder="you@company.com"></label></div>
-<button class="btn btn-amber btn-block" type="submit">Continue</button>
-<p class="fine">Any US address, dates of loss from {MIN_DATE.year} to yesterday. Next you'll see the exact location
-before paying {PRICE}.</p>
-</form></div>"""
+    g = escape(str(v.get("event_time") or ""), quote=True)
+    time_field = (f'<label>{kind.time_label}<input type="time" name="event_time" required value="{g}"></label>'
+                  if kind.time_label else "")
+    return order.form("en", order.Form(
+        action="/order", min_date=MIN_DATE, lat_ph="39.16955", lon_ph="-86.53493", place_label=kind.place_label,
+        date_label=kind.date_label, beside=time_field, hidden=f'<input type="hidden" name="type" value="{kind.slug}">',
+        fine=f"Any US address, dates of loss from {MIN_DATE.year} to yesterday. Next you'll see the exact location "
+             f"before paying {PRICE}."), v, error, ask_coords)
 
 
 def landing() -> str:
@@ -248,13 +226,7 @@ def order_page(form: str, kind: str | None = None) -> str:
             f"{rt.name} report. Enter the address or place a pin on the map, then the date.")
     items = (["Station measurements", "Warning-area check", "Storm reports and hail", "PDF in about a minute"] if plain
              else ["Chart and key facts", "Warnings for the location", "Sources and limits", "PDF in about a minute"])
-    includes = "".join(f"<li>{x}</li>" for x in items)
-    return f"""<div class="page page-form order-wrap"><ol class="stepper"><li class="on">1 · Location and date</li>
-<li>2 · Confirm and pay</li><li>3 · Download</li></ol>
-<h1>{"Where and when was the loss?" if plain else "Where and when did it happen?"}</h1>
-<p class="lede">{lede}</p>
-{form}
-<ul class="includes">{includes}</ul></div>"""
+    return order.page("en", form, "Where and when was the loss?" if plain else "Where and when did it happen?", lede, items)
 
 
 def article(page, related: list, extra: str = "") -> str:

@@ -156,17 +156,10 @@ MESSAGES = {
     "r.src.address": "Adressenregister van het gewest",
     "r.src.credit": "Gegevens: © KMI / IRM / RMI, opendata.meteo.be, licentie CC BY 4.0. De waarden zijn ongewijzigd "
                     "overgenomen; km/u is omgerekend uit de gepubliceerde m/s (× 3,6) en afgerond.",
-    "p.status.wait_pay.title": "Wachten op de betaling…",
-    "p.status.wait_pay.body": "<p class=\"fine\">Deze pagina werkt zichzelf bij. Hebt u de betaalpagina gesloten "
-                              "zonder te betalen, dan is er niets aangerekend.</p>",
     "p.status.building.title": "Betaling ontvangen — uw rapport wordt gemaakt",
     "p.status.building.body": "<p>De KMI-stations rond uw adres worden gelezen. Ongeveer een minuut.</p><p "
                               "class=\"fine\">Deze pagina werkt zichzelf bij, en we sturen het rapport naar "
                               "{email}.</p>",
-    "p.status.refunded.title": "Deze bestelling werd terugbetaald",
-    "p.status.refunded.body": "",
-    "p.status.failed.title": "Uw betaling is veilig, maar er liep iets mis met het rapport",
-    "p.status.failed.body": "<p>We zijn verwittigd en sturen het rapport of een terugbetaling naar {email}.</p>",
 
     # -- the "right now" block on the storm pages (live.py; drawn by components/now.py) -----------------------
     'now.area.parts': 'Een deel van België',
@@ -250,4 +243,14 @@ MESSAGES = {
     'foot.privacy': 'Privacy',
     'foot.legal': 'Wettelijke vermeldingen',
     'foot.fine': 'Weergegevens: KMI, opendata.meteo.be (CC BY 4.0) · Betaling via Creem, onze wederverkoper',
+    # -- the order steps (site.py, web.py; drawn by components/order.py) ---------------------------------------
+    'order.place': 'Adres van het pand',
+    'order.fine': 'Elk adres in België, data van {year} tot gisteren. U ziet de exacte locatie voor u betaalt.',
+    'order.heading': 'Waar en wanneer gebeurde de schade?',
+    'order.lede': 'Geef het adres van het pand of plaats een punt op de kaart, en dan de datum van de schade. {price} per rapport, incl. btw.',
+    'order.includes': 'Dichtstbijzijnde station tegenover {kmh} km/u\nKaart van alle stations in de buurt\n10-minutenmetingen van het KMI\nPdf in een minuut',
+    'order.how': 'adres gevonden in de gewestelijke adresregisters',
+    'order.report': 'Windstoten, wind, neerslag en temperatuur van de dag, de dag ervoor en erna; in het {language}',
+    'order.date_row': 'Datum van de schade',
+    'order.consent': 'Ik vraag om het rapport meteen te leveren en erken dat ik mijn herroepingsrecht van 14 dagen verlies zodra het rapport geleverd is (artikel VI.53, 13°, van het Wetboek van economisch recht).',
 }

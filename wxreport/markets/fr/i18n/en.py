@@ -8,17 +8,10 @@ MESSAGES = {
     'kind.gel': 'Frost, snow, frozen pipes',
     'kind.route': 'Road accident (ice, fog, rain)',
     'kind.autre': 'Other, or not sure',
-    'status.wait_pay.title': 'Waiting for payment…',
-    'status.wait_pay.body': '<p class="fine">This page updates by itself. If you closed the payment page without '
-                            'paying, nothing was charged.</p>',
     'status.building.title': 'Payment received — building your report',
     'status.building.body': '<p>Reading the Météo-France station files around your address. About a minute, '
                             "sometimes more if the département's files must be downloaded first.</p><p "
                             'class="fine">This page updates by itself, and we email the report to {email}.</p>',
-    'status.refunded.title': 'This order was refunded',
-    'status.refunded.body': '',
-    'status.failed.title': 'Your payment is safe, but the report ran into a problem',
-    'status.failed.body': '<p>We have been alerted and will send the report or a refund to {email}.</p>',
     'colour.3': 'orange',
     'colour.4': 'red',
     'storms.period.30d': 'Last 30 days',
@@ -94,4 +87,17 @@ MESSAGES = {
     'foot.privacy': 'Privacy',
     'foot.legal': 'Legal notice',
     'foot.fine': 'Payments processed by Creem, our merchant of record',
+    # -- the order steps (site.py, web.py; drawn by components/order.py) ---------------------------------------
+    'order.place': 'Property address',
+    'order.type': 'Type of claim',
+    'order.type_note': 'It only decides what page 1 shows first: every report holds all the measurements (wind, rain, thunderstorms and hail, frost and snow, fog, warnings).',
+    'order.fine': 'Mainland France and Corsica, dates from {year} to yesterday. You see the exact location before paying. The report is in French, the language your insurer reads.',
+    'order.heading': 'Where and when did the loss happen?',
+    'order.lede': "Enter the property's address in France or place a pin on the map, then the date of loss. {price} per report.",
+    'order.includes': 'Wind, rain, hail, frost, fog\nRain at the address, hour by hour\nMétéo-France warnings\nPDF in about a minute',
+    'order.how': 'address found in the national address database',
+    'order.report': 'Every measurement of the day; first: {kind} (report in French)',
+    'order.date_row': 'Date of loss',
+    'order.consent': 'I ask for the report to be delivered immediately and I acknowledge that I lose my 14-day right of withdrawal once it is delivered (article L221-28 of the French Consumer Code).',
+    'order.ready_note': 'The report is in French, for your insurer.',
 }

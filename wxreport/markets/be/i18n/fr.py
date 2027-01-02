@@ -147,17 +147,10 @@ MESSAGES = {
     "r.src.credit": "Données : © IRM / KMI / RMI, opendata.meteo.be, licence CC BY 4.0. Les valeurs sont "
                     "reprises sans modification ; les km/h sont convertis depuis les m/s publiés (× 3,6) et "
                     "arrondis.",
-    "p.status.wait_pay.title": "En attente du paiement…",
-    "p.status.wait_pay.body": "<p class=\"fine\">Cette page se met à jour toute seule. Si vous avez fermé la page de "
-                              "paiement sans payer, rien n'a été débité.</p>",
     "p.status.building.title": "Paiement reçu — production du relevé",
     "p.status.building.body": "<p>Lecture des stations de l'IRM autour de votre adresse. Une minute environ.</p><p "
                               "class=\"fine\">Cette page se met à jour toute seule, et nous vous envoyons le relevé à "
                               "{email}.</p>",
-    "p.status.refunded.title": "Cette commande a été remboursée",
-    "p.status.refunded.body": "",
-    "p.status.failed.title": "Votre paiement est en sécurité, mais le relevé a rencontré un problème",
-    "p.status.failed.body": "<p>Nous sommes prévenus et vous enverrons le relevé ou un remboursement à {email}.</p>",
 
     # -- the "right now" block on the storm pages (live.py; drawn by components/now.py) -----------------------
     'now.area.parts': 'Une partie de la Belgique',
@@ -241,4 +234,14 @@ MESSAGES = {
     'foot.privacy': 'Confidentialité',
     'foot.legal': 'Mentions légales',
     'foot.fine': 'Données météo : IRM, opendata.meteo.be (CC BY 4.0) · Paiement géré par Creem, notre revendeur',
+    # -- the order steps (site.py, web.py; drawn by components/order.py) ---------------------------------------
+    'order.place': 'Adresse du bien',
+    'order.fine': "Toute adresse en Belgique, dates depuis {year} jusqu'à hier. Vous verrez l'emplacement exact avant de payer.",
+    'order.heading': 'Où et quand le sinistre a-t-il eu lieu ?',
+    'order.lede': "Indiquez l'adresse du bien ou placez un point sur la carte, puis la date du sinistre. {price} le relevé, TVA comprise.",
+    'order.includes': "Station la plus proche face aux {kmh} km/h\nCarte de toutes les stations voisines\nMesures de 10 minutes de l'IRM\nPDF en une minute",
+    'order.how': "adresse trouvée dans les registres d'adresses régionaux",
+    'order.report': 'Rafales, vent, pluie et température de la journée, veille et lendemain ; en {language}',
+    'order.date_row': 'Date du sinistre',
+    'order.consent': "Je demande la fourniture immédiate du relevé et je reconnais perdre mon droit de rétractation de 14 jours dès que le relevé m'est livré (article VI.53, 13°, du Code de droit économique).",
 }

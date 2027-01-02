@@ -8,18 +8,11 @@ MESSAGES = {
     'kind.gel': 'Gel, neige, canalisations gelées',
     'kind.route': 'Accident de la route (verglas, brouillard, pluie)',
     'kind.autre': 'Autre, ou je ne sais pas',
-    'status.wait_pay.title': 'En attente du paiement…',
-    'status.wait_pay.body': '<p class="fine">Cette page se met à jour toute seule. Si vous avez fermé la page de '
-                            "paiement sans payer, rien n'a été débité.</p>",
     'status.building.title': 'Paiement reçu — production du relevé',
     'status.building.body': '<p>Lecture des fichiers de stations Météo-France autour de votre adresse. Une minute '
                             'environ, parfois plus si les fichiers du département doivent être téléchargés.</p><p '
                             'class="fine">Cette page se met à jour toute seule, et nous vous envoyons le relevé à '
                             '{email}.</p>',
-    'status.refunded.title': 'Cette commande a été remboursée',
-    'status.refunded.body': '',
-    'status.failed.title': 'Votre paiement est en sécurité, mais le relevé a rencontré un problème',
-    'status.failed.body': '<p>Nous sommes prévenus et vous enverrons le relevé ou un remboursement à {email}.</p>',
     'colour.3': 'orange',
     'colour.4': 'rouge',
     'storms.period.30d': '30 derniers jours',
@@ -95,4 +88,17 @@ MESSAGES = {
     'foot.privacy': 'Confidentialité',
     'foot.legal': 'Mentions légales',
     'foot.fine': 'Paiement géré par Creem, notre revendeur (merchant of record)',
+    # -- the order steps (site.py, web.py; drawn by components/order.py) ---------------------------------------
+    'order.place': 'Adresse du bien',
+    'order.type': 'Type de sinistre',
+    'order.type_note': 'Il décide seulement de ce que la première page montre en premier : chaque relevé contient toutes les mesures (vent, pluie, orage et grêle, gel et neige, brouillard, vigilances).',
+    'order.fine': "France métropolitaine et Corse, dates depuis {year} jusqu'à hier. Vous verrez l'emplacement exact avant de payer.",
+    'order.heading': 'Où et quand le sinistre a-t-il eu lieu ?',
+    'order.lede': "Indiquez l'adresse du bien ou placez un point sur la carte, puis la date du sinistre. {price} le relevé.",
+    'order.includes': "Vent, pluie, grêle, gel, brouillard\nPluie à l'adresse heure par heure\nVigilances Météo-France\nPDF en une minute",
+    'order.how': 'adresse trouvée dans la Base Adresse Nationale',
+    'order.report': 'Toutes les mesures de la journée ; en premier : {kind}',
+    'order.date_row': 'Date du sinistre',
+    'order.consent': "Je demande la fourniture immédiate du relevé et je reconnais perdre mon droit de rétractation de 14 jours dès que le relevé m'est livré (article L221-28 du Code de la consommation).",
+    'order.ready_note': '',
 }

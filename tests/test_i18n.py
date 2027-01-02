@@ -57,7 +57,7 @@ def test_france_reads_its_words_from_the_catalogs():
     assert kind_label("eau", "en") == "Rain, water damage, flooding"
     title, body = site.status_text("building", "en")
     assert title.startswith("Payment received") and "{email}" in body
-    assert site.status_text("wait_pay")[0] == "En attente du paiement…"
+    assert site.status_text("building")[0].startswith("Paiement reçu")
     assert storm_pages.colour(4) == "rouge" and storm_pages.colour(4, "en") == "red"
     labels = storm_pages.filter_labels("kind", storm_pages.KINDS, "en")
     assert labels["vent"] == f"Gusts {storm_pages.STORM_KMH} km/h+"

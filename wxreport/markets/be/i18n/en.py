@@ -153,17 +153,10 @@ MESSAGES = {
     "r.src.address": "Regional address register",
     "r.src.credit": "Data: © RMI / KMI / IRM, opendata.meteo.be, CC BY 4.0 licence. Values are used unchanged; km/h "
                     "are converted from the published m/s (× 3.6) and rounded.",
-    "p.status.wait_pay.title": "Waiting for payment…",
-    "p.status.wait_pay.body": "<p class=\"fine\">This page updates by itself. If you closed the payment page without "
-                              "paying, nothing was charged.</p>",
     "p.status.building.title": "Payment received — building your report",
     "p.status.building.body": "<p>Reading the RMI stations around your address. About a minute.</p><p "
                               "class=\"fine\">This page updates by itself, and we are sending the report to "
                               "{email}.</p>",
-    "p.status.refunded.title": "This order was refunded",
-    "p.status.refunded.body": "",
-    "p.status.failed.title": "Your payment is safe, but the report ran into a problem",
-    "p.status.failed.body": "<p>We have been alerted and will send the report or a refund to {email}.</p>",
 
     # -- the "right now" block on the storm pages (live.py; drawn by components/now.py) -----------------------
     'now.area.parts': 'Parts of Belgium',
@@ -247,4 +240,14 @@ MESSAGES = {
     'foot.privacy': 'Privacy',
     'foot.legal': 'Legal notice',
     'foot.fine': 'Weather data: RMI, opendata.meteo.be (CC BY 4.0) · Payments processed by Creem, our merchant of record',
+    # -- the order steps (site.py, web.py; drawn by components/order.py) ---------------------------------------
+    'order.place': 'Property address',
+    'order.fine': 'Any address in Belgium, dates from {year} to yesterday. You see the exact location before paying.',
+    'order.heading': 'Where and when did the loss happen?',
+    'order.lede': "Enter the property's address in Belgium or place a pin on the map, then the date of loss. {price} per report, incl. VAT.",
+    'order.includes': "Nearest station against {kmh} km/h\nMap of every nearby station\nThe RMI's 10-minute readings\nPDF in about a minute",
+    'order.how': 'address found in the regional address registers',
+    'order.report': 'Gusts, wind, rain and temperature for the day, the day before and after; in {language}',
+    'order.date_row': 'Date of loss',
+    'order.consent': 'I ask for the report to be delivered immediately and I acknowledge that I lose my 14-day right of withdrawal once it is delivered (article VI.53, 13° of the Belgian Code of Economic Law).',
 }

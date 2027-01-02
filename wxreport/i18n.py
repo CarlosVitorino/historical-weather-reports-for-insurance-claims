@@ -38,7 +38,9 @@ class Messages:
         chain = [self.tables[k] for k in dict.fromkeys((lang, lang.split("-")[0], self.default)) if k in self.tables]
 
         def t(key: str, **fields) -> str:
-            text = next(tb[key] for tb in chain if key in tb)
+            text = next((tb[key] for tb in chain if key in tb), None)
+            if text is None:
+                raise KeyError(f"no word {key!r} for {lang!r}")
             return text.format(**fields) if fields else text
         return t
 

@@ -73,7 +73,7 @@ def test_purchase_path_end_to_end(env):
 
     oid, token = place_order(client)
     r = client.get(f"/order/{oid}/{token}")
-    assert "401 N COLLEGE AVE, BLOOMINGTON, IN, 47404" in r.text and "Pay $9.99" in r.text
+    assert "401 N COLLEGE AVE, BLOOMINGTON, IN, 47404" in r.text and "Order and pay $9.99" in r.text
 
     r = client.post(f"/order/{oid}/{token}/checkout", follow_redirects=False)
     assert r.headers["location"] == "https://checkout.creem.test/ch_1"
@@ -188,7 +188,7 @@ def test_landing_hook_and_order_page(env):
     assert 'id="order-form"' not in html
     order = client.get("/order?address=401+N+College+Ave").text
     for needle in ['id="order-form"', 'role="combobox"', "/static/order.js", 'value="401 N College Ave"',
-                   "1 · Location and date"]:
+                   "1 · Address and date"]:
         assert needle in order, needle
     assert app.state.store.stats(None)["counts"]["order_view"][0] == 1
 
@@ -370,7 +370,7 @@ def test_pin_order_skips_county_lookup_and_rejects_points_outside_the_us(env, mo
     o = app.state.store.get(r.headers["location"].split("/")[2])
     assert o["county"] is None and o["site_lat"] == 33.03976
     page = client.get(r.headers["location"]).text
-    assert "None" not in page and "map pin at 33.03976, -96.64529" in page
+    assert "None" not in page and "map pin 33.03976, -96.64529" in page
 
     r = client.post("/order", data={"address": "Toronto", "lat": "43.65", "lon": "-79.38", "loss_date": DAY,
                                     "email": "a@b.co"})
