@@ -226,16 +226,25 @@ window.weReadDay = function (text, locale) {
       if (i < steps.length - 1) i++;
     }
     tick();
-    var timer = setInterval(tick, 2500);
+    var timer = setInterval(tick, 2500), t0 = Date.now(), done = false;
+    // A visitor who leaves while the answer loads: check_left_waiting, with how long they waited (analytics.js
+    // buckets it). Sent once, when the page is hidden (the only moment a phone reliably tells).
+    document.addEventListener("visibilitychange", function () {
+      if (done || document.visibilityState !== "hidden" || !window.weTrack) return;
+      done = true;
+      weTrack("check_left_waiting", { waited: window.weBucket ? weBucket((Date.now() - t0) / 1000) : "" });
+    });
     fetch(box.getAttribute("data-load"), { headers: { "Accept": "text/html" } }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.text();
     }).then(function (html) {
-      clearInterval(timer); box.innerHTML = html; box.removeAttribute("aria-busy");
+      done = true; clearInterval(timer); box.innerHTML = html; box.removeAttribute("aria-busy");
       var buy = box.querySelector("[data-check-order]");
       if (window.weTrack) weTrack("check_result", { level: buy ? buy.getAttribute("data-level") || "none" :
-        box.querySelector("form[data-notify]") ? "pending" : "none" });
+        box.querySelector("form[data-notify]") ? "pending" : "none",
+        waited: window.weBucket ? weBucket((Date.now() - t0) / 1000) : "" });
     }).catch(function () {
+      done = true;
       if (window.weTrack) weTrack("check_result", { level: "error" });
       clearInterval(timer);
       box.innerHTML = '<p class="err" role="alert"></p>';
@@ -369,4 +378,44 @@ window.weReadDay = function (text, locale) {
   function init() { Array.prototype.forEach.call(document.querySelectorAll("form.qc"), setup); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
   if ("MutationObserver" in window) new MutationObserver(init).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+/* Why a visitor doesn't order, and whether they saw the offer (the result page, built in or loaded):
+   check_why      one tap on the question under the answer (check.result_page): why: curious | no_damage | price |
+                  official | later | other, level: the answer's level. Once a page.
+   check_offer    the report button under the answer came into view, once a page (level).
+   Both carry fixed words only. */
+(function () {
+  "use strict";
+  var seen = false;
+  function watch() {
+    if (seen || !("IntersectionObserver" in window)) return;
+    var buy = document.querySelector(".vr-buy [data-check-order], .vr-claim [data-check-order]");
+    if (!buy) return;
+    var io = new IntersectionObserver(function (es) {
+      if (seen || !es.some(function (e) { return e.isIntersecting; })) return;
+      seen = true; io.disconnect();
+      if (window.weTrack) weTrack("check_offer", { level: buy.getAttribute("data-level") || "" });
+    });
+    io.observe(buy);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".vr-why [data-why]");
+    if (!b) return;
+    var box = b.closest(".vr-why");
+    if (box.dataset.sent) return;
+    box.dataset.sent = "1";
+    Array.prototype.forEach.call(box.querySelectorAll("[data-why]"), function (x) {
+      x.disabled = true; x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    var done = box.querySelector(".vr-why-done");
+    if (done) done.hidden = false;
+    if (window.weTrack) weTrack("check_why", { why: b.getAttribute("data-why"), level: box.getAttribute("data-level") || "" });
+  });
+  function init() {
+    watch();
+    var body = document.querySelector(".vr-body[data-load]");
+    if (body && "MutationObserver" in window) new MutationObserver(watch).observe(body, { childList: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

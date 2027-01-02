@@ -363,7 +363,7 @@ def register(app: FastAPI, ctx) -> None:
 
         def answer(address_or_none):
             r = us_check.us_result(storm_db, flat, flon, tz, day, label, kind)
-            store.log("check", request.state.vid, market="us", level=r.level)
+            store.log("check", request.state.vid, market="us", level=r.level, **({"slow": True} if r.slow else {}))
             oq = {"address": label, "loss_date": day.isoformat(), "lat": f"{flat:.6f}", "lon": f"{flon:.6f}",
                   "from": "check"}
             if kind:

@@ -6,14 +6,17 @@ publishes one file per station and year (tens of MB for a busy airport), so:
 * the three days of one station are extracted once and kept (a few kB), so every other check near that station on
   those days reads only the extract. An extract of a day older than SETTLED_DAYS is never refreshed.
 
-The first check around a place and date takes some seconds; the page shows a progress state meanwhile
-(static/check.js). The free check covers dates from FREE_FROM; the report itself goes back further.
+The first check around a place and date has to download those year files, which can take minutes for a busy area
+in the current year. A visitor waits at most WAIT_S (stations_within): past that the answer is given from the storm
+reports alone while the download goes on in the background, so the next check there is instant. The page shows a
+progress state meanwhile (static/check.js). The free check covers dates from FREE_FROM; the report itself goes back further.
 """
 import logging
 import os
 import threading
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -32,7 +35,9 @@ RADIUS_MI = 30.0
 FRESH_H = 12              # a year file still being written is downloaded again after this
 LIST_FRESH_DAYS = 30
 SETTLED_DAYS = 10         # GHCNh adds late reports for a few days; after this an extract is final
+WAIT_S = 8                # the longest a visitor waits for the station measurements (stations_within)
 _locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="free-check")
 
 
 def cache_dir() -> Path:
@@ -174,3 +179,17 @@ def day_of(sd: ghcnh.StationDay, d: LocalDay) -> ghcnh.StationDay:
     return ghcnh.StationDay(sd.station, [o for o in edge if o.t < d.end_utc], edge=edge)
 
 
+
+
+def stations_within(lat: float, lon: float, tz: str, day: date, wait: float | None = None
+                    ) -> tuple[list[ghcnh.StationDay] | None, bool]:
+    """stations(), waiting at most `wait` seconds (WAIT_S): (stations, False) when read in time, ([], True) when still
+    downloading (the download goes on and fills the cache), (None, False) when GHCNh can't be read at all."""
+    job = _pool.submit(stations, lat, lon, tz, day)
+    try:
+        return job.result(timeout=WAIT_S if wait is None else wait), False
+    except FutureTimeout:
+        log.info("free check: stations near %.2f,%.2f still downloading after %ss", lat, lon, wait or WAIT_S)
+        return [], True
+    except SourceUnavailable:
+        return None, False

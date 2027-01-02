@@ -7,7 +7,14 @@
    Events are fixed words, never anything a visitor typed. The funnel, in order (each carries market: us | fr | be):
      check_submit   the free check form is sent (passed check.js's checks)   where: hero | storm_card | storm_page | guide | page | result
      check_blocked  the free check form was refused, with the reason shown   why: address | date | format | future | past
-     check_result   a free check answer is shown     level: storm | wind | calm | none | pending | error   (here or check.js)
+     check_result   a free check answer is shown     level: storm | wind | calm | none | pending | error   (here or check.js),
+                    waited (when it loaded after the page)
+   Every check_* event sent from a result page also carries age: how long ago the checked day was (0-2d | 3-7d |
+   8-30d | 31-365d | >1y), from the page's own date, never the date itself.
+     check_left_waiting  the visitor left while the answer was loading   waited: <3s | 3-10s | 10-30s | 30-60s | >60s
+     check_offer    the report button under the answer came into view    level   (check.js)
+     check_why      the one-tap "why not order today?" answer   why: curious | no_damage | price | official | later |
+                    other, level   (check.js)
      check_order    the report button on a free check result   level: storm | wind | calm | none, where: card | bar
      order_cta      a link to the order page        where: header | menu | hero | storm_card | storm_page | guide | page
      order_submit   the order form is sent           (pressed, not succeeded)
@@ -75,9 +82,23 @@
     return m ? m[1] : "us";
   }
 
+  // Seconds → a fixed bucket, so no exact timing leaves the browser.
+  window.weBucket = function (sec) {
+    return sec < 3 ? "<3s" : sec < 10 ? "3-10s" : sec < 30 ? "10-30s" : sec < 60 ? "30-60s" : ">60s";
+  };
+  // How long ago the checked day was, from ?date= on a result page (a bucket, never the date).
+  function age() {
+    var m = /[?&]date=(\d{4})-(\d{2})-(\d{2})/.exec(location.search);
+    if (!m) return "";
+    var days = Math.round((Date.now() - Date.UTC(+m[1], m[2] - 1, +m[3])) / 864e5);
+    return days <= 2 ? "0-2d" : days <= 7 ? "3-7d" : days <= 30 ? "8-30d" : days <= 365 ? "31-365d" : ">1y";
+  }
+
   window.weTrack = function (name, data) {
     data = data || {};
     if (!data.market) data.market = market();
+    if (/^check_/.test(name) && !data.age && age()) data.age = age();
+    for (var k in data) if (data[k] === "") delete data[k];
     if (window.umami && typeof window.umami.track === "function") window.umami.track(name, data);
   };
   var ORDER_PAGES = /^\/(order|fr\/commande|fr\/en\/order|be\/commande|be\/nl\/bestellen|be\/en\/order)$/;

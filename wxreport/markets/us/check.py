@@ -7,7 +7,6 @@ from math import cos, radians
 from zoneinfo import ZoneInfo
 
 from ...geo import bearing_deg, distance_mi
-from ...snapshot import SourceUnavailable
 from ...timewin import local_day
 from ...check import (INCH_EDGES, ROWS, Page, Result, Scale, Words, _iso, amount, band, box, check_href,
                       form)
@@ -146,11 +145,9 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     full = ("The full report reads the NOAA and NWS records directly: it covers any date from 2000 to yesterday.")
     if day < checkdata.FREE_FROM:
         return Result("none", f"The free check starts in {checkdata.FREE_FROM.year}.", full)
+    pending = False                     # the station files are still downloading: answer from the storm reports
     if sds is None:
-        try:
-            sds = checkdata.stations(lat, lon, tz, day)
-        except SourceUnavailable:
-            sds = None
+        sds, pending = checkdata.stations_within(lat, lon, tz, day)
     have_reports = db is not None and day >= US_HISTORY_FROM and bool(db.get_meta("synced"))
     span = [d for d in (day - timedelta(days=1), day, day + timedelta(days=1)) if d < today]
     reports = us_reports(db, lat, lon, tz, span[0], span[-1]) if have_reports else []
@@ -158,6 +155,9 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     s, w = by_day[day]
     near = [r for r in reports if r["day"] == day]
     if not w["stations"] and not have_reports:
+        if pending:
+            return Result("none", "The station measurements for this area are still loading.",
+                          "Check again in a minute: they will be ready. " + full, slow=True)
         if sds is None:
             return Result("none", "NOAA's station data isn't answering right now.",
                           "Please try again in a few minutes. " + full)
@@ -180,13 +180,14 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
     else:
         rep_tile = ("Storm reports", "None" if have_reports else "—",
                     f"within {US_RADIUS_MI} mi" if have_reports else "not checked for this date")
+    nothing = "in the full report" if pending else None
     tiles = [
         ("Temperatures", f'{w["tmin"]:.0f} / {w["tmax"]:.0f} °F' if w["t_st"] else "—",
-         "at the nearest station" if w["t_st"] else "no reading"),
+         "at the nearest station" if w["t_st"] else nothing or "no reading"),
         ("Precipitation", _inch(w) if w["p_st"] else "—",
-         "at the nearest station" if w["p_st"] else "no reading"),
+         "at the nearest station" if w["p_st"] else nothing or "no reading"),
         ("Strongest gust", f"{band(gust)} mph" if gst else "—",
-         "exact value and time in the report" if gst else "no gust reported"),
+         "exact value and time in the report" if gst else nothing or "no gust reported"),
         rep_tile]
     # The words are a verdict; the figures are rounded (see check.Result).
     prelim = (" These are preliminary reports; the reviewed NOAA record follows a few months later."
@@ -222,6 +223,10 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
                  "Snow fell near this address that day." if w["snow"] else
                  "It froze near this address that day.")
         lead = "The full report gives the temperature and precipitation hour by hour."
+    elif pending:
+        level, title = "calm", "No storm reports near this address that day."
+        lead = (f"No hail, wind or tornado reports within {US_RADIUS_MI} miles. The station measurements (gusts, rain, "
+                "temperatures) take longer to read for this area: they are in the full report.")
     else:
         level, title = "calm", "Nothing remarkable near this address that day."
         lead = ("" if not have_reports else f"No hail, wind or tornado reports within {US_RADIUS_MI} miles.")
@@ -231,7 +236,8 @@ def us_result(db, lat: float, lon: float, tz: str, day: date, address: str, kind
             for x in sorted(near, key=lambda x: x["mi"])[:2]]
     rows += [(_st(st), f"{st.distance_mi:.1f} mi from the address", "00 mph · 0:00 PM" if st.id in w["gust_ids"]
               else "00 °F · 0.00 in") for st in w["stations"]]
-    r = Result(level, title, text, tiles, days, rows[:ROWS], max(s["n"] + len(w["stations"]) - len(rows[:ROWS]), 0))
+    r = Result(level, title, text, tiles, days, rows[:ROWS], max(s["n"] + len(w["stations"]) - len(rows[:ROWS]), 0),
+               slow=pending)
     if gst:
         r.scale = Scale("The gust against the severe threshold", gust, "mph",
                         [(SEVERE_GUST_MPH, "severe, per the National Weather Service")])
