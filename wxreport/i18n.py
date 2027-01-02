@@ -6,6 +6,10 @@ A table is a Python module <package>/i18n/<lang>.py holding MESSAGES = {key: tex
     t("cover.title")                     # the French text, or the default language's while it has none
     t("stations.count", n=3)
 tests/test_i18n.py checks that every table has every key of the default one.
+
+Regional variants: a module named <lang>_<REGION> (fr_BE.py) is the table "fr-BE". It holds only the words that differ
+from its language (Belgian French says "avertissement" where France says "vigilance"); every other key falls back to
+"fr", then to the default language. Components take the page's locale ("fr-BE") where they take a language.
 """
 import importlib
 import pkgutil
@@ -21,23 +25,25 @@ class Messages:
     @classmethod
     def load(cls, package: str, default: str) -> "Messages":
         pkg = importlib.import_module(f"{package}.i18n")
-        tables = {m.name: importlib.import_module(f"{pkg.__name__}.{m.name}").MESSAGES
+        tables = {m.name.replace("_", "-"): importlib.import_module(f"{pkg.__name__}.{m.name}").MESSAGES
                   for m in pkgutil.iter_modules(pkg.__path__)}
         return cls(tables, default)
 
     @property
     def languages(self) -> tuple[str, ...]:
-        return tuple(sorted(self.tables))
+        return tuple(sorted(k for k in self.tables if "-" not in k))
 
     def __call__(self, lang: str) -> Callable[..., str]:
-        table, fallback = self.tables.get(lang, {}), self.tables[self.default]
+        """lang: a language ("fr") or a locale ("fr-BE"): its own words, then its language's, then the default's."""
+        chain = [self.tables[k] for k in dict.fromkeys((lang, lang.split("-")[0], self.default)) if k in self.tables]
 
         def t(key: str, **fields) -> str:
-            text = table.get(key, fallback[key])
+            text = next(tb[key] for tb in chain if key in tb)
             return text.format(**fields) if fields else text
         return t
 
     def missing(self) -> dict[str, list[str]]:
-        """Language → the default table's keys it lacks (empty when complete)."""
+        """Language → the default table's keys it lacks (empty when complete). A regional variant lacks none: it
+        holds only what differs."""
         keys = set(self.tables[self.default])
-        return {lang: sorted(keys - set(t)) for lang, t in self.tables.items() if keys - set(t)}
+        return {lang: sorted(keys - set(t)) for lang, t in self.tables.items() if "-" not in lang and keys - set(t)}

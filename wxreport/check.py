@@ -62,7 +62,7 @@ def form(action: str, w: Words, api: str, *, day: date | None = None, kind: str 
 
 def box(title: str, text: str, form_html: str) -> str:
     """The check inside a page (storm pages, guides, end of page): a title, one line, the form. A
-    storm page that opens with the "right now" block has its form there instead (nowblock.hook_box)."""
+    storm page that opens with the "right now" block has its form there instead (components/now.hook_box)."""
     return f'<aside class="qcbox"><b>{escape(title)}</b><p>{escape(text)}</p>{form_html}</aside>'
 
 

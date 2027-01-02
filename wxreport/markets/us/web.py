@@ -15,7 +15,7 @@ from ...fulfil import order_dir
 from ...geo import distance_mi
 from ...markets import US, home_alternates
 from ... import orders
-from ...nowblock import utcnow
+from ...components.now import utcnow
 from ...orders import EMAIL
 from ...snapshot import Snapshot, SourceUnavailable
 from ...timewin import local_day, timezone_for

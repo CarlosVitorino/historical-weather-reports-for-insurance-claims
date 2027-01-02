@@ -19,7 +19,7 @@ from ...fulfil import order_dir
 from ...markets import home_alternates
 from ...orders import EMAIL
 from ...snapshot import ORDER_TIMEOUT, Snapshot, SourceUnavailable
-from ...nowblock import utcnow
+from ...components.now import utcnow
 from ...timewin import local_day
 from . import (HREFLANG, LANGS, MIN_DATE, PATHS, TZ, alt, geocode, lang_of, legal, path, price_text, report_type,
                report_lang, tx)

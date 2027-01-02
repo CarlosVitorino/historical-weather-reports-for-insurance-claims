@@ -99,12 +99,18 @@ Don't add a new colour for a single element; pick the nearest token.
 6. Check it at 1440px and 390px: the content's left edge matches the logo, and it follows `docs/mobile-guide.md`.
 7. Add the route to `PAGES` in `tests/test_design.py` if it is a new kind of page.
 
-## Storm pages: shared components
+## Shared components
 
-The US, Belgian and French storm pages are drawn by the same components; a country only gives data and words.
+Every country's pages are drawn by the components in `wxreport/components/`; a country only gives data and words
+(founder, 2027-01-02: one backbone for all the languages, with the small differences as options of the component, never
+a copy in the country's package). Their words are in `wxreport/components/i18n/<lang>.py`; a regional variant such as
+`fr_BE.py` holds only what it says differently ("avertissement", not "vigilance"), and a component takes the page's
+locale (`fr-BE`). `tests/test_components.py` fails when a country draws a part a component owns.
 
-- `wxreport/nowblock.py`: the "right now" block that opens a page, with the page's **one offer** (`hook_box`).
-- `wxreport/storm_ui.py`: breadcrumb, figures, and a town's storm days (`storm_days`: the day card and the list).
+- `wxreport/components/now.py`: the "right now" block that opens a storm page, with the page's **one offer**
+  (`hook_box`). The US, Belgium and France fill in a `Place` (`markets/*/live.py`); France's options: `bulletin`,
+  `text_lang`, `text`. "No warning" is said of our reading at its time, with the issuer's live page beside it.
+- `wxreport/components/storm.py`: breadcrumb, figures, and a town's storm days (`storm_days`: the day card and the list).
 - `wxreport/check.py`: the free check's form (`form`), and `box` for pages without the block.
 
 One offer a page (founder, 2027-01-01): never a second "Damage at your home?" box. The day card has a link that fills

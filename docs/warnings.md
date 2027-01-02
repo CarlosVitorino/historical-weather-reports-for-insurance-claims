@@ -99,8 +99,11 @@ Decided by the founder on 2026-12-18, from the plan "Warnings page: SEO and go-l
 
 ## On the US and Belgian storm pages
 
-The same "right now" block opens the US city and state pages and the Belgian town pages and index
-(`wxreport/nowblock.py`, fed by `markets/us/live.py` and `markets/be/live.py`; tests in `tests/test_now_block.py`).
+The same "right now" block opens the US city and state pages, the Belgian town pages and index, and the French
+département and town pages (`wxreport/components/now.py`, fed by `markets/us/live.py`, `markets/be/live.py` and
+`markets/fr/live.py`; tests in `tests/test_now_block.py`, `tests/test_components.py`). With no warning in force it says
+"no warning at our 2:59 PM check" (the bulletin's time in France), never "no warning in force": a warning can be issued
+after our last reading, so the block links the issuer's live page (weather.gov, meteo.be, vigilance.meteofrance.fr).
 It reads the warnings already collected for the warnings pages: no new source, page or cost.
 
 - **US**: a city gets the alerts naming its county or forecast zone (`data/us_city_zones.csv`, built by

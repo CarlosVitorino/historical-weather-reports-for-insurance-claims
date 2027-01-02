@@ -14,9 +14,9 @@ from datetime import date, datetime, timedelta
 from html import escape
 from urllib.parse import urlencode
 
-from ... import storm_ui
+from ...components import storm as storm_ui
 from ...site import asset
-from ...storm_ui import FILTER_ICON, PAGE_SIZE, tiles
+from ...components.storm import FILTER_ICON, PAGE_SIZE, tiles
 from . import STORMS, home, link, tr, words
 from . import live
 from .departements import DEPARTEMENTS

@@ -9,9 +9,9 @@ from datetime import date, datetime
 from html import escape
 
 from ...assets import asset
-from ... import storm_ui
+from ...components import storm as storm_ui
 from ...check import box as check_box
-from ...storm_ui import tiles
+from ...components.storm import tiles
 from . import MIN_DATE, NEAR_KM, PATHS, THRESHOLD_KMH, path, tx
 from . import check as be_check
 from .fmt import Fmt
