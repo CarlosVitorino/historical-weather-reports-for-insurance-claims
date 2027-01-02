@@ -25,8 +25,20 @@ th{background:#eef2f6;font-weight:600}td.wrapok{white-space:normal;min-width:14r
 .bar{height:.5rem;background:var(--accent);border-radius:3px;display:inline-block;vertical-align:middle}
 .s-ready{color:var(--good);font-weight:600}.s-failed{color:var(--bad);font-weight:600}.muted{color:var(--muted)}
 form.inline{display:inline}button{font:inherit;font-size:.8rem;padding:.15rem .5rem;cursor:pointer}
+.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.4rem;vertical-align:-1px}
+.c-red{background:#c0392b}.c-yellow{background:#f2a93b}.c-green{background:#1f7a4d}.c-grey{background:#9aa5b1}
 .warn{background:#fdf0e6;border:1px solid #f0c9a4;padding:.6rem .9rem;border-radius:6px;margin-top:1rem}
 """
+
+
+# The colour of the free check's verdict, as the visitor saw it (check.result_page: vr-storm / vr-wind / vr-calm).
+COLOURS = [("red", "Red · yes, a storm"), ("yellow", "Yellow · something happened"),
+           ("green", "Green · nothing happened"), ("grey", "Grey · no data")]
+
+
+def _colour(level: str) -> tuple[str, str]:
+    base = (level or "").split(" ")[0]
+    return COLOURS[{"storm": 0, "wind": 1, "calm": 2}.get(base, 3)]
 
 
 def _money(cents) -> str:
@@ -138,9 +150,12 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
     pages = "".join(f"<tr><td>{escape(str(r['path']))}</td><td>{r['visitors']}</td><td>{r['views']}</td></tr>"
                     for r in st["pages"]) or '<tr><td colspan="3" class="muted">No visits yet.</td></tr>'
     checks = "".join(
-        f"<tr><td>{escape(str(r['market']))}</td><td>{escape(str(r['level']))}</td><td>{r['visitors']}</td>"
-        f"<td>{r['opened']}</td><td>{r['ordered']}</td><td>{r['paid']}</td></tr>"
-        for r in st.get("checks", [])) or '<tr><td colspan="6" class="muted">No free checks yet.</td></tr>'
+        f"<tr><td><span class=\"dot c-{_colour(r['level'])[0]}\"></span>{_colour(r['level'])[1]}</td>"
+        f"<td>{escape(str(r['market']).upper())}</td><td>{escape(str(r['level']))}</td><td>{r['visitors']}</td>"
+        f"<td>{r['opened']} <span class=\"muted\">{_pct(r['opened'], r['visitors'])}</span></td>"
+        f"<td>{r['ordered']}</td><td>{r['paid']}</td></tr>"
+        for r in sorted(st.get("checks", []), key=lambda r: (COLOURS.index(_colour(r["level"])), r["market"])))
+    checks = checks or '<tr><td colspan="7" class="muted">No free checks yet.</td></tr>'
     errs = "".join(f"<tr><td>{escape(str(r['reason']))}</td><td>{r['n']}</td></tr>"
                    for r in st["form_errors"]) or '<tr><td colspan="2" class="muted">None.</td></tr>'
 
@@ -180,8 +195,8 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
 <th>Term</th><th>Visitors</th><th>Orders</th><th>Paid</th><th>Visitor → paid</th><th>Revenue</th></tr>{camps}</table></div>
 <p class="muted">Cost per sale = the campaign's spend in Google Ads ÷ Paid. Paid comes from creem's signed webhook.</p>
 <h2>Pages viewed</h2><div class="wrap"><table><tr><th>Page</th><th>Visitors</th><th>Views</th></tr>{pages}</table></div>
-<h2>Free checks by answer</h2><div class="wrap"><table><tr><th>Market</th><th>Answer</th><th>Visitors</th>
-<th>Opened the order form</th><th>Ordered</th><th>Paid</th></tr>{checks}</table></div>
+<h2>Free checks by answer</h2><div class="wrap"><table><tr><th>What the visitor saw</th><th>Market</th><th>Level</th>
+<th>Visitors</th><th>Opened the order form</th><th>Ordered</th><th>Paid</th></tr>{checks}</table></div>
 <p class="muted">Why people stop (the one-tap question under the answer) and who left while it loaded are in Umami:
 events check_why and check_left_waiting.</p>
 <h2>Why order forms were rejected</h2><div class="wrap"><table><tr><th>Reason</th><th>Count</th></tr>{errs}</table></div>

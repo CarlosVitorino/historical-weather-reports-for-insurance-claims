@@ -65,3 +65,20 @@ def test_events_carry_buckets_never_exact_values():
                        "console.log(JSON.stringify(sent[0][1]))")
     assert '"why":"price"' in got and '"age":"' in got and "secret" not in got and day not in got
     assert "age" not in _run_tracker("/", "weTrack('order_submit'); console.log(JSON.stringify(sent[0][1]))")
+
+
+def test_admin_shows_the_colour_each_visitor_saw(tmp_path):
+    from wxreport import admin, config
+    from wxreport.store import Store
+    store = Store(tmp_path / "s.db")
+    for vid, market, level in (("a", "fr", "calm"), ("b", "fr", "calm"), ("c", "us", "storm"), ("d", "be", "wind"),
+                               ("e", "us", "none")):
+        store.log("check", vid, market=market, level=level)
+    store.log("order_view", "c", path="/order", **{"from": "check"})
+    html = admin.render_admin(config.load(), store, 0)
+    table = html[html.index("Free checks by answer"):html.index("Why order forms")]
+    order = [table.index(x) for x in ("c-red", "c-yellow", "c-green", "c-grey")]
+    assert order == sorted(order)
+    assert "Green · nothing happened" in table and "Red · yes, a storm" in table
+    red = table[table.index("c-red"):table.index("c-yellow")]
+    assert "<td>1 <span" in red          # the storm visitor opened the order form
