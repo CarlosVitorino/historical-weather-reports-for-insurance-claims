@@ -291,4 +291,15 @@ def page(lang: str, price: str, day: date) -> Page:
         claim_note=t("Le relevé établit la météo à votre adresse. Les dégâts et la garantie, c'est votre assureur qui "
                      "en juge.", "Het rapport toont het weer op uw adres. Over de schade en de dekking beslist uw "
                      "verzekeraar.", "The report shows the weather at your address. Your insurer decides on the "
-                     "damage and the cover."))
+                     "damage and the cover."),
+        why_title=t("Vous ne commandez pas le relevé aujourd'hui ? Pour quelle raison ?",
+                    "Bestelt u het rapport vandaag niet? Wat is de belangrijkste reden?",
+                    "Not ordering the report today? What's the main reason?"),
+        why_options=(("curious", t("Simple curiosité", "Gewoon nieuwsgierig", "Just curious")),
+                     ("no_damage", t("Pas de dégâts", "Geen schade", "No damage")),
+                     ("price", t("Trop cher", "Te duur", "Too expensive")),
+                     ("official", t("Il me faut une attestation officielle", "Ik heb een officieel attest nodig",
+                                    "I need an official certificate")),
+                     ("later", t("Plus tard", "Later misschien", "Maybe later")),
+                     ("other", t("Autre chose", "Iets anders", "Something else"))),
+        why_thanks=t("Merci, c'est noté.", "Bedankt, dat helpt ons.", "Thank you, that helps."))

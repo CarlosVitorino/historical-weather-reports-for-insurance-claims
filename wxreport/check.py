@@ -86,6 +86,7 @@ class Result:
     # What a yes means for a claim, one or two sentences (which cover usually pays, a deadline if one applies). Only
     # where the data says yes; it never promises a payout: we know the weather, not the damage or the policy.
     claim: str = ""
+    slow: bool = False              # answered without the station measurements, still loading (US, checkdata.WAIT_S)
     pending: bool = False           # level none because the day is not wholly published yet
 
 
@@ -148,6 +149,13 @@ class Page:
     claim_steps: tuple[str, str, str] = ("Take photos of the damage", "Report it to your insurer",
                                          "Attach the weather report for your address")
     claim_note: str = "The report shows the weather at your address. Your insurer decides on the damage and the cover."
+    # One anonymous tap under the answer: why the visitor doesn't order now (static/check.js sends it as check_why,
+    # with the key only). Keys are fixed: curious | no_damage | price | official | later | other.
+    why_title: str = "Not ordering the report today? What's the main reason?"
+    why_options: tuple[tuple[str, str], ...] = (
+        ("curious", "Just curious"), ("no_damage", "No damage"), ("price", "Too expensive"),
+        ("official", "I need an official certificate"), ("later", "Maybe later"), ("other", "Something else"))
+    why_thanks: str = "Thank you, that helps."
 
 
 ROWS = 3                            # named stations on the preview; the others are counted
@@ -214,8 +222,19 @@ def result_page(address: str | None, r: Result, p: Page, order_href: str, again_
     text = r.text or ("" if r.level == "none" else p.locked_note)
     body = f"""<div class="vr-verdict vr-{r.level}"><i class="dot"></i><div><b>{escape(r.title)}</b><span>{escape(text)}</span></div></div>
 {claim}{grid}{days}
-<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>{bar}"""
+{_why(p, r.level)}<details class="vr-again"{" open" if r.level == "none" else ""}><summary>{escape(p.again)}</summary>{again_form}</details>{bar}"""
     return body if address is None else _head(address, p) + f'<div class="vr-body">{body}</div></div>'
+
+
+def _why(p: "Page", level: str) -> str:
+    """The one-tap question under an answer (not under "no data", where there is nothing to decide)."""
+    if level == "none" or not p.why_options:
+        return ""
+    buttons = "".join(f'<button type="button" class="vr-why-opt" data-why="{k}">{escape(label)}</button>'
+                      for k, label in p.why_options)
+    return (f'<section class="vr-why" data-level="{level}" aria-labelledby="vr-why-h"><h2 id="vr-why-h">'
+            f'{escape(p.why_title)}</h2><div class="vr-why-opts">{buttons}</div>'
+            f'<p class="vr-why-done" role="status" hidden>{escape(p.why_thanks)}</p></section>')
 
 
 def _head(address: str, p: "Page") -> str:

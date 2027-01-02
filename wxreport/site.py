@@ -951,6 +951,14 @@ section.vr-claim{margin:0 0 18px;padding:18px 20px;background:#fff;border:1px so
 .vr-claim .fine{margin:10px 0 0;color:var(--muted);font-size:.82rem;line-height:1.45}
 .vr-calm{background:var(--green-50);border-color:#cfe6d9}.vr-calm .dot{background:var(--green);box-shadow:0 0 0 5px rgba(31,122,77,.15)}
 .vr-none{background:var(--navy-100);border-color:#d3dde8}.vr-none .dot{background:var(--navy-700);box-shadow:0 0 0 5px rgba(28,53,84,.12)}
+section.vr-why{margin:0 0 20px;padding:14px 16px;border:1px solid var(--rule);border-radius:var(--r-md);background:#fff}
+.vr-why h2{margin:0 0 10px;font-size:.95rem;font-weight:600;color:var(--ink)}
+.vr-why-opts{display:flex;flex-wrap:wrap;gap:8px}
+.vr-why-opt{font:inherit;font-size:.88rem;color:var(--ink);background:var(--navy-100);border:1px solid transparent;
+  border-radius:var(--r-md);padding:8px 12px;min-height:40px;cursor:pointer}
+.vr-why-opt:hover{border-color:var(--navy-700)}
+.vr-why-opt[aria-pressed=true]{background:var(--navy-700);color:#fff}
+.vr-why-done{margin:10px 0 0;color:var(--muted);font-size:.86rem}
 .vr-days-w h2{margin:0 0 8px;font:500 .7rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
 .vr-days{display:flex;gap:8px;margin:0 0 20px}
 .vr-days a{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;border:1px solid var(--rule);

@@ -371,7 +371,14 @@ def page(lang: str, price: str, day: date) -> Page:
                      t("Joignez le relevé météo de votre adresse", "Attach the weather report for your address")),
         claim_note=t("Le relevé établit la météo à votre adresse. Les dégâts et la garantie, c'est votre assureur qui "
                      "en juge.", "The report shows the weather at your address. Your insurer decides on the damage "
-                     "and the cover."))
+                     "and the cover."),
+        why_title=t("Vous ne commandez pas le relevé aujourd'hui ? Pour quelle raison ?",
+                    "Not ordering the report today? What's the main reason?"),
+        why_options=(("curious", t("Simple curiosité", "Just curious")), ("no_damage", t("Pas de dégâts", "No damage")),
+                     ("price", t("Trop cher", "Too expensive")),
+                     ("official", t("Il me faut une attestation officielle", "I need an official certificate")),
+                     ("later", t("Plus tard", "Maybe later")), ("other", t("Autre chose", "Something else"))),
+        why_thanks=t("Merci, c'est noté.", "Thank you, that helps."))
 
 
 # -- the hooks: heroes, storm pages, guides ----------------------------------------------------------------------------

@@ -360,8 +360,25 @@ class Store:
                 r["revenue"] = by_cur
             by_status = {r[0]: r[1] for r in c.execute(
                 "SELECT status, COUNT(*) FROM orders WHERE created_at>=? GROUP BY 1", (since,))}
+            # Free check answers by market and level (the server's own log, no address): how many visitors got each
+            # answer, how many of them then opened the order form from it, placed an order, and paid.
+            checks = [dict(r) for r in c.execute(
+                """WITH ch AS (
+                       SELECT visitor, COALESCE(json_extract(detail,'$.market'), 'us') market,
+                              COALESCE(json_extract(detail,'$.level'), '?') ||
+                              CASE WHEN json_extract(detail,'$.slow') THEN ' (slow stations)' ELSE '' END level,
+                              MIN(ts) ts
+                       FROM events WHERE ts>=? AND kind='check' AND visitor IS NOT NULL GROUP BY 1, 2, 3)
+                   SELECT ch.market, ch.level, COUNT(DISTINCT ch.visitor) visitors,
+                          COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.visitor=ch.visitor
+                                AND e.kind='order_view' AND e.ts>=ch.ts AND json_extract(e.detail,'$.from')='check')
+                                THEN ch.visitor END) opened,
+                          COUNT(DISTINCT o.visitor) ordered,
+                          COUNT(DISTINCT CASE WHEN o.paid_at IS NOT NULL THEN o.visitor END) paid
+                   FROM ch LEFT JOIN orders o ON o.visitor=ch.visitor AND o.created_at>=ch.ts
+                   GROUP BY 1, 2 ORDER BY 1, visitors DESC""", (since,))]
         for d in daily:
             d["revenue_cents"] = revenue_by_day.get(d["day"], 0)
         return {"counts": counts, "visitors": visitors, "paid_orders": rev[0], "revenue_cents": rev[1],
                 "refunds": refunds, "daily": daily, "form_errors": errors, "referrers": referrers, "pages": landing,
-                "orders_by_status": by_status, "campaigns": campaigns}
+                "orders_by_status": by_status, "campaigns": campaigns, "checks": checks}

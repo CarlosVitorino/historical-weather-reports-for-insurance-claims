@@ -137,6 +137,10 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
         for r in st["campaigns"]) or '<tr><td colspan="8" class="muted">No tagged visits yet (utm_source).</td></tr>'
     pages = "".join(f"<tr><td>{escape(str(r['path']))}</td><td>{r['visitors']}</td><td>{r['views']}</td></tr>"
                     for r in st["pages"]) or '<tr><td colspan="3" class="muted">No visits yet.</td></tr>'
+    checks = "".join(
+        f"<tr><td>{escape(str(r['market']))}</td><td>{escape(str(r['level']))}</td><td>{r['visitors']}</td>"
+        f"<td>{r['opened']}</td><td>{r['ordered']}</td><td>{r['paid']}</td></tr>"
+        for r in st.get("checks", [])) or '<tr><td colspan="6" class="muted">No free checks yet.</td></tr>'
     errs = "".join(f"<tr><td>{escape(str(r['reason']))}</td><td>{r['n']}</td></tr>"
                    for r in st["form_errors"]) or '<tr><td colspan="2" class="muted">None.</td></tr>'
 
@@ -176,6 +180,10 @@ def render_admin(cfg: Settings, store: Store, days: int) -> str:
 <th>Term</th><th>Visitors</th><th>Orders</th><th>Paid</th><th>Visitor → paid</th><th>Revenue</th></tr>{camps}</table></div>
 <p class="muted">Cost per sale = the campaign's spend in Google Ads ÷ Paid. Paid comes from creem's signed webhook.</p>
 <h2>Pages viewed</h2><div class="wrap"><table><tr><th>Page</th><th>Visitors</th><th>Views</th></tr>{pages}</table></div>
+<h2>Free checks by answer</h2><div class="wrap"><table><tr><th>Market</th><th>Answer</th><th>Visitors</th>
+<th>Opened the order form</th><th>Ordered</th><th>Paid</th></tr>{checks}</table></div>
+<p class="muted">Why people stop (the one-tap question under the answer) and who left while it loaded are in Umami:
+events check_why and check_left_waiting.</p>
 <h2>Why order forms were rejected</h2><div class="wrap"><table><tr><th>Reason</th><th>Count</th></tr>{errs}</table></div>
 {_alerts(store.alerts(days or None))}
 <h2 id="orders">Orders <span class="muted" style="font-weight:400;font-size:.9rem">({escape(by_status)})</span></h2>
